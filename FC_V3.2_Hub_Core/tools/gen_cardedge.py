@@ -107,8 +107,40 @@ def ed08_face():
     return footprint("ED08BGFBK_Face", "Face-side vertical edge slot for the hub core tongue", "through_hole", items)
 
 
+def tongue_avx():
+    """Core tongue for Kyocera AVX 00-9159-006-551-906: 6 contacts at 2.00 mm on ONE card face (the spring
+    side, F.Cu here). Contacts touch anywhere from the stop face up to 1.0 mm above it, so fingers run 3.5 mm
+    from 0.3 mm behind the tip. Plain ENIG pads, no hard-gold finger process: the outer fingers sit 0.5 mm from
+    the 12.2 mm tongue sides, inside JLC's 1.0 mm gold-finger rule, and the slot is rated for 10 cycles anyway."""
+    items = [prop("Reference", "REF**", 0, 6.0, "F.SilkS"), prop("Value", "CardEdge_AVX9159_6", 0, 7.2, "F.Fab"),
+             prop("Footprint", "", 0, 0, "F.Fab", True), prop("Datasheet", "", 0, 0, "F.Fab", True),
+             prop("Description", "Tongue for Kyocera AVX 9159-551 6-way, single-sided ENIG fingers", 0, 0, "F.Fab", True)]
+    for i in range(6):
+        items.append(smd(str(i + 1), (i - 2.5) * 2.0, 0.3 + 1.75, 1.2, 3.5, "F.Cu"))
+    w = TONGUE_W / 2
+    items.append(rect("F.Fab", -w, 0, w, 4.7))
+    items.append(rect("F.CrtYd", -w - 0.25, -0.25, w + 0.25, 4.95, 0.05))
+    return footprint("CardEdge_Tongue_AVX9159_6", "Core tongue for AVX 9159-551 vertical slot", "smd", items)
+
+
+def avx_face():
+    """Face-side AVX 00-9159-006-551-906 (C597784): suggested layout 12 pads (6 per row, 2 rows) at 2.00 mm,
+    rows 4.30 inner / 7.90 outer, body 14.00 x 7.50, 5.00 high."""
+    items = [prop("Reference", "REF**", 0, -5.0, "F.SilkS"), prop("Value", "AVX 9159-551 6P", 0, 5.0, "F.Fab"),
+             prop("Footprint", "", 0, 0, "F.Fab", True), prop("Datasheet", "", 0, 0, "F.Fab", True),
+             prop("Description", "Kyocera AVX 00-9159-006-551-906, vertical top-entry card edge, 6 way, 2.00 mm, 0.8/1.6 mm card", 0, 0, "F.Fab", True)]
+    for i in range(6):
+        x = (i - 2.5) * 2.0
+        items += [smd(str(i + 1), x, -3.05, 1.0, 1.8, "F.Cu"), smd(str(i + 1), x, 3.05, 1.0, 1.8, "F.Cu")]
+    items.append(rect("F.Fab", -7.0, -3.75, 7.0, 3.75))
+    items.append(rect("F.CrtYd", -7.25, -4.2, 7.25, 4.2, 0.05))
+    items.append(rect("F.SilkS", -7.1, -3.85, 7.1, 3.85, 0.12))
+    return footprint("AVX9159_551_6P_Face", "Face-side AVX 9159-551 6-way slot", "smd", items)
+
+
 lib = f"{B}/footprints.pretty"
-for name, body in (("BAT_18650_Tabbed_Slot5", tab_cell()), ("CardEdge_Tongue_ED08", tongue()), ("ED08BGFBK_Face", ed08_face())):
+for name, body in (("BAT_18650_Tabbed_Slot5", tab_cell()), ("CardEdge_Tongue_ED08", tongue()), ("ED08BGFBK_Face", ed08_face()),
+                   ("CardEdge_Tongue_AVX9159_6", tongue_avx()), ("AVX9159_551_6P_Face", avx_face())):
     open(f"{lib}/{name}.kicad_mod", "w").write(body)
 
 
@@ -127,16 +159,16 @@ def set_props(path, refs, fp, value):
 
 set_props(f"{B}/battery_pack_v2.kicad_sch", ["BT11", "BT12", "BT13", "BT14"], "FC_DEV_BOARD:BAT_18650_Tabbed_Slot5",
           lambda r: "18650 M35A tabbed")
-set_props(f"{B}/eps_side.kicad_sch", ["J40", "J41", "J42", "J43"], "FC_DEV_BOARD:CardEdge_Tongue_ED08",
+set_props(f"{B}/eps_side.kicad_sch", ["J40", "J41", "J42", "J43"], "FC_DEV_BOARD:CardEdge_Tongue_AVX9159_6",
           lambda r: f"FACE{int(r[1:]) - 40}_CARDEDGE")
 sh = Sheet(f"{B}/eps_side.kicad_sch")
 for t in sh.items("text"):
     if "BLIND-MATE" in unq(t[1]) or "CARD-EDGE FACE LINKS" in unq(t[1]):
         sh.delete(t)
 sh.append_top(text_note(
-    "V3.2 CARD-EDGE FACE LINKS J40-J43 (XY faces F0-F3): the core is the card. Gold-finger tongues at the four\n"
-    "edge midpoints enter WingTAT ED08BGFBK vertical slots (C5173288) on the faces. 8 fingers carry 6 nets:\n"
-    "top VSOLAR VSOLAR GND PWR, bottom GND PWR SCL SDA. Tongue 12.2 mm wide (slot card width 13.0 mm) floats\n"
-    "+/-0.4 mm along the edge. JLC gold fingers, 30 deg bevel. Pico-Lock J6/J9/J11/J13 stay as fallback.", 255, 135))
+    "V3.2 CARD-EDGE FACE LINKS J40-J43 (XY faces F0-F3): the core is the card. 12.2 mm tongues at the four\n"
+    "edge midpoints enter Kyocera AVX 00-9159-006-551-906 vertical slots (C597784, 5.0 mm tall) on the faces.\n"
+    "6 single-sided ENIG fingers on F.Cu (the slot's spring side): VSOLAR VSOLAR GND PWR SCL SDA.\n"
+    "Tongue 0.8 mm under the 13.0 mm slot floats +/-0.4 mm. Slot rated 10 mating cycles. Pico-Locks stay as fallback.", 255, 135))
 sh.commit()
 print("card-edge footprints written; BT11-14 and J40-43 retargeted")

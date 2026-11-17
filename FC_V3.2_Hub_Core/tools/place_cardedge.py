@@ -67,13 +67,10 @@ def put_edge(ref, side, along, rot_map={"N": 180, "S": 0, "E": 90, "W": 270}):
 
 
 placed = []
-H_SLOT = float(__import__("os").environ.get("ED08_H", "11.8"))  # ED08 body height off the face
-FACE_GAP = 4.5
-NOTCH_W = 17.5            # ED08 body 16.45 + 1.05
-INSERT = 7.0              # nominal card insertion past the slot mouth (slot depth 9.0)
-MOUTH = S / 2 + FACE_GAP - H_SLOT          # slot mouth, from the board centre
-NOTCH_IN = MOUTH - 0.5                      # notch bottom, 0.5 mm clear of the mouth
-TIP = MOUTH + INSERT                        # tongue tip, from the board centre
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from slot_geom import geom  # noqa: E402
+_g = geom()
+NOTCH_W, NOTCH_IN, TIP = _g["notch_w"], _g["notch_in"], _g["tip"]
 
 
 def free(box):
@@ -115,8 +112,12 @@ def pack_one(ref, block, rots=(0, 90, 180, 270), step=0.5, m=0.0, quiet=False):
 # --- back: 2S2P pre-tabbed cells in a 2216 cradle, axes along Y, 20.1 mm pitch (cradle 81.9 x 70.2) ---
 # BT13/BT14 turned 180: their - tabs land on the south row next to the + tabs of BT11/BT12, so the
 # BM series link (F1/F2 to the upper pair) and both parallel links are short runs in core copper.
-for ref, x, rot in zip(["BT11", "BT12", "BT13", "BT14"], [CX - 30.15, CX - 10.05, CX + 10.05, CX + 30.15], [0, 0, 180, 180]):
-    put(ref, x, CX, rot, back=True)
+if __import__("os").environ.get("PACK") == "holders":  # comparison run: BH-18650-A6AJ012 holders, 84 x 77 block
+    for ref, x, rot in zip(["BT11", "BT12", "BT13", "BT14"], HOLDER_X, [90, 90, 270, 90]):
+        put(ref, x, CX, rot, back=True)
+else:
+    for ref, x, rot in zip(["BT11", "BT12", "BT13", "BT14"], [CX - 30.15, CX - 10.05, CX + 10.05, CX + 30.15], [0, 0, 180, 180]):
+        put(ref, x, CX, rot, back=True)
 for ref in ["BT11", "BT12", "BT13", "BT14"]:  # every tab slot is a top keep-out
     for p in fps[ref].Pads():
         bb = p.GetBoundingBox()

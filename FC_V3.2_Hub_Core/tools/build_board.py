@@ -50,10 +50,11 @@ ds.SetBoardThickness(mm(1.6))
 pts = [(X0, Y0), (X0 + SIZE, Y0), (X0 + SIZE, Y0 + SIZE), (X0, Y0 + SIZE)]
 if os.environ.get("CARDEDGE"):
     # notch + gold-finger tongue at each edge midpoint (see place_cardedge.py for the numbers)
-    h_slot = float(os.environ.get("ED08_H", "11.8"))
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from slot_geom import geom
+    g = geom()
     c = SIZE / 2
-    mouth = c + 4.5 - h_slot
-    notch_in, tip, nw, tw = mouth - 0.5, mouth + 7.0, 17.5 / 2, 12.2 / 2
+    notch_in, tip, nw, tw = g["notch_in"], g["tip"], g["notch_w"] / 2, g["tongue_w"] / 2
     north = [(-c, -c), (-nw, -c), (-nw, -notch_in), (-tw, -notch_in), (-tw, -tip), (tw, -tip), (tw, -notch_in),
              (nw, -notch_in), (nw, -c)]
     pts = []
