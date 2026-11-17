@@ -10,5 +10,5 @@
 # pads keep the full netclass clearance. Same geometry flew on V5d and was built
 # and validated on V5e Rev1.
 (rule "fine-pitch-pad-pitch"
-	(condition "A.Type == 'Pad' && B.Type == 'Pad' && ((A.memberOfFootprint('U7') && B.memberOfFootprint('U7')) || (A.memberOfFootprint('U15') && B.memberOfFootprint('U15')) || (A.memberOfFootprint('U8') && B.memberOfFootprint('U8')) || (A.memberOfFootprint('U16') && B.memberOfFootprint('U16')))")
+	(condition "A.Type == 'Pad' && B.Type == 'Pad' && ((A.memberOfFootprint('U7') && B.memberOfFootprint('U7')) || (A.memberOfFootprint('U15') && B.memberOfFootprint('U15')) || (A.memberOfFootprint('U8') && B.memberOfFootprint('U8')) || (A.memberOfFootprint('U16') && B.memberOfFootprint('U16')) || (A.memberOfFootprint('U32') && B.memberOfFootprint('U32')) || (A.memberOfFootprint('U33') && B.memberOfFootprint('U33')) || (A.memberOfFootprint('U34') && B.memberOfFootprint('U34')) || (A.memberOfFootprint('U35') && B.memberOfFootprint('U35')))")
 	(constraint clearance (min 0.127mm)))

@@ -1,0 +1,33 @@
+"""Sync jlcpcb/project.db to the V3.2 board: drop rows for removed refs, add rows for new parts, set U18.
+Value/footprint are copied from the board so the plugin's update_from_board keeps the LCSC (hard rule 2).
+KiCad python: update_projectdb.py <board_dir>"""
+import sqlite3, sys, pcbnew
+B = sys.argv[1]
+LCSC = {"U18": "C42415655", "U31": "C259714", "Q5": "C51630", "Q6": "C51630", "Q1": "C431196", "Q2": "C431196",
+        "Q3": "C85734", "Q4": "C141567", "D16": "C173429", "U32": "C28927", "U33": "C28927", "U34": "C28927", "U35": "C28927",
+        "F1": "C14165", "F2": "C14165", "F3": "C14165", "F4": "C14165", "F5": "C57525",
+        "BT11": "C19184084", "BT12": "C19184084", "BT13": "C19184084", "BT14": "C19184084",
+        "J8": "C5119943", "J29": "C5119943", "J30": "C5119943", "J15": "C5119943"}
+BYVAL = {("2N7002", "SOT-23"): "C8545", ("100nF", "C_0402_1005Metric"): "C1525", ("10k", "R_0402_1005Metric"): "C25744",
+         ("100k", "R_0402_1005Metric"): "C25741", ("1k", "R_0402_1005Metric"): "C11702", ("330", "R_0402_1005Metric"): "C25104",
+         ("47k", "R_0402_1005Metric"): "C25792"}
+b = pcbnew.LoadBoard(f"{B}/FC_V3.2_Hub_Core.kicad_pcb")
+fps = {f.GetReference(): (f.GetValue(), str(f.GetFPID().GetLibItemName())) for f in b.GetFootprints()}
+db = sqlite3.connect(f"{B}/jlcpcb/project.db")
+rows = {r[0]: r for r in db.execute("select reference, value, footprint, lcsc from part_info")}
+gone = sorted(set(rows) - set(fps))
+db.executemany("delete from part_info where reference=?", [(r,) for r in gone])
+added, changed = [], []
+for ref, (val, fp) in sorted(fps.items()):
+    l = LCSC.get(ref) or BYVAL.get((val, fp))
+    if ref in rows and ref not in LCSC:
+        continue
+    if l is None:
+        continue
+    if ref in rows:
+        db.execute("update part_info set value=?, footprint=?, lcsc=? where reference=?", (val, fp, l, ref)); changed.append(ref)
+    else:
+        db.execute("insert into part_info (reference, value, footprint, lcsc, stock, exclude_from_bom, exclude_from_pos) values (?,?,?,?,?,0,0)", (ref, val, fp, l, None)); added.append(ref)
+db.commit()
+missing = sorted(r for r in fps if r not in {x[0] for x in db.execute("select reference from part_info")})
+print("removed", gone); print("added", len(added), added); print("updated", changed); print("no row (needs LCSC)", missing)

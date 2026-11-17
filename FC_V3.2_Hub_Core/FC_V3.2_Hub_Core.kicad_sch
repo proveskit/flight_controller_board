@@ -20781,7 +20781,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_DIN965_Pad"
 			(at 20.32 194.31 0)
 			(hide yes)
 			(show_name no)
@@ -21527,7 +21527,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_DIN965_Pad"
 			(at 20.32 200.66 0)
 			(hide yes)
 			(show_name no)
@@ -24207,52 +24207,6 @@
 			)
 		)
 	)
-	(sheet
-		(at 120 33.02)
-		(size 40 30)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(stroke
-			(width 0.1524)
-			(type solid)
-		)
-		(fill
-			(color 0 0 0 0)
-		)
-		(uuid "68cc54de-2644-4e9e-804d-ee4bf98ddd31")
-		(property "Sheetname" "Battery Pack and Inhibits"
-			(at 120 32.3084 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left bottom)
-			)
-		)
-		(property "Sheetfile" "battery_pack_v2.kicad_sch"
-			(at 120 63.6016 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left top)
-			)
-		)
-		(instances
-			(project "FC_V3.2_Hub_Core"
-				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538"
-					(page "7")
-				)
-			)
-		)
-	)
 	(symbol
 		(lib_id "Mechanical:MountingHole")
 		(at 75 250 0)
@@ -24287,7 +24241,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_DIN965_Pad"
 			(at 75 250 0)
 			(hide yes)
 			(show_name no)
@@ -24363,7 +24317,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "MountingHole:MountingHole_3.2mm_M3_DIN965_Pad"
 			(at 60 250 0)
 			(hide yes)
 			(show_name no)
@@ -24401,6 +24355,52 @@
 				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538"
 					(reference "H3")
 					(unit 1)
+				)
+			)
+		)
+	)
+	(sheet
+		(at 120 33.02)
+		(size 40 30)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(stroke
+			(width 0.1524)
+			(type solid)
+		)
+		(fill
+			(color 0 0 0 0)
+		)
+		(uuid "68cc54de-2644-4e9e-804d-ee4bf98ddd31")
+		(property "Sheetname" "Battery Pack and Inhibits"
+			(at 120 32.3084 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left bottom)
+			)
+		)
+		(property "Sheetfile" "battery_pack_v2.kicad_sch"
+			(at 120 63.6016 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left top)
+			)
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538"
+					(page "7")
 				)
 			)
 		)

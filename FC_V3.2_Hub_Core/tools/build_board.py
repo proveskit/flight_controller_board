@@ -1,0 +1,105 @@
+"""Build the V3.2 hub core board from the schematic netlist: 91x91 mm, 6 layers, every footprint with nets.
+
+Heritage footprints are cloned from the V5e Rev3 board when the ref and footprint id match, so their
+pads and 3D models stay as validated. New parts load from the project or KiCad libraries.
+Footprints land parked off-board; place.py positions them.
+Run with KiCad's bundled python:
+  build_board.py <board_dir> <netlist.xml> <heritage.kicad_pcb>
+"""
+import os
+import sys
+import xml.etree.ElementTree as ET
+
+import pcbnew
+
+B, NETLIST, HERITAGE = sys.argv[1:4]
+PCB = f"{B}/FC_V3.2_Hub_Core.kicad_pcb"
+KLIB = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints"
+PROJ_LIBS = {"FC_DEV_BOARD": f"{B}/footprints.pretty", "RTC": f"{B}/Backup_Footprints/RTC",
+             "SOT26": f"{B}/Backup_Footprints/SOT26",
+             "RP2350_60QFN_minimal": f"{B}/Backup_Footprints/RP2350/RP2350_60QFN_minimal.pretty"}
+X0, Y0, SIZE = 100.0, 100.0, 91.0
+mm = pcbnew.FromMM
+
+
+def libpath(nick):
+    return PROJ_LIBS.get(nick) or f"{KLIB}/{nick}.pretty"
+
+
+old = pcbnew.LoadBoard(HERITAGE)
+old_fps = {f.GetReference(): f for f in old.GetFootprints()}
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from sch import parse  # noqa: E402
+
+txt = open(HERITAGE).read()
+root = parse(txt)
+drop = {"footprint", "segment", "via", "arc", "zone", "gr_line", "gr_arc", "gr_circle", "gr_rect", "gr_poly",
+        "gr_text", "gr_text_box", "dimension", "group", "image", "generated", "table", "target"}
+cuts = sorted(((n.start, n.end) for n in root if not isinstance(n, str) and n.head in drop), reverse=True)
+for a, b_ in cuts:
+    txt = txt[:a] + txt[b_:]
+stripped = PCB.replace(".kicad_pcb", "_stripped.kicad_pcb")
+open(stripped, "w").write(txt)
+board = pcbnew.LoadBoard(stripped)
+os.remove(stripped)
+board.SetCopperLayerCount(6)
+ds = board.GetDesignSettings()
+ds.SetBoardThickness(mm(1.6))
+
+pts = [(X0, Y0), (X0 + SIZE, Y0), (X0 + SIZE, Y0 + SIZE), (X0, Y0 + SIZE)]
+for (xa, ya), (xb, yb) in zip(pts, pts[1:] + pts[:1]):
+    s = pcbnew.PCB_SHAPE(board)
+    s.SetShape(pcbnew.SHAPE_T_SEGMENT)
+    s.SetStart(pcbnew.VECTOR2I(mm(xa), mm(ya)))
+    s.SetEnd(pcbnew.VECTOR2I(mm(xb), mm(yb)))
+    s.SetLayer(pcbnew.Edge_Cuts)
+    s.SetWidth(mm(0.1))
+    board.Add(s)
+
+nl = ET.parse(NETLIST)
+pinnet = {}
+netcodes = {}
+for n in nl.iter("net"):
+    name = n.get("name")
+    ni = pcbnew.NETINFO_ITEM(board, name)
+    board.Add(ni)
+    netcodes[name] = ni
+    for nd in n.iter("node"):
+        pinnet[(nd.get("ref"), nd.get("pin"))] = name
+
+cloned, loaded, skipped = 0, 0, []
+park = 0
+for c in nl.iter("comp"):
+    ref, fpid = c.get("ref"), c.findtext("footprint") or ""
+    if not fpid:
+        skipped.append(ref)
+        continue
+    of = old_fps.get(ref)
+    if of is not None and of.GetFPIDAsString() == fpid:
+        fp = pcbnew.Cast_to_FOOTPRINT(of.Duplicate(False)) if hasattr(pcbnew, "Cast_to_FOOTPRINT") else of.Duplicate(False)
+        if fp.IsFlipped():
+            fp.Flip(fp.GetPosition(), pcbnew.FLIP_DIRECTION_LEFT_RIGHT)
+        fp.SetOrientationDegrees(0)
+        cloned += 1
+    else:
+        nick, name = fpid.split(":", 1)
+        fp = pcbnew.FootprintLoad(libpath(nick), name) if os.path.isdir(libpath(nick)) else None
+        if fp is None:
+            skipped.append(f"{ref}({fpid})")
+            continue
+        loaded += 1
+    fp.SetReference(ref)
+    fp.SetValue(c.findtext("value") or "")
+    fp.SetPosition(pcbnew.VECTOR2I(mm(220 + (park % 20) * 12), mm(100 + (park // 20) * 12)))
+    park += 1
+    board.Add(fp)
+    for p in fp.Pads():
+        net = pinnet.get((ref, p.GetNumber()))
+        if net:
+            p.SetNet(netcodes[net])
+        else:
+            p.SetNetCode(0)
+
+board.Save(PCB)
+print(f"cloned {cloned}, loaded {loaded}, skipped {skipped}")
