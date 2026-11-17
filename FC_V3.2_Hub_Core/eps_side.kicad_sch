@@ -18486,4 +18486,1227 @@
 		)
 		(uuid "ff14e4ec-0307-494a-850e-971c08c14d67")
 	)
+	(text "V3.2 BLIND-MATE FACE CONNECTORS J40-J43 (XY faces F0-F3), in parallel with the Pico-Lock\nfallback J6/J9/J11/J13. Footprint carries both a 2.54 mm right-angle spring-pin row\n(Mill-Max 810-22-006 class) and a 2.0 mm right-angle socket row: populate one.\nPad geometry is APPROXIMATE until the chosen part's drawing is checked."
+		(exclude_from_sim no)
+		(at 255 135 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "9b82c559-a726-4c7c-9833-0d14de7965cb")
+	)
+	(global_label "F3_SDA"
+		(shape bidirectional)
+		(at 272.38 232.62 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "1b789dd5-1913-4984-bff7-15d1a69f1d86")
+	)
+	(wire
+		(pts
+			(xy 274.92 232.62) (xy 272.38 232.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f70e00de-2b64-4889-bcbb-303d398831fe")
+	)
+	(global_label "F3_SCL"
+		(shape bidirectional)
+		(at 272.38 230.08 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3e9fab6f-5103-4395-86d2-a13b1f8d67dd")
+	)
+	(wire
+		(pts
+			(xy 274.92 230.08) (xy 272.38 230.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "04abcf98-765f-484b-87de-f7cb0d3885c1")
+	)
+	(global_label "F3_PWR"
+		(shape bidirectional)
+		(at 272.38 227.54 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "d70887b6-ed03-4b1e-a4c7-b4cd407643a5")
+	)
+	(wire
+		(pts
+			(xy 274.92 227.54) (xy 272.38 227.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "01b2ecbd-b992-45c7-9649-e173b3eaea3d")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 272.38 225 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "e9cbea6a-eb12-4611-8398-4bbd7d36410a")
+		(property "Reference" "#PWR0743"
+			(at 266.03 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 268.57 225 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 272.38 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 272.38 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 272.38 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "8ba425e1-a456-4809-b21f-a90a3dee57fd")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "#PWR0743")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 274.92 225) (xy 272.38 225)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "296d6daa-c86f-4bec-bfed-d96b2d429e68")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 222.46 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3d452a3b-5792-4fed-9541-d2b70b11780c")
+	)
+	(wire
+		(pts
+			(xy 274.92 222.46) (xy 272.38 222.46)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0d682ce7-7c01-4279-bf95-8e62fb9fb34b")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 219.92 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e1d96000-8f1d-4584-ada9-f456f075b430")
+	)
+	(wire
+		(pts
+			(xy 274.92 219.92) (xy 272.38 219.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c9ce0c92-6aca-462d-98bf-467141132947")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x06")
+		(at 280 225 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "ae732ac6-b633-4ae9-aec9-1146d01b9520")
+		(property "Reference" "J43"
+			(at 282.54 224.9999 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "FACE3_BLINDMATE"
+			(at 282.54 227.5399 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+			(at 280 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "5040500691"
+			(at 280 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 280 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 280 225 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "9886d885-fd85-43f8-a1a2-3dcdabcdd372")
+		)
+		(pin "5"
+			(uuid "c1324e32-440a-4243-b20c-691327107840")
+		)
+		(pin "4"
+			(uuid "f2cc3af5-8c2b-4c0c-bbaa-677e76b5e185")
+		)
+		(pin "2"
+			(uuid "21a28585-eb35-4e38-b13a-ccc6b348e9a1")
+		)
+		(pin "3"
+			(uuid "b25c6745-3773-45bc-828e-f5b3460bbb9e")
+		)
+		(pin "6"
+			(uuid "6451a88a-430f-4394-bfba-fa00335bb334")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "J43")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "F2_SDA"
+		(shape bidirectional)
+		(at 272.38 207.62 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "01c13952-3b1f-4766-a1be-f4b85aaf08c3")
+	)
+	(wire
+		(pts
+			(xy 274.92 207.62) (xy 272.38 207.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "12b7b6bc-46af-4c6f-895a-c4bab8b222c0")
+	)
+	(global_label "F2_SCL"
+		(shape bidirectional)
+		(at 272.38 205.08 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "35b50994-8faa-42eb-aae6-1bad3e3e0041")
+	)
+	(wire
+		(pts
+			(xy 274.92 205.08) (xy 272.38 205.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4e5b6b98-1064-4faf-bc8a-8ca943cdc24c")
+	)
+	(global_label "F2_PWR"
+		(shape bidirectional)
+		(at 272.38 202.54 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "bf0a457d-ee7f-4d8e-aff6-d728303e79ad")
+	)
+	(wire
+		(pts
+			(xy 274.92 202.54) (xy 272.38 202.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "72596e92-da49-45f8-b609-654ef91efd65")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 272.38 200 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "1dda778e-eaac-4024-8796-fc5b24f4518a")
+		(property "Reference" "#PWR0742"
+			(at 266.03 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 268.57 200 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 272.38 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 272.38 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 272.38 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "91bb52e4-613d-47c5-aaf0-6c9a6783f11e")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "#PWR0742")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 274.92 200) (xy 272.38 200)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bfb2df11-8445-4548-a383-ea6eb88d5b65")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 197.46 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3269786d-8c1e-4919-be39-acf2c73c2149")
+	)
+	(wire
+		(pts
+			(xy 274.92 197.46) (xy 272.38 197.46)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ac727431-f2e3-4eca-83a9-f98f1f976eb3")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 194.92 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9cb8a551-3914-43bc-8769-8d2c4d31319f")
+	)
+	(wire
+		(pts
+			(xy 274.92 194.92) (xy 272.38 194.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d41fcff3-2255-4d42-a088-3abf343eeba7")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x06")
+		(at 280 200 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "ea0fe154-b986-4230-9daa-c93c617b4f95")
+		(property "Reference" "J42"
+			(at 282.54 199.9999 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "FACE2_BLINDMATE"
+			(at 282.54 202.5399 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+			(at 280 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "5040500691"
+			(at 280 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 280 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 280 200 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "1aa14ca3-83ba-4452-b56d-8e36758ae3da")
+		)
+		(pin "5"
+			(uuid "a21eaa81-d171-4ad1-b32d-b9ce81fca14f")
+		)
+		(pin "4"
+			(uuid "a7b79dc6-351d-45ba-9784-60e1485b33d7")
+		)
+		(pin "2"
+			(uuid "d546223d-6ad1-47c9-baad-4a10f18b372e")
+		)
+		(pin "3"
+			(uuid "688f06bb-32e3-4092-bf0e-582bf6f592d6")
+		)
+		(pin "6"
+			(uuid "4cf95a90-c8c0-467c-a7b4-21af0e82fbf4")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "J42")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "F1_SDA"
+		(shape bidirectional)
+		(at 272.38 182.62 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "4a2114af-7c4c-4943-8755-6a6c2e66cdc4")
+	)
+	(wire
+		(pts
+			(xy 274.92 182.62) (xy 272.38 182.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "200984fb-6f23-4df1-b069-5cd053e1fc2e")
+	)
+	(global_label "F1_SCL"
+		(shape bidirectional)
+		(at 272.38 180.08 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "530805cd-7fc9-4a54-8a0d-2323f2e2e9a0")
+	)
+	(wire
+		(pts
+			(xy 274.92 180.08) (xy 272.38 180.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4efebda7-05c4-458d-b7c8-a2380d821d1a")
+	)
+	(global_label "F1_PWR"
+		(shape bidirectional)
+		(at 272.38 177.54 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e5b3ec0f-ab84-4e00-acad-3cc6f4c80cd4")
+	)
+	(wire
+		(pts
+			(xy 274.92 177.54) (xy 272.38 177.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "25f55ba5-c9c2-494a-94d5-368eef344feb")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 272.38 175 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "ef705d98-8b96-4e16-a263-6ba128121d65")
+		(property "Reference" "#PWR0741"
+			(at 266.03 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 268.57 175 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 272.38 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 272.38 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 272.38 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "f970ce16-d541-401c-9e4e-2901d1f60b94")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "#PWR0741")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 274.92 175) (xy 272.38 175)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fcd320a1-d124-4dcc-964d-06cf766e5d90")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 172.46 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "fb7fc885-1c47-4246-8406-f5616d2a51b4")
+	)
+	(wire
+		(pts
+			(xy 274.92 172.46) (xy 272.38 172.46)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "36756e1d-e499-4020-bb4f-e832f9d51d03")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 169.92 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9d757a6f-a633-4157-8e2b-ba6df21b34b7")
+	)
+	(wire
+		(pts
+			(xy 274.92 169.92) (xy 272.38 169.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c4134ef0-ddba-4d3e-a9ec-a5516bcdf4f6")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x06")
+		(at 280 175 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "c1f808d8-52fe-46ae-aaf4-40e5936040a0")
+		(property "Reference" "J41"
+			(at 282.54 174.9999 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "FACE1_BLINDMATE"
+			(at 282.54 177.5399 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+			(at 280 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "5040500691"
+			(at 280 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 280 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 280 175 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ffdc8f25-a4d0-42f2-adee-553deb7327b3")
+		)
+		(pin "5"
+			(uuid "c5e99b61-0f6b-441b-9d1d-64cfb2c6bf47")
+		)
+		(pin "4"
+			(uuid "58c0bd43-d8cc-4b8c-b370-170fa1cbb462")
+		)
+		(pin "2"
+			(uuid "552d04f0-cda6-452f-a29c-28ff35a923e3")
+		)
+		(pin "3"
+			(uuid "4aad392a-63d2-41b0-a198-eab14e45a4de")
+		)
+		(pin "6"
+			(uuid "d565e6f0-d7ec-4c2c-a4a5-27bdbbed2cb9")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "J41")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "F0_SDA"
+		(shape bidirectional)
+		(at 272.38 157.62 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "2c27dc87-f740-40e0-aabe-331a19419d8d")
+	)
+	(wire
+		(pts
+			(xy 274.92 157.62) (xy 272.38 157.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ed5646b0-41a1-40d7-a8b9-5bf14b771b49")
+	)
+	(global_label "F0_SCL"
+		(shape bidirectional)
+		(at 272.38 155.08 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "5b9bcbdc-7ce6-4832-b958-64490efdc496")
+	)
+	(wire
+		(pts
+			(xy 274.92 155.08) (xy 272.38 155.08)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a94c7962-2f31-40c9-a9aa-9979cf65b5a3")
+	)
+	(global_label "F0_PWR"
+		(shape bidirectional)
+		(at 272.38 152.54 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "8d3f579e-f10d-4cca-a40c-1c7d414461b7")
+	)
+	(wire
+		(pts
+			(xy 274.92 152.54) (xy 272.38 152.54)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e80194cf-d18d-4de2-813f-d618fca4cde5")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 272.38 150 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "d48ec87b-5c70-4945-aea3-5eed09eb4c30")
+		(property "Reference" "#PWR0740"
+			(at 266.03 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 268.57 150 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 272.38 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 272.38 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 272.38 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "2e3e51a0-0e48-4ea7-b50f-8d422fc13f5d")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "#PWR0740")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 274.92 150) (xy 272.38 150)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e32506fe-5b5d-4678-8e12-6e0c8226500d")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 147.46 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "487e931e-a02d-4fac-9385-f4f97753d83a")
+	)
+	(wire
+		(pts
+			(xy 274.92 147.46) (xy 272.38 147.46)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "dcd53066-5192-4a10-85ee-61cf966e7d2e")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 272.38 144.92 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "fbd50af9-f3e5-4a81-a345-c6ff932c7797")
+	)
+	(wire
+		(pts
+			(xy 274.92 144.92) (xy 272.38 144.92)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "34b3fc2e-2e3a-48ed-a453-8b779bcd8e09")
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x06")
+		(at 280 150 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "dde3e891-1fae-4594-b3ce-41ee2e683bd4")
+		(property "Reference" "J40"
+			(at 282.54 149.9999 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "FACE0_BLINDMATE"
+			(at 282.54 152.5399 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+			(at 280 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "5040500691"
+			(at 280 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 280 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 280 150 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "fa1d2a70-44f4-4568-b728-8af9f5d393ff")
+		)
+		(pin "5"
+			(uuid "10687e4a-9df6-40d6-9cc0-19c992a9502c")
+		)
+		(pin "4"
+			(uuid "75a1d8d1-f2e7-47dc-bf0d-dc7bea599f95")
+		)
+		(pin "2"
+			(uuid "2f7b8725-806c-4938-be1c-580b30311ae5")
+		)
+		(pin "3"
+			(uuid "fc19bddd-97e4-49c4-9c83-8ef77b76c9cf")
+		)
+		(pin "6"
+			(uuid "a88fe81d-4adb-406e-a920-4386dbd54c35")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "J40")
+					(unit 1)
+				)
+			)
+		)
+	)
 	)
