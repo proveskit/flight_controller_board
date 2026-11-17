@@ -3525,6 +3525,129 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Connector:TestPoint"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0.762)
+				(hide yes)
+			)
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "TP"
+				(at 0 6.858 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "TestPoint"
+				(at 0 5.08 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" ""
+				(at 5.08 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" ""
+				(at 5.08 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "test point"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "test point tp"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "Pin* Test*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "TestPoint_0_1"
+				(circle
+					(center 0 3.302)
+					(radius 0.762)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+			)
+			(symbol "TestPoint_1_1"
+				(pin passive line
+					(at 0 0 90)
+					(length 2.54)
+					(name "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(circle
 		(center 113.03 66.675)
@@ -11433,7 +11556,7 @@
 			)
 		)
 	)
-(text "RP2350B GPIO MAP (V3.2 hub core). GPIO0-29 unchanged from V5e.\nGPIO20 PAYLOAD_BATT_ENABLE (was ~GPIO_EXPANDER_RESET).\nGPIO30-35 FACE0..FACE5_ENABLE, GPIO36 ~CHARGE, GPIO37 ENABLE_Heater,\nGPIO38 PAYLOAD_PWR_ENABLE, GPIO39 FIRE_DEPLOY2_B,\nGPIO40 RF2_RX_EN, GPIO41 RF2_IO1, GPIO42 RF2_IO0, GPIO43 RF2_TX_EN,\nGPIO44-47 (ADC4-7) spare, test points TP44-TP47 on the EPS sheet.\nFormer MCP23017 U9 lines; GPB6 ~5V_RESET dropped (was orphaned).\nGPIO26-29 lose ADC on RP2350B (ADC moves to GPIO40-47): none of their V5e nets use ADC."
+(text "RP2350B GPIO MAP (V3.2 hub core). GPIO0-29 unchanged from V5e.\nGPIO20 PAYLOAD_BATT_ENABLE (was ~GPIO_EXPANDER_RESET).\nGPIO30-35 FACE0..FACE5_ENABLE, GPIO36 ~CHARGE, GPIO37 ENABLE_Heater,\nGPIO38 PAYLOAD_PWR_ENABLE, GPIO39 FIRE_DEPLOY2_B,\nGPIO40 RF2_RX_EN, GPIO41 RF2_IO1, GPIO42 RF2_IO0, GPIO43 RF2_TX_EN,\nGPIO44-47 (ADC4-7) spare, test points TP44-TP47 on this sheet.\nFormer MCP23017 U9 lines; GPB6 ~5V_RESET dropped (was orphaned).\nGPIO26-29 lose ADC on RP2350B (ADC moves to GPIO40-47): none of their V5e nets use ADC."
 		(exclude_from_sim no)
 		(at 300 40 0)
 		(effects
@@ -14696,6 +14819,206 @@
 			(project "FC_V3.2_Hub_Core"
 				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/0828f938-6835-4ac8-b7be-ff90971df31f"
 					(reference "#PWR0401")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 309.88 167.64 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "92691444-5a9a-44f7-9494-4df2398f6ecc")
+		(property "Reference" "TP44"
+			(at 311.88 163.64 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "TestPoint"
+			(at 311.88 165.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 309.88 167.64 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "c8d4c7f6-8319-42e1-934c-196997815431")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/0828f938-6835-4ac8-b7be-ff90971df31f"
+					(reference "TP44")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 309.88 170.18 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "8ada91e7-961a-455f-83b1-0c24254757c2")
+		(property "Reference" "TP45"
+			(at 311.88 166.18 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "TestPoint"
+			(at 311.88 168.18 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 309.88 170.18 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bf52d3b6-2c55-4b64-998c-70eddaf8d977")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/0828f938-6835-4ac8-b7be-ff90971df31f"
+					(reference "TP45")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 309.88 172.72 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7871af00-ade7-42a1-b5d9-adbc96336223")
+		(property "Reference" "TP46"
+			(at 311.88 168.72 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "TestPoint"
+			(at 311.88 170.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 309.88 172.72 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "68301750-a3fb-40ea-a954-5c4bc7131382")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/0828f938-6835-4ac8-b7be-ff90971df31f"
+					(reference "TP46")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector:TestPoint")
+		(at 309.88 175.26 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "0578d91e-dd4e-4408-a2ed-dfb1346b3bb9")
+		(property "Reference" "TP47"
+			(at 311.88 171.26 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "TestPoint"
+			(at 311.88 173.26 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "TestPoint:TestPoint_Pad_D1.0mm"
+			(at 309.88 175.26 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "a43e5cb3-d1d5-48ce-baca-e8275f3be0cc")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/0828f938-6835-4ac8-b7be-ff90971df31f"
+					(reference "TP47")
 					(unit 1)
 				)
 			)
