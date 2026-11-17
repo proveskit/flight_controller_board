@@ -269,4 +269,5 @@ def main():
     print("wrote", SHEETFILE, len(PARTS), "parts")
 
 
-main()
+if __name__ == "__main__":
+    main()

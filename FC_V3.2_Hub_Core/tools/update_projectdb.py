@@ -3,12 +3,17 @@ Value/footprint are copied from the board so the plugin's update_from_board keep
 KiCad python: update_projectdb.py <board_dir>"""
 import sqlite3, sys, pcbnew
 B = sys.argv[1]
+import os
+U5_BRANCH = os.environ.get("HUBCORE_MCU") == "U575"
 LCSC = {"U18": "C42415655", "U31": "C259714", "Q5": "C51630", "Q6": "C51630", "Q1": "C431196", "Q2": "C431196",
         "Q3": "C85734", "Q4": "C141567", "D16": "C173429", "U32": "C28927", "U33": "C28927", "U34": "C28927", "U35": "C28927",
         "F1": "C14165", "F2": "C14165", "F3": "C14165", "F4": "C14165", "F5": "C57525",
         "BT11": "C19184084", "BT12": "C19184084", "BT13": "C19184084", "BT14": "C19184084",
         "J8": "C5119943", "J29": "C5119943", "J30": "C5119943", "J15": "C5119943"}
-BYVAL = {("2N7002", "SOT-23"): "C8545", ("100nF", "C_0402_1005Metric"): "C1525", ("10k", "R_0402_1005Metric"): "C25744",
+if U5_BRANCH:
+    LCSC.update({"U18": "C5270999", "U5": "C5333729", "Y2": "C13738", "Y3": "C97604", "Q12": "C15127"})
+BYVAL = {("12pF", "C_0402_1005Metric"): "C1547", ("10pF", "C_0402_1005Metric"): "C32949",
+         ("4.7uF", "C_0402_1005Metric"): "C23733", ("1uF", "C_0402_1005Metric"): "C52923",("2N7002", "SOT-23"): "C8545", ("100nF", "C_0402_1005Metric"): "C1525", ("10k", "R_0402_1005Metric"): "C25744",
          ("100k", "R_0402_1005Metric"): "C25741", ("1k", "R_0402_1005Metric"): "C11702", ("330", "R_0402_1005Metric"): "C25104",
          ("47k", "R_0402_1005Metric"): "C25792"}
 b = pcbnew.LoadBoard(f"{B}/FC_V3.2_Hub_Core.kicad_pcb")

@@ -101,12 +101,12 @@ for ref, side, along in EDGE:
 fixed("U13", put("U13", X0 + 25.4, Y0 + 40.0, 0))     # UHF NW, between holder post rows (posts at y 17.9 / 73.1)
 fixed("U30", put("U30", X0 + 65.9, Y0 + 29.4, 90))     # 2.4 GHz NE, horizontal between post rows
 fixed("U15", put("U15", X0 + S - 2.4, Y0 + 12.0))       # magnetometer, east strip outside the holder block
-fixed("U18", put("U18", X0 + 47.5, Y0 + 44.0, 0))       # MCU centre
+fixed("U18", put("U18", X0 + 47.8, Y0 + 47.2, 0))       # MCU centre (LQFP-100 on the U5 branch)
 _ant = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF1_ANT")
 fixed("RF1", put("RF1", pcbnew.ToMM(_ant.GetPosition().x) - 2.23, Y0 + 63.0))
 _rx, _ry = pcbnew.ToMM(_ant.GetPosition().x) - 2.23, pcbnew.ToMM(_ant.GetPosition().y)
 fixed("RF1_feed", (_rx - 0.8, _ry - 0.8, _rx + 0.8, Y0 + 61.0))  # GCPW corridor: track + 0.2 mm gaps + ground        # MMCX right below the E22 ANT pad (U13.21)
-fixed("BT1", put("BT1", X0 + 45.2, Y0 + 60.7, 90))      # RTC CR1220, clear of the south post row
+fixed("BT1", put("BT1", X0 + 49.0, Y0 + 62.2, 0))      # RTC CR1220, clear of the south post row
 BLOCKS = [  # name, (x0, y0, x1, y1), sheet predicate
     ("mcu", (X0 + 39.0, Y0 + 20.5, X0 + 58.0, Y0 + 61.0), lambda r: sheet[r].startswith("/RP2350")),
     ("pack", (X0 + 36.0, Y0 + 61.0, X0 + 60.0, Y0 + 80.0), lambda r: sheet[r].startswith("/Battery Pack")),
@@ -114,6 +114,7 @@ BLOCKS = [  # name, (x0, y0, x1, y1), sheet predicate
     ("loads", (X0 + 58.0, Y0 + 38.5, X0 + 79.0, Y0 + 72.0), lambda r: sheet[r].startswith("/Power Systems/Load")),
     ("core", (X0 + 8.0, Y0 + 8.0, X0 + 83.0, Y0 + 21.0), lambda r: True),
     ("spill", (X0 + 8.0, Y0 + 8.0, X0 + 83.0, Y0 + 83.0), lambda r: True),
+    ("spill-fine", (X0 + 0.5, Y0 + 0.5, X0 + 90.5, Y0 + 90.5), lambda r: True),
 ]
 
 for ref, box in placed:
@@ -146,6 +147,7 @@ for name, (bx0, by0, bx1, by1), pred in BLOCKS:
             f.SetOrientationDegrees(rot)
             l, t, r, bt = bbox(f)
             w, h = r - l, bt - t
+            step = 0.1 if name == "spill-fine" else STEP
             y = by0
             while y + h <= by1 and not done:
                 x = bx0
@@ -156,13 +158,13 @@ for name, (bx0, by0, bx1, by1), pred in BLOCKS:
                         obstacles.append(bbox(f))
                         done = True
                         break
-                    x += STEP
-                y += STEP
+                    x += step
+                y += step
             if done:
                 break
         if done:
             remaining.discard(ref)
-    if name == "spill":
+    if name == "spill-fine":
         overflow = sorted(remaining)
 
 for i, ref in enumerate(overflow):  # park outside the board, east

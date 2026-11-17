@@ -58,6 +58,18 @@ for arg in sys.argv[2:]:
         i = hits[0]
         removed.add(i)
         tip = wires[i][2] if wires[i][1] == tip else wires[i][1]
+    if tip == p0:  # label sitting directly on the pin: it is the pin's old net, drop it
+        for m in marks.get(p0, []):
+            if m.head in ("label", "global_label", "hierarchical_label"):
+                sh.delete(m)
+                print(f"  dropped label {unq(m[1])} on the pin")
+    if tip != p0:  # a label left alone at the trimmed tip only served this pin: drop it
+        live_w = [i for i in range(len(wires)) if i not in removed and (tip in (wires[i][1], wires[i][2]) or on_seg(tip, wires[i][1], wires[i][2]))]
+        if not live_w and not [x for x in pinpts.get(tip, []) if x != (ref, num)]:
+            for m in marks.get(tip, []):
+                if m.head in ("label", "global_label", "hierarchical_label"):
+                    sh.delete(m)
+                    print(f"  dropped label {unq(m[1])} at {tip}")
     dx, dy = pin_out_dir(s, pin[4])
     live = [wires[i] for i in range(len(wires)) if i not in removed]
     for ln in (2.54, 1.27, 0):
