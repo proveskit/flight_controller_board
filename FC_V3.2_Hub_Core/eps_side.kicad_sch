@@ -18486,17 +18486,6 @@
 		)
 		(uuid "ff14e4ec-0307-494a-850e-971c08c14d67")
 	)
-	(text "V3.2 BLIND-MATE FACE CONNECTORS J40-J43 (XY faces F0-F3), in parallel with the Pico-Lock\nfallback J6/J9/J11/J13. Footprint carries both a 2.54 mm right-angle spring-pin row\n(Mill-Max 810-22-006 class) and a 2.0 mm right-angle socket row: populate one.\nPad geometry is APPROXIMATE until the chosen part's drawing is checked."
-		(exclude_from_sim no)
-		(at 255 135 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left top)
-		)
-		(uuid "9b82c559-a726-4c7c-9833-0d14de7965cb")
-	)
 	(global_label "F3_SDA"
 		(shape bidirectional)
 		(at 272.38 232.62 180)
@@ -18718,7 +18707,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "FACE3_BLINDMATE"
+		(property "Value" "FACE3_CARDEDGE"
 			(at 282.54 227.5399 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18729,7 +18718,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_ED08"
 			(at 280 225 0)
 			(hide yes)
 			(show_name no)
@@ -19021,7 +19010,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "FACE2_BLINDMATE"
+		(property "Value" "FACE2_CARDEDGE"
 			(at 282.54 202.5399 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19032,7 +19021,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_ED08"
 			(at 280 200 0)
 			(hide yes)
 			(show_name no)
@@ -19324,7 +19313,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "FACE1_BLINDMATE"
+		(property "Value" "FACE1_CARDEDGE"
 			(at 282.54 177.5399 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19335,7 +19324,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_ED08"
 			(at 280 175 0)
 			(hide yes)
 			(show_name no)
@@ -19627,7 +19616,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "FACE0_BLINDMATE"
+		(property "Value" "FACE0_CARDEDGE"
 			(at 282.54 152.5399 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19638,7 +19627,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:FaceEdge_6P_SpringPin_or_RA2mm"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_ED08"
 			(at 280 150 0)
 			(hide yes)
 			(show_name no)
@@ -19708,5 +19697,16 @@
 				)
 			)
 		)
+	)
+	(text "V3.2 CARD-EDGE FACE LINKS J40-J43 (XY faces F0-F3): the core is the card. Gold-finger tongues at the four\nedge midpoints enter WingTAT ED08BGFBK vertical slots (C5173288) on the faces. 8 fingers carry 6 nets:\ntop VSOLAR VSOLAR GND PWR, bottom GND PWR SCL SDA. Tongue 12.2 mm wide (slot card width 13.0 mm) floats\n+/-0.4 mm along the edge. JLC gold fingers, 30 deg bevel. Pico-Lock J6/J9/J11/J13 stay as fallback."
+		(exclude_from_sim no)
+		(at 255 135 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "42ff91e2-b245-4fe6-921f-2edc042966c5")
 	)
 	)

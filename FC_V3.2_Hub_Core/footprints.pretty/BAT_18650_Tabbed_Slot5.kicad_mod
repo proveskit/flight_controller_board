@@ -1,0 +1,195 @@
+(footprint "BAT_18650_Tabbed_Slot5"
+	(version 20260206)
+	(generator "hub_core")
+	(layer "F.Cu")
+	(descr "Pre-tabbed 18650, tabs through plated slots")
+	(attr through_hole)
+	(property "Reference" "REF**"
+		(at 0 -2 0)
+		(layer "F.SilkS")
+		(uuid "81f351ba-127f-4692-9c28-c88b17ae1ae2")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "18650 tabbed"
+		(at 0 2 0)
+		(layer "F.Fab")
+		(uuid "556edb0e-4c22-4528-bb0c-0b3ece38e3d0")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Footprint" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "fe2fe8ca-c74b-4817-a97b-2a75ad69a12c")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "e2afdb0c-3dc0-4f5d-a24d-20adde7ad30d")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Description" "Pre-tabbed 18650, 0.15 x 5-8 mm Ni tabs through plated slots, 2216-bonded cradle"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "26639706-cbeb-40fe-952a-c79872efbbd2")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(pad "1" thru_hole oval
+		(at 0 34.000)
+		(size 10.6 2.6)
+		(drill oval 8.6 0.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "e7cf6ed7-88a7-404e-8619-04fe4f7f0008")
+	)
+	(pad "2" thru_hole oval
+		(at 0 -34.000)
+		(size 10.6 2.6)
+		(drill oval 8.6 0.6)
+		(layers "*.Cu" "*.Mask")
+		(remove_unused_layers no)
+		(uuid "9af95197-dd7f-4f0e-9522-9de9af2a5195")
+	)
+	(fp_line
+		(start -9.300 -32.600)
+		(end 9.300 -32.600)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "af27f664-8fad-4c59-8311-e8cdc157242c")
+	)
+	(fp_line
+		(start 9.300 -32.600)
+		(end 9.300 32.600)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "3969681d-9d08-405d-8143-1b4d26f70d1e")
+	)
+	(fp_line
+		(start 9.300 32.600)
+		(end -9.300 32.600)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "9ee4cde9-3896-4635-b360-cc72d8858596")
+	)
+	(fp_line
+		(start -9.300 32.600)
+		(end -9.300 -32.600)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "1a3d6aa9-b6db-4243-9ceb-3a68a6491a76")
+	)
+	(fp_line
+		(start -10.050 -35.100)
+		(end 10.050 -35.100)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "0aecae1a-ee3f-4144-8e2a-702ca05cbef2")
+	)
+	(fp_line
+		(start 10.050 -35.100)
+		(end 10.050 35.100)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "a0ed2b64-b9c9-459a-9883-9f720a62661f")
+	)
+	(fp_line
+		(start 10.050 35.100)
+		(end -10.050 35.100)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "1b18ffef-aa25-4b3f-b958-f874eee9c175")
+	)
+	(fp_line
+		(start -10.050 35.100)
+		(end -10.050 -35.100)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "810261b2-788d-4314-9e92-38d61ca4cdc6")
+	)
+	(fp_text user "+"
+		(at 5.5 30.0 0)
+		(layer "F.SilkS")
+		(uuid "62796919-a4a3-4cb7-8b99-caa2b03d529d")
+		(effects
+			(font
+				(size 2 2)
+				(thickness 0.3)
+			)
+		)
+	)
+	(fp_text user "-"
+		(at 5.5 -30.0 0)
+		(layer "F.SilkS")
+		(uuid "38dba8a7-b96b-44fa-a85f-75b045df37bb")
+		(effects
+			(font
+				(size 2 2)
+				(thickness 0.3)
+			)
+		)
+	)
+	(model "${KIPRJMOD}/3dmodels/Panasonic_NCR18650B_Battery-Gabriella.STEP"
+		(offset
+			(xyz 0 32.5 9.8)
+		)
+		(scale
+			(xyz 1 1 1)
+		)
+		(rotate
+			(xyz 0 0 0)
+		)
+	)
+	(embedded_fonts no)
+)

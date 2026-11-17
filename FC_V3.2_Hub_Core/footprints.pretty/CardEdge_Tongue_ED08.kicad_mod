@@ -1,0 +1,204 @@
+(footprint "CardEdge_Tongue_ED08"
+	(version 20260206)
+	(generator "hub_core")
+	(layer "F.Cu")
+	(descr "Core tongue for ED08BGFBK vertical slot")
+	(attr smd)
+	(property "Reference" "REF**"
+		(at 0 8.5 0)
+		(layer "F.SilkS")
+		(uuid "442ecfcb-225f-4373-acd3-93aeac775062")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Value" "CardEdge_ED08"
+		(at 0 9.7 0)
+		(layer "F.Fab")
+		(uuid "c2c41cd6-1c85-4c03-ba35-da5ddae3fb99")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Footprint" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "4f830730-9db8-4f81-befe-7d4829b6bd7f")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Datasheet" ""
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "d5c9f075-26cc-46c1-bde5-e9ef79a41fa0")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(property "Description" "Gold fingers for WingTAT ED08BGFBK. JLC gold fingers + 30 deg bevel, fingers 1.0 mm from tongue sides"
+		(at 0 0 0)
+		(layer "F.Fab")
+		(hide yes)
+		(uuid "31146cb4-28f7-4ab3-9a9e-8e806296a1de")
+		(effects
+			(font
+				(size 0.8 0.8)
+				(thickness 0.12)
+			)
+		)
+	)
+	(pad "1" smd rect
+		(at -3.810 3.550)
+		(size 1.6 6.5)
+		(layers "F.Cu" "F.Mask")
+		(uuid "fe361c0d-cd0b-4c59-8c89-8cf6203a0ea6")
+	)
+	(pad "3" smd rect
+		(at -3.810 3.550)
+		(size 1.6 6.5)
+		(layers "B.Cu" "B.Mask")
+		(uuid "0122326a-4df7-4bc4-a439-b82cd6356dd5")
+	)
+	(pad "2" smd rect
+		(at -1.270 3.550)
+		(size 1.6 6.5)
+		(layers "F.Cu" "F.Mask")
+		(uuid "e439aa4e-38bc-4dd9-9dfe-26f5776a9f6b")
+	)
+	(pad "4" smd rect
+		(at -1.270 3.550)
+		(size 1.6 6.5)
+		(layers "B.Cu" "B.Mask")
+		(uuid "f9996d66-d75e-4f1f-93d0-0b3a31cd4007")
+	)
+	(pad "3" smd rect
+		(at 1.270 3.550)
+		(size 1.6 6.5)
+		(layers "F.Cu" "F.Mask")
+		(uuid "9a63be40-4f5e-442f-addf-07ae6d25c16d")
+	)
+	(pad "5" smd rect
+		(at 1.270 3.550)
+		(size 1.6 6.5)
+		(layers "B.Cu" "B.Mask")
+		(uuid "9d4be8f3-bb7a-454b-baef-6eb5f8c86352")
+	)
+	(pad "4" smd rect
+		(at 3.810 3.550)
+		(size 1.6 6.5)
+		(layers "F.Cu" "F.Mask")
+		(uuid "1aa04b0b-7388-4763-be1c-71ff8b9e1728")
+	)
+	(pad "6" smd rect
+		(at 3.810 3.550)
+		(size 1.6 6.5)
+		(layers "B.Cu" "B.Mask")
+		(uuid "c0c151a6-71b8-4b74-8cbe-8ed1dde116e8")
+	)
+	(fp_line
+		(start -6.100 0.000)
+		(end 6.100 0.000)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "4f4cfd29-db37-4998-be35-521303c1c014")
+	)
+	(fp_line
+		(start 6.100 0.000)
+		(end 6.100 7.500)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "d6258f4a-b150-4e67-b1a4-ac217b09af2d")
+	)
+	(fp_line
+		(start 6.100 7.500)
+		(end -6.100 7.500)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "76d205d6-91ee-4c1b-8590-ff94e0c4fd59")
+	)
+	(fp_line
+		(start -6.100 7.500)
+		(end -6.100 0.000)
+		(stroke
+			(width 0.1)
+			(type solid)
+		)
+		(layer "F.Fab")
+		(uuid "267fcfb2-5c93-42e4-a762-f6c1a0fe7295")
+	)
+	(fp_line
+		(start -6.350 -0.250)
+		(end 6.350 -0.250)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "bd6c165e-4e15-4c81-92e1-6ab192d6249a")
+	)
+	(fp_line
+		(start 6.350 -0.250)
+		(end 6.350 7.750)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "c0d7fb84-e137-4ec7-be48-a92fa5491d11")
+	)
+	(fp_line
+		(start 6.350 7.750)
+		(end -6.350 7.750)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "529aa950-ed34-48be-a4f3-d5451da1fc62")
+	)
+	(fp_line
+		(start -6.350 7.750)
+		(end -6.350 -0.250)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "F.CrtYd")
+		(uuid "70fba066-f787-4181-9806-f861d861c795")
+	)
+	(fp_line
+		(start -6.100 0.690)
+		(end 6.100 0.690)
+		(stroke
+			(width 0.05)
+			(type solid)
+		)
+		(layer "Dwgs.User")
+		(uuid "a782c6a2-bb0a-4420-9a16-819916c23a47")
+	)
+	(embedded_fonts no)
+)

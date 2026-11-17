@@ -12,3 +12,14 @@
 (rule "fine-pitch-pad-pitch"
 	(condition "A.Type == 'Pad' && B.Type == 'Pad' && ((A.memberOfFootprint('U7') && B.memberOfFootprint('U7')) || (A.memberOfFootprint('U15') && B.memberOfFootprint('U15')) || (A.memberOfFootprint('U8') && B.memberOfFootprint('U8')) || (A.memberOfFootprint('U16') && B.memberOfFootprint('U16')) || (A.memberOfFootprint('U32') && B.memberOfFootprint('U32')) || (A.memberOfFootprint('U33') && B.memberOfFootprint('U33')) || (A.memberOfFootprint('U34') && B.memberOfFootprint('U34')) || (A.memberOfFootprint('U35') && B.memberOfFootprint('U35')))")
 	(constraint clearance (min 0.127mm)))
+
+(rule "card-edge gold fingers run to the tongue edge"
+	(condition "A.memberOfFootprint('J40') || B.memberOfFootprint('J40') || A.memberOfFootprint('J41') || B.memberOfFootprint('J41') || A.memberOfFootprint('J42') || B.memberOfFootprint('J42') || A.memberOfFootprint('J43') || B.memberOfFootprint('J43')")
+	(constraint edge_clearance (min 0mm)))
+
+# Thermal-via arrays of U6, U10 and U12 are plated, tented and flush on the bottom. They may sit over the
+# 3D-printed cell cradle (modelled as the BT11-BT14 courtyards); real through-hole pins may not.
+(rule "tented thermal vias over the cell cradle"
+	(condition "(A.memberOfFootprint('U6') || A.memberOfFootprint('U10') || A.memberOfFootprint('U12')) && (B.memberOfFootprint('BT11') || B.memberOfFootprint('BT12') || B.memberOfFootprint('BT13') || B.memberOfFootprint('BT14'))")
+	(severity ignore)
+	(constraint courtyard_clearance (min 0mm)))

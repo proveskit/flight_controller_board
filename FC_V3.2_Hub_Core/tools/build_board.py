@@ -48,6 +48,20 @@ ds = board.GetDesignSettings()
 ds.SetBoardThickness(mm(1.6))
 
 pts = [(X0, Y0), (X0 + SIZE, Y0), (X0 + SIZE, Y0 + SIZE), (X0, Y0 + SIZE)]
+if os.environ.get("CARDEDGE"):
+    # notch + gold-finger tongue at each edge midpoint (see place_cardedge.py for the numbers)
+    h_slot = float(os.environ.get("ED08_H", "11.8"))
+    c = SIZE / 2
+    mouth = c + 4.5 - h_slot
+    notch_in, tip, nw, tw = mouth - 0.5, mouth + 7.0, 17.5 / 2, 12.2 / 2
+    north = [(-c, -c), (-nw, -c), (-nw, -notch_in), (-tw, -notch_in), (-tw, -tip), (tw, -tip), (tw, -notch_in),
+             (nw, -notch_in), (nw, -c)]
+    pts = []
+    for k in range(4):  # rotate the north edge pattern clockwise around the centre
+        for x, y in north:
+            for _ in range(k):
+                x, y = -y, x
+            pts.append((X0 + c + x, Y0 + c + y))
 for (xa, ya), (xb, yb) in zip(pts, pts[1:] + pts[:1]):
     s = pcbnew.PCB_SHAPE(board)
     s.SetShape(pcbnew.SHAPE_T_SEGMENT)
