@@ -60,6 +60,11 @@ def lib_symbol(name):
             f'\t\t(symbol "{name.split(":")[-1]}_1_1"\n\t\t\t' + "\n\t\t\t".join(pins) + "\n\t\t)\n\t)")
 
 
+# 3D body from tools/3d/gen_lora1121f33_3d.py --no-text (datasheet V1.3 p.6; castellations checked against these pads)
+MODEL = ('\t(model "${KIPRJMOD}/3dmodels/NiceRF_LoRa1121F33.step"\n\t\t(offset\n\t\t\t(xyz 0 0 0)\n\t\t)\n'
+         '\t\t(scale\n\t\t\t(xyz 1 1 1)\n\t\t)\n\t\t(rotate\n\t\t\t(xyz 0 0 0)\n\t\t)\n\t)\n')
+
+
 def footprint():
     U = lambda: str(_u.uuid4())
     items = []
@@ -83,7 +88,7 @@ def footprint():
     items.append(f'\t(fp_circle\n\t\t(center -17.6 11.3)\n\t\t(end -17.3 11.3)\n\t\t(stroke\n\t\t\t(width 0.2)\n\t\t\t(type solid)\n\t\t)\n'
                  f'\t\t(fill yes)\n\t\t(layer "F.SilkS")\n\t\t(uuid "{U()}")\n\t)')
     return ('(footprint "NiceRF_LoRa1121F33"\n\t(version 20260206)\n\t(generator "hub_core")\n\t(layer "F.Cu")\n'
-            '\t(descr "NiceRF LoRa1121F33-2G4 (LR1121), from datasheet V1.3 section 9")\n\t(attr smd)\n' + "\n".join(items) + "\n\t(embedded_fonts no)\n)\n")
+            '\t(descr "NiceRF LoRa1121F33-2G4 (LR1121), from datasheet V1.3 section 9")\n\t(attr smd)\n' + "\n".join(items) + "\n" + MODEL + "\t(embedded_fonts no)\n)\n")
 
 
 def main():
