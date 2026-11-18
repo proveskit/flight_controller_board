@@ -10,14 +10,11 @@ import sys
 
 # net -> (pin, function); function is an ST signal name, or GPIO_OUT / GPIO_IN / EXTI for plain I/O
 MAP = {
-    # E22 UHF on SPI1 (radio-stick V3 heritage pins)
+    # LoRa1121F33 (LR1121, variant E) on SPI1 (radio-stick V3 heritage pins). The E28 SPI2 block and the
+    # E22 RXEN/TXEN pins are freed: PA2, PD1, PD3, PD4, PD6, PD7, PD8, PD9, PD10, PD11.
     "SPI0_SCK": ("PA5", "SPI1_SCK"), "SPI0_MISO": ("PA6", "SPI1_MISO"), "SPI0_MOSI": ("PA7", "SPI1_MOSI"),
     "SPI0_CS0": ("PC4", "GPIO_OUT"), "RF1_RST": ("PE3", "GPIO_OUT"), "RF1_IO0": ("PC5", "EXTI"),
-    "RF1_IO1": ("PB0", "EXTI"), "RF1_RX_EN": ("PA3", "GPIO_OUT"), "RF1_TX_EN": ("PA2", "GPIO_OUT"),
-    # E28 2.4 GHz on SPI2 (PD bank, clear of UCPD pins)
-    "SPI1_SCK": ("PD1", "SPI2_SCK"), "SPI1_MISO": ("PD3", "SPI2_MISO"), "SPI1_MOSI": ("PD4", "SPI2_MOSI"),
-    "SPI1_CS0": ("PD7", "GPIO_OUT"), "RF2_RST": ("PD6", "GPIO_OUT"), "RF2_IO0": ("PD8", "EXTI"),
-    "RF2_IO1": ("PD9", "EXTI"), "RF2_TX_EN": ("PD10", "GPIO_OUT"), "RF2_RX_EN": ("PD11", "GPIO_OUT"),
+    "RF1_IO1": ("PB0", "EXTI"), "RF_CE": ("PA3", "GPIO_OUT"),
     # SD NAND U2 on SDMMC1, 4-bit
     "SDMMC1_D0": ("PC8", "SDMMC1_D0"), "SDMMC1_D1": ("PC9", "SDMMC1_D1"), "SDMMC1_D2": ("PC10", "SDMMC1_D2"),
     "SDMMC1_D3": ("PC11", "SDMMC1_D3"), "SDMMC1_CK": ("PC12", "SDMMC1_CK"), "SDMMC1_CMD": ("PD2", "SDMMC1_CMD"),

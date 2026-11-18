@@ -91,6 +91,8 @@ for c in nl.iter("comp"):
         skipped.append(ref)
         continue
     of = old_fps.get(ref)
+    if of is None or of.GetFPIDAsString() != fpid:  # a new ref may reuse a heritage footprint (e.g. RF2 = RF1's MMCX)
+        of = next((f for f in old_fps.values() if f.GetFPIDAsString() == fpid and not os.path.isdir(libpath(fpid.split(":")[0]))), of)
     if of is not None and of.GetFPIDAsString() == fpid:
         fp = pcbnew.Cast_to_FOOTPRINT(of.Duplicate(False)) if hasattr(pcbnew, "Cast_to_FOOTPRINT") else of.Duplicate(False)
         if fp.IsFlipped():

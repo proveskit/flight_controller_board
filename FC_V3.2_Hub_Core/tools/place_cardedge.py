@@ -154,41 +154,150 @@ for ref, side, along in EDGE:
 
 # --- modules: packed into their floor-plan blocks around the clip pins ---
 fixed("U15", put("U15", X0 + S - 2.4, Y0 + 12.0))
-pack_one("U13", (X0 + 10.4, Y0 + 30.0, X0 + 40.0, Y0 + 71.0), rots=(0,))  # low, so the ANT pad nears the west strip
+LR1121 = fps["U13"].GetValue().startswith("LoRa1121")
+if not LR1121:
+    pack_one("U13", (X0 + 10.4, Y0 + 30.0, X0 + 40.0, Y0 + 71.0), rots=(0,))  # low, so the ANT pad nears the west strip
 # Through-hole parts stay off the cell cradle (BT courtyards): they go in the strips around it.
 CR_L, CR_R = CX - 40.2, CX + 40.2          # cradle courtyard, 4 x 20.1 mm
 CR_T, CR_B = CX - 35.1, CX + 35.1
 STRIPS = [(X0 + 0.5, Y0 + 0.5, X0 + S - 0.5, CR_T - 0.2), (X0 + 0.5, CR_B + 0.2, X0 + S - 0.5, Y0 + S - 0.5),
           (X0 + 0.5, Y0 + 0.5, CR_L - 0.2, Y0 + S - 0.5), (CR_R + 0.2, Y0 + 0.5, X0 + S - 0.5, Y0 + S - 0.5)]
-_ant = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF1_ANT")
-ax, ay = pcbnew.ToMM(_ant.GetPosition().x), pcbnew.ToMM(_ant.GetPosition().y)
-fx = ax - 2.23                      # feed column, 2.23 mm outboard of the ANT pad
-rx = X0 + 0.3 + 2.1 + 0.15         # MMCX hugging the west edge: pads stay 0.6 mm off the cradle
-fps["RF1"].SetOrientationDegrees(0)
-l, t, r, bt = bbox(fps["RF1"])
-w, h = r - l, bt - t
-rx = X0 + 0.3 + w / 2 + 0.15       # recomputed from the real pad envelope
-for ry in [ay + 4 + 0.25 * k for k in range(140)]:
-    path = [(ax, ay), (ax - 1.23, ay), (fx, ay + 1.0), (fx, ry - 1.0), (fx - 1.0, ry), (rx, ry)]
-    segs = [(min(xa, xb) - 0.5, min(ya, yb) - 0.5, max(xa, xb) + 0.5, max(ya, yb) + 0.5) for (xa, ya), (xb, yb) in zip(path[2:], path[3:])]
-    box_ = (rx - w / 2 - 0.15, ry - h / 2 - 0.15, rx + w / 2 + 0.15, ry + h / 2 + 0.15)
-    if free(box_) and all(free(sg) for sg in segs[:1]):
-        fixed("RF1", put("RF1", rx, ry), 0.15)
-        break
+RF2_PATH = []
+_a2 = None
+
+
+def feed(pad, conn, sy, quiet=False):
+    """Place MMCX `conn` against the west edge, beside `pad` in y direction sy (-1 north, +1 south); return the
+    GCPW path (out of the pad, one 45-degree leg, then west into pad 5 between the ground pins) and reserve its
+    corridor."""
+    px, py = pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)
+    fps[conn].SetOrientationDegrees(0)
+    l, t, r, bt = bbox(fps[conn])
+    w, h = r - l, bt - t
+    rx = X0 + 0.3 + w / 2 + 0.15
+    path = None
+    for k in range(40):
+        d = 2.23 + 0.25 * k            # pad-to-MMCX y offset; the 45-degree leg is d - 1.23 long in x and y
+        ry = py + sy * d
+        bx = px - (d - 1.23)
+        if bx < rx + w / 2 + 0.6:
+            break
+        box = (rx - w / 2 - 0.15, ry - h / 2 - 0.15, rx + w / 2 + 0.15, ry + h / 2 + 0.15)
+        in_strip = rx + w / 2 - 0.2 <= CR_L - 0.2  # pad copper (bbox less its 0.2 mm pad margin) off the cradle
+        if in_strip and free(box) and free((rx + w / 2 + 0.15, ry - 0.5, bx, ry + 0.5)):
+            fixed(conn, put(conn, rx, ry), 0.15)
+            path = [(px, py), (px, py + sy * 1.23), (bx, ry)]
+            break
+    if path is None:
+        if not quiet:
+            print(f"NO ROOM for {conn}", "pad", round(px, 2), round(py, 2))
+        return []
+    c5 = next(p for p in fps[conn].Pads() if p.GetNumber() == "5")
+    path.append((pcbnew.ToMM(c5.GetPosition().x), pcbnew.ToMM(c5.GetPosition().y)))
+    for (xa, ya), (xb, yb) in zip(path, path[1:]):
+        n = max(1, int(max(abs(xb - xa), abs(yb - ya)) / 1.0))
+        for k in range(n):
+            x0, y0 = xa + (xb - xa) * k / n, ya + (yb - ya) * k / n
+            x1, y1 = xa + (xb - xa) * (k + 1) / n, ya + (yb - ya) * (k + 1) / n
+            obstacles.append((min(x0, x1) - 0.5, min(y0, y1) - 0.5, max(x0, x1) + 0.5, max(y0, y1) + 0.5))
+    return path
+
+
+def feed_smt(pad, conn, sy):
+    """Put SMT connector `conn` straight out from `pad` (direction sy in y), its signal pad 1 facing the
+    module, so the GCPW feed is one straight run; reserve the run."""
+    px, py = pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)
+    f = fps[conn]
+    for rot in (0, 90, 180, 270):
+        f.SetOrientationDegrees(rot)
+        p1 = next(q for q in f.Pads() if q.GetNumber() == "1")
+        if (p1.GetPosition().y - f.GetPosition().y) * sy < -0.1 and abs(p1.GetPosition().x - f.GetPosition().x) < 10:
+            break
+    l, t, r, bt = bbox(f)
+    p1 = next(q for q in f.Pads() if q.GetNumber() == "1")
+    ox, oy = pcbnew.ToMM(p1.GetPosition().x) - (l + r) / 2, pcbnew.ToMM(p1.GetPosition().y) - (t + bt) / 2
+    for k in range(40):
+        uy = py + sy * (1.6 + 0.25 * k)            # signal pad y
+        cx, cy = px - ox, uy - oy
+        box = (cx - (r - l) / 2 - 0.15, cy - (bt - t) / 2 - 0.15, cx + (r - l) / 2 + 0.15, cy + (bt - t) / 2 + 0.15)
+        if free(box):
+            fixed(conn, put(conn, cx, cy, f.GetOrientationDegrees()), 0.15)
+            p1 = next(q for q in f.Pads() if q.GetNumber() == "1")
+            path = [(px, py), (pcbnew.ToMM(p1.GetPosition().x), pcbnew.ToMM(p1.GetPosition().y))]
+            obstacles.append((px - 0.5, min(path[0][1], path[1][1]) - 0.5, px + 0.5, max(path[0][1], path[1][1]) + 0.5))
+            return path
+    return []
+
+
+if LR1121:
+    # LoRa1121F33: both antenna pads (10 ANT sub-GHz, 9 ANT_2G4) sit 3.78 mm from one short end, on opposite
+    # long sides, mirror images of each other. Turn that end west (sub-GHz pad south, 2.4 GHz pad north) and
+    # slide the module through its block until the sub-GHz pad reaches the RF1 MMCX in the west strip south
+    # of J11 (through-hole parts stay off the cell cradle); the 2.4 GHz pad feeds the SMT U.FL RF2 straight
+    # north, over the cradle.
+    for _r in (0, 180):
+        fps["U13"].SetOrientationDegrees(_r)
+        _c = fps["U13"].GetPosition()
+        if all(p.GetPosition().x < _c.x for p in fps["U13"].Pads() if p.GetNumber() in ("9", "10")):
+            break
+    else:
+        raise SystemExit("no LoRa1121F33 rotation puts the antenna end west")
+    _l, _t, _r_, _b = bbox(fps["U13"])
+    _w, _h = _r_ - _l, _b - _t
+    BX0, BY0, BX1, BY1 = X0 + 5.2, Y0 + 37.0, X0 + 50.0, Y0 + 78.0
+    RF_PATH = []
+    _y = BY0
+    while not RF_PATH and _y + _h <= BY1:
+        _x = BX0
+        while _x + _w <= BX1:
+            if free((_x, _y, _x + _w, _y + _h)):
+                n_obs, n_placed = len(obstacles), len(placed)
+                fixed("U13", put("U13", _x + _w / 2, _y + _h / 2, fps["U13"].GetOrientationDegrees()))
+                _ant = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF1_ANT")
+                _a2 = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF2_ANT")
+                RF_PATH = feed(_ant, "RF1", 1, quiet=True)
+                RF2_PATH = feed_smt(_a2, "RF2", -1) if RF_PATH else []
+                if RF_PATH and RF2_PATH:
+                    break
+                RF_PATH = RF2_PATH = []
+                del obstacles[n_obs:], placed[n_placed:]
+                break  # first free x on this row only: the feeds need the module hard against the west side
+            _x += 0.5
+        _y += 0.5
+    if not RF_PATH:
+        print("NO ROOM for U13 with both RF feeds")
 else:
-    print("NO ROOM for RF1", "ant", round(ax, 2), round(ay, 2), "fx", round(fx, 2), "rx", round(rx, 2),
-          [o for o in obstacles if not (rx + 2.4 <= o[0] or rx - 2.4 >= o[2] or ay + 20 <= o[1] or ay + 8 >= o[3])][:6])
-_rf5 = next(p for p in fps["RF1"].Pads() if p.GetNumber() == "5")
-bx_, by_ = pcbnew.ToMM(_rf5.GetPosition().x), pcbnew.ToMM(_rf5.GetPosition().y)
-RF_PATH = [(ax, ay), (ax - 1.23, ay), (fx, ay + 1.0), (fx, by_ - 1.0), (fx - 1.0, by_), (bx_, by_)]  # last run horizontal, between the MMCX ground pins
-for (xa, ya), (xb, yb) in zip(RF_PATH, RF_PATH[1:]):
-    n = max(1, int(max(abs(xb - xa), abs(yb - ya)) / 1.0))
-    for k in range(n):  # thin boxes along each segment, so the diagonal does not block a whole rectangle
-        x0, y0 = xa + (xb - xa) * k / n, ya + (yb - ya) * k / n
-        x1, y1 = xa + (xb - xa) * (k + 1) / n, ya + (yb - ya) * (k + 1) / n
-        obstacles.append((min(x0, x1) - 0.5, min(y0, y1) - 0.5, max(x0, x1) + 0.5, max(y0, y1) + 0.5))
-pack_one("U30", (X0 + 40.0, Y0 + 8.0, X0 + 83.0, Y0 + 45.0))
-pack_one("U18", (X0 + 30.0, Y0 + 30.0, X0 + 62.0, Y0 + 62.0), rots=(0,))
+    _ant = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF1_ANT")
+    ax, ay = pcbnew.ToMM(_ant.GetPosition().x), pcbnew.ToMM(_ant.GetPosition().y)
+    fx = ax - 2.23                      # feed column, 2.23 mm outboard of the ANT pad
+    rx = X0 + 0.3 + 2.1 + 0.15         # MMCX hugging the west edge: pads stay 0.6 mm off the cradle
+    fps["RF1"].SetOrientationDegrees(0)
+    l, t, r, bt = bbox(fps["RF1"])
+    w, h = r - l, bt - t
+    rx = X0 + 0.3 + w / 2 + 0.15       # recomputed from the real pad envelope
+    for ry in [ay + 4 + 0.25 * k for k in range(140)]:
+        path = [(ax, ay), (ax - 1.23, ay), (fx, ay + 1.0), (fx, ry - 1.0), (fx - 1.0, ry), (rx, ry)]
+        segs = [(min(xa, xb) - 0.5, min(ya, yb) - 0.5, max(xa, xb) + 0.5, max(ya, yb) + 0.5) for (xa, ya), (xb, yb) in zip(path[2:], path[3:])]
+        box_ = (rx - w / 2 - 0.15, ry - h / 2 - 0.15, rx + w / 2 + 0.15, ry + h / 2 + 0.15)
+        if free(box_) and all(free(sg) for sg in segs[:1]):
+            fixed("RF1", put("RF1", rx, ry), 0.15)
+            break
+    else:
+        print("NO ROOM for RF1", "ant", round(ax, 2), round(ay, 2), "fx", round(fx, 2), "rx", round(rx, 2),
+              [o for o in obstacles if not (rx + 2.4 <= o[0] or rx - 2.4 >= o[2] or ay + 20 <= o[1] or ay + 8 >= o[3])][:6])
+    _rf5 = next(p for p in fps["RF1"].Pads() if p.GetNumber() == "5")
+    bx_, by_ = pcbnew.ToMM(_rf5.GetPosition().x), pcbnew.ToMM(_rf5.GetPosition().y)
+    RF_PATH = [(ax, ay), (ax - 1.23, ay), (fx, ay + 1.0), (fx, by_ - 1.0), (fx - 1.0, by_), (bx_, by_)]  # last run horizontal, between the MMCX ground pins
+    for (xa, ya), (xb, yb) in zip(RF_PATH, RF_PATH[1:]):
+        n = max(1, int(max(abs(xb - xa), abs(yb - ya)) / 1.0))
+        for k in range(n):  # thin boxes along each segment, so the diagonal does not block a whole rectangle
+            x0, y0 = xa + (xb - xa) * k / n, ya + (yb - ya) * k / n
+            x1, y1 = xa + (xb - xa) * (k + 1) / n, ya + (yb - ya) * (k + 1) / n
+            obstacles.append((min(x0, x1) - 0.5, min(y0, y1) - 0.5, max(x0, x1) + 0.5, max(y0, y1) + 0.5))
+if "U30" in fps:
+    pack_one("U30", (X0 + 40.0, Y0 + 8.0, X0 + 83.0, Y0 + 45.0))
+# the LoRa1121F33 lies across the SW quarter, so the MCU block opens north and east of it
+pack_one("U18", (X0 + 30.0, Y0 + 20.0, X0 + 70.0, Y0 + 62.0) if LR1121 else (X0 + 30.0, Y0 + 30.0, X0 + 62.0, Y0 + 62.0), rots=(0,))
 VALLEY_RELIEF = []
 for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
     for strip in STRIPS:
@@ -274,6 +383,16 @@ for (xa, ya), (xb, yb) in zip(RF_PATH, RF_PATH[1:]):
     t.SetWidth(mm(RF_W))
     t.SetLayer(pcbnew.F_Cu)
     t.SetNet(_ant.GetNet())
+    b.Add(t)
+for (xa, ya), (xb, yb) in zip(RF2_PATH, RF2_PATH[1:]):
+    if abs(xa - xb) + abs(ya - yb) < 1e-6:
+        continue
+    t = pcbnew.PCB_TRACK(b)
+    t.SetStart(pcbnew.VECTOR2I(mm(xa), mm(ya)))
+    t.SetEnd(pcbnew.VECTOR2I(mm(xb), mm(yb)))
+    t.SetWidth(mm(RF_W))
+    t.SetLayer(pcbnew.F_Cu)
+    t.SetNet(_a2.GetNet())
     b.Add(t)
 b.Save(PCB)
 print(f"overflow {len(overflow)}: {' '.join(overflow)}")

@@ -12923,28 +12923,6 @@
 		)
 		(uuid "a487a772-5e9b-4bc0-930a-43bd29737bc3")
 	)
-	(text "\nPC11  SDMMC1_D3         SDMMC1_D3\nPC12  SDMMC1_CK         SDMMC1_CK\nPC13  EXTI              ~{CHARGE}\nPD1   SPI2_SCK          SPI1_SCK\nPD2   SDMMC1_CMD        SDMMC1_CMD\nPD3   SPI2_MISO         SPI1_MISO\nPD4   SPI2_MOSI         SPI1_MOSI\nPD6   GPIO_OUT          RF2_RST\nPD7   GPIO_OUT          SPI1_CS0\nPD8   EXTI              RF2_IO0\nPD9   EXTI              RF2_IO1\nPD10  GPIO_OUT          RF2_TX_EN\nPD11  GPIO_OUT          RF2_RX_EN\nPD12  GPIO_OUT          FACE3_ENABLE\nPD13  GPIO_OUT          FACE4_ENABLE\nPD14  GPIO_OUT          FACE5_ENABLE\nPD15  GPIO_OUT          ENABLE_Heater\nPE2   GPIO_OUT          WDT_WDI\nPE3   GPIO_OUT          RF1_RST\nPE4   GPIO_OUT          FIRE_DEPLOY1_A\nPE5   GPIO_OUT          FIRE_DEPLOY1_B\nPE6   GPIO_OUT          FIRE_DEPLOY2_B\nPE7   GPIO_OUT          FACE0_ENABLE\nPE8   GPIO_OUT          FACE1_ENABLE\nPE9   GPIO_OUT          FACE2_ENABLE\nPE10  OCTOSPIM_P1_CLK   OSPI_CLK\nPE11  OCTOSPIM_P1_NCS   OSPI_NCS\nPE12  OCTOSPIM_P1_IO0   OSPI_IO0\nPE13  OCTOSPIM_P1_IO1   OSPI_IO1\nPE14  OCTOSPIM_P1_IO2   OSPI_IO2\nPE15  OCTOSPIM_P1_IO3   OSPI_IO3"
-		(exclude_from_sim no)
-		(at 380 30 0)
-		(effects
-			(font
-				(size 1.0 1.0)
-			)
-			(justify left top)
-		)
-		(uuid "f4f0c165-e941-488e-9a82-85b4489e94e0")
-	)
-	(text "STM32U575VIT6 PIN MAP (checked by tools/u5_pinmap.py against ST STM32_open_pin_data)\nPA0   UART4_TX          TX1\nPA1   UART4_RX          RX1\nPA2   GPIO_OUT          RF1_TX_EN\nPA3   GPIO_OUT          RF1_RX_EN\nPA4   GPIO_IN           SPARE_PA4\nPA5   SPI1_SCK          SPI0_SCK\nPA6   SPI1_MISO         SPI0_MISO\nPA7   SPI1_MOSI         SPI0_MOSI\nPA9   USART1_TX         TX0\nPA10  USART1_RX         RX0\nPA11  USB_OTG_FS_DM     USB_DM\nPA12  USB_OTG_FS_DP     USB_DP\nPA13  DEBUG_JTMS-SWDIO  SWDIO\nPA14  DEBUG_JTCK-SWCLK  SWCLK\nPB0   EXTI              RF1_IO1\nPB1   EXTI              RTC_INT\nPB6   I2C1_SCL          SCL0\nPB7   I2C1_SDA          SDA0\nPB8   FDCAN1_RX         FDCAN1_RX\nPB9   FDCAN1_TX         FDCAN1_TX\nPB10  GPIO_IN           SPARE_PB10\nPB12  GPIO_OUT          ~{MUX_RESET}\nPC0   I2C3_SCL          SCL1\nPC1   I2C3_SDA          SDA1\nPC4   GPIO_OUT          SPI0_CS0\nPC5   EXTI              RF1_IO0\nPC6   GPIO_OUT          PAYLOAD_PWR_ENABLE\nPC7   GPIO_OUT          PAYLOAD_BATT_ENABLE\nPC8   SDMMC1_D0         SDMMC1_D0\nPC9   SDMMC1_D1         SDMMC1_D1\nPC10  SDMMC1_D2         SDMMC1_D2"
-		(exclude_from_sim no)
-		(at 300 30 0)
-		(effects
-			(font
-				(size 1.0 1.0)
-			)
-			(justify left top)
-		)
-		(uuid "e985da65-7ca5-43e9-9e2a-a878619af727")
-	)
 	(global_label "SDMMC1_D2"
 		(shape bidirectional)
 		(at 316.44 281.91 270)
@@ -15994,97 +15972,9 @@
 		(at 353.06 142.24)
 		(uuid "c796668d-3cc0-4103-9264-6ed55576d2c3")
 	)
-	(global_label "SPI1_CS0"
-		(shape bidirectional)
-		(at 304.8 175.26 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "09d81b59-f33b-4f2e-85e2-af3e341f8ac0")
-	)
-	(wire
-		(pts
-			(xy 307.34 175.26) (xy 304.8 175.26)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d56c0e0b-e35b-4ca9-ab06-1a6c0f3d33c2")
-	)
-	(global_label "RF2_RST"
-		(shape bidirectional)
-		(at 304.8 172.72 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "a00a2b26-6246-4ebb-b34f-30ffc8b70edc")
-	)
-	(wire
-		(pts
-			(xy 307.34 172.72) (xy 304.8 172.72)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b1fa47ce-e4c4-4e6e-979c-6d4e7a517e47")
-	)
 	(no_connect
 		(at 307.34 170.18)
 		(uuid "ba149685-de6d-42a4-8c98-1ddbbf3afd42")
-	)
-	(global_label "SPI1_MOSI"
-		(shape bidirectional)
-		(at 304.8 167.64 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "4ea717eb-6413-45ba-8863-0d1227a68143")
-	)
-	(wire
-		(pts
-			(xy 307.34 167.64) (xy 304.8 167.64)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "62944a7b-027b-4d51-a916-9657cec9fc77")
-	)
-	(global_label "SPI1_MISO"
-		(shape bidirectional)
-		(at 304.8 165.1 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "862e7825-6088-4c4c-a701-7328f92923c5")
-	)
-	(wire
-		(pts
-			(xy 307.34 165.1) (xy 304.8 165.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "39151865-7aa8-4d4a-845d-efe94e7d0ce8")
 	)
 	(global_label "SDMMC1_CMD"
 		(shape bidirectional)
@@ -16107,28 +15997,6 @@
 			(type default)
 		)
 		(uuid "168cdcf2-cdad-404e-a119-146bcaf7b955")
-	)
-	(global_label "SPI1_SCK"
-		(shape bidirectional)
-		(at 304.8 160.02 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "8926222e-be6f-493c-b67e-8f63142cb137")
-	)
-	(wire
-		(pts
-			(xy 307.34 160.02) (xy 304.8 160.02)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2b51665f-d664-46be-bbd5-12b349623f29")
 	)
 	(no_connect
 		(at 307.34 157.48)
@@ -16659,94 +16527,6 @@
 			(type default)
 		)
 		(uuid "84cd230a-9b98-4386-9020-b4f32522e9a2")
-	)
-	(global_label "RF2_RX_EN"
-		(shape bidirectional)
-		(at 304.8 185.42 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "c27987ac-7f5a-40bb-9f79-1d51030b7faa")
-	)
-	(wire
-		(pts
-			(xy 307.34 185.42) (xy 304.8 185.42)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4592052e-b837-4fd7-a4b6-226a925ab2c0")
-	)
-	(global_label "RF2_TX_EN"
-		(shape bidirectional)
-		(at 304.8 182.88 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "5e1db4f3-1477-4dd0-a47e-0e32688e2b43")
-	)
-	(wire
-		(pts
-			(xy 307.34 182.88) (xy 304.8 182.88)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ddf74f13-38a2-4bcc-be29-a093df1801a4")
-	)
-	(global_label "RF2_IO1"
-		(shape bidirectional)
-		(at 304.8 180.34 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "d34470b9-79a4-4ea4-b1e4-7d5593c699ef")
-	)
-	(wire
-		(pts
-			(xy 307.34 180.34) (xy 304.8 180.34)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "25e8e062-81f6-4b02-b00b-d2961613b61a")
-	)
-	(global_label "RF2_IO0"
-		(shape bidirectional)
-		(at 304.8 177.8 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "d0dd9607-8f35-4648-98d5-9e6402ac9552")
-	)
-	(wire
-		(pts
-			(xy 307.34 177.8) (xy 304.8 177.8)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "04dd7f49-7f2f-472f-92d1-0f826dd902ea")
 	)
 	(no_connect
 		(at 353.06 170.18)
@@ -17339,7 +17119,7 @@
 		)
 		(uuid "464f3ef6-942a-4ec0-a954-ebc49a3336e7")
 	)
-	(global_label "RF1_RX_EN"
+	(global_label "RF_CE"
 		(shape bidirectional)
 		(at 355.6 99.06 0)
 		(fields_autoplaced yes)
@@ -17360,28 +17140,6 @@
 			(type default)
 		)
 		(uuid "c4731966-6129-4310-802e-cfc53d59132a")
-	)
-	(global_label "RF1_TX_EN"
-		(shape bidirectional)
-		(at 355.6 96.52 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "2c8252a0-a568-4cd4-8853-d31f76e1bfef")
-	)
-	(wire
-		(pts
-			(xy 353.06 96.52) (xy 355.6 96.52)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3e1a244a-5b5f-4db2-987c-a55e99045d93")
 	)
 	(global_label "RX1"
 		(shape bidirectional)
@@ -18578,5 +18336,67 @@
 				)
 			)
 		)
+	)
+	(no_connect
+		(at 353.06 96.52)
+		(uuid "750d782d-a1a7-448d-9a71-088c81bff35f")
+	)
+	(no_connect
+		(at 307.34 177.8)
+		(uuid "c44c8521-e49f-4dee-b5b8-bff0eb227ae7")
+	)
+	(no_connect
+		(at 307.34 180.34)
+		(uuid "66e4785d-b4c1-48d0-9679-b7abcfd79b35")
+	)
+	(no_connect
+		(at 307.34 182.88)
+		(uuid "3d5e651e-42ba-421b-8bf2-2fd0e93672c9")
+	)
+	(no_connect
+		(at 307.34 185.42)
+		(uuid "a27aebf9-db53-4676-9f2b-18e24d6f6335")
+	)
+	(no_connect
+		(at 307.34 160.02)
+		(uuid "30ddb70b-6e68-4660-ac60-d8dda0cf361b")
+	)
+	(no_connect
+		(at 307.34 165.1)
+		(uuid "7f13e197-be97-4a80-a688-462525aa7325")
+	)
+	(no_connect
+		(at 307.34 167.64)
+		(uuid "e91a8aee-ff75-4a4c-92ef-2ea533c48a8d")
+	)
+	(no_connect
+		(at 307.34 172.72)
+		(uuid "f0742dea-37c3-4ce4-84a6-5dc13c4cb2b9")
+	)
+	(no_connect
+		(at 307.34 175.26)
+		(uuid "cc4e2ccd-cdd5-4849-a117-dcbccfe0f4a5")
+	)
+	(text "\nPC7   GPIO_OUT          PAYLOAD_BATT_ENABLE\nPC8   SDMMC1_D0         SDMMC1_D0\nPC9   SDMMC1_D1         SDMMC1_D1\nPC10  SDMMC1_D2         SDMMC1_D2\nPC11  SDMMC1_D3         SDMMC1_D3\nPC12  SDMMC1_CK         SDMMC1_CK\nPC13  EXTI              ~{CHARGE}\nPD2   SDMMC1_CMD        SDMMC1_CMD\nPD12  GPIO_OUT          FACE3_ENABLE\nPD13  GPIO_OUT          FACE4_ENABLE\nPD14  GPIO_OUT          FACE5_ENABLE\nPD15  GPIO_OUT          ENABLE_Heater\nPE2   GPIO_OUT          WDT_WDI\nPE3   GPIO_OUT          RF1_RST\nPE4   GPIO_OUT          FIRE_DEPLOY1_A\nPE5   GPIO_OUT          FIRE_DEPLOY1_B\nPE6   GPIO_OUT          FIRE_DEPLOY2_B\nPE7   GPIO_OUT          FACE0_ENABLE\nPE8   GPIO_OUT          FACE1_ENABLE\nPE9   GPIO_OUT          FACE2_ENABLE\nPE10  OCTOSPIM_P1_CLK   OSPI_CLK\nPE11  OCTOSPIM_P1_NCS   OSPI_NCS\nPE12  OCTOSPIM_P1_IO0   OSPI_IO0\nPE13  OCTOSPIM_P1_IO1   OSPI_IO1\nPE14  OCTOSPIM_P1_IO2   OSPI_IO2\nPE15  OCTOSPIM_P1_IO3   OSPI_IO3\n\nFreed by the LR1121 swap: PA2 PD1 PD3 PD4 PD6 PD7 PD8 PD9 PD10 PD11 (no-connect)"
+		(exclude_from_sim no)
+		(at 380 30 0)
+		(effects
+			(font
+				(size 1.0 1.0)
+			)
+			(justify left top)
+		)
+		(uuid "fa9cba32-1fde-478c-8d15-e129032e0ab6")
+	)
+	(text "STM32U575VIT6 PIN MAP, variant E (checked by tools/u5_pinmap.py against ST STM32_open_pin_data)\nPA0   UART4_TX          TX1\nPA1   UART4_RX          RX1\nPA3   GPIO_OUT          RF_CE\nPA4   GPIO_IN           SPARE_PA4\nPA5   SPI1_SCK          SPI0_SCK\nPA6   SPI1_MISO         SPI0_MISO\nPA7   SPI1_MOSI         SPI0_MOSI\nPA9   USART1_TX         TX0\nPA10  USART1_RX         RX0\nPA11  USB_OTG_FS_DM     USB_DM\nPA12  USB_OTG_FS_DP     USB_DP\nPA13  DEBUG_JTMS-SWDIO  SWDIO\nPA14  DEBUG_JTCK-SWCLK  SWCLK\nPB0   EXTI              RF1_IO1\nPB1   EXTI              RTC_INT\nPB6   I2C1_SCL          SCL0\nPB7   I2C1_SDA          SDA0\nPB8   FDCAN1_RX         FDCAN1_RX\nPB9   FDCAN1_TX         FDCAN1_TX\nPB10  GPIO_IN           SPARE_PB10\nPB12  GPIO_OUT          ~{MUX_RESET}\nPC0   I2C3_SCL          SCL1\nPC1   I2C3_SDA          SDA1\nPC4   GPIO_OUT          SPI0_CS0\nPC5   EXTI              RF1_IO0\nPC6   GPIO_OUT          PAYLOAD_PWR_ENABLE"
+		(exclude_from_sim no)
+		(at 300 30 0)
+		(effects
+			(font
+				(size 1.0 1.0)
+			)
+			(justify left top)
+		)
+		(uuid "0e5d604c-9205-4425-84f4-4b9f7aa73fa0")
 	)
 	)
