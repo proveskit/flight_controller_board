@@ -153,6 +153,9 @@ if fps["U13"].GetValue().startswith("LoRa1121"):
     # variant E: face connector J11 leaves the west edge for the north edge gap between J24 and the card-edge
     # notch, so the west strip below the notch holds both LoRa1121F33 MMCX
     EDGE = [("J11", "N", X0 + 29.0) if e[0] == "J11" else e for e in EDGE]
+    # J12 USB-C leaves the west edge: its rear shield legs and pegs sat 2 mm inside BT11; the north strip
+    # between the J9 slot and H2 is outside the cradle
+    EDGE = [("J12", "N", X0 + 77.0) if e[0] == "J12" else e for e in EDGE]
 EDGE = [e for e in EDGE if e[0] in fps]
 for ref, side, along in EDGE:
     fixed(ref, put_edge(ref, side, along))
@@ -218,7 +221,7 @@ def feed_wrap(pad, conn, quiet=False):
     l, t, r, bt = bbox(fps[conn])
     w, h = r - l, bt - t
     rx = X0 + 0.3 + w / 2 + 0.15
-    yt, k = py - 1.23, 1.0
+    yt, k = py - 1.53, 1.0                       # 1.23 mm stub, then a 0.3 mm 45-degree leg onto the run
     if rx + w / 2 - 0.2 > CR_L - 0.2:
         return []
     for j in range(60):
@@ -229,7 +232,7 @@ def feed_wrap(pad, conn, quiet=False):
             fixed(conn, put(conn, rx, ry), 0.15)
             c5 = next(p for p in fps[conn].Pads() if p.GetNumber() == "5")
             cx5, cy5 = pcbnew.ToMM(c5.GetPosition().x), pcbnew.ToMM(c5.GetPosition().y)
-            path = [(px, py), (px, yt), (cx5 + k, yt), (cx5, yt + k), (cx5, cy5)]
+            path = [(px, py), (px, py - 1.23), (px - 0.3, yt), (cx5 + k, yt), (cx5, yt + k), (cx5, cy5)]
             for (xa, ya), (xb, yb) in zip(path[1:], path[2:]):
                 obstacles.append((min(xa, xb) - 0.5, min(ya, yb) - 0.5, max(xa, xb) + 0.5, max(ya, yb) + 0.5))
             return path
@@ -320,6 +323,13 @@ if "U30" in fps:
     pack_one("U30", (X0 + 40.0, Y0 + 8.0, X0 + 83.0, Y0 + 45.0))
 # the LoRa1121F33 lies across the SW quarter, so the MCU block opens north and east of it
 pack_one("U18", (X0 + 30.0, Y0 + 20.0, X0 + 70.0, Y0 + 62.0) if LR1121 else (X0 + 30.0, Y0 + 30.0, X0 + 62.0, Y0 + 62.0), rots=(0,))
+# battery sheet note: each TMP112 over its own cell (cell axes along y, 20.1 mm pitch), north of the module so
+# the BT11/BT12 sensors read the cell, not the PA
+for _ref, _cell in (("U32", "BT11"), ("U33", "BT12"), ("U34", "BT13"), ("U35", "BT14")):
+    if _ref in fps and _cell in fps:
+        _ax = pcbnew.ToMM(fps[_cell].GetPosition().x)
+        if not pack_one(_ref, (_ax - 3.0, Y0 + 36.0, _ax + 3.0, Y0 + 51.0), rots=(0, 90), quiet=True):
+            pack_one(_ref, (_ax - 3.0, Y0 + 20.0, _ax + 3.0, Y0 + 75.0), rots=(0, 90))
 VALLEY_RELIEF = []
 for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
     for strip in STRIPS:
@@ -416,6 +426,22 @@ for (xa, ya), (xb, yb) in zip(RF2_PATH, RF2_PATH[1:]):
     t.SetLayer(pcbnew.F_Cu)
     t.SetNet(_a2.GetNet())
     b.Add(t)
+FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
+            "1. Card-edge tongues J40-J43: hard gold fingers, about 30 uin (0.76 um), bevelled (chamfered)\n"
+            "   leading edge. ENIG alone is not enough.\n"
+            "2. Structure: the frame and face fasteners carry all mechanical load; the edge connectors only\n"
+            "   float and conduct.\n"
+            "3. U13 LoRa1121F33 underside pads A/B: keep-outs only; GND pad + thermal vias pending vendor geometry.\n"
+            "4. U6 / U12 / U10 thermal vias are tented both sides (they sit over the cell cradle).")
+_t = pcbnew.PCB_TEXT(b)
+_t.SetText(FAB_NOTE)
+_t.SetLayer(pcbnew.Cmts_User)
+_t.SetPosition(pcbnew.VECTOR2I(mm(X0 + S + 6), mm(Y0 + 2)))
+_t.SetHorizJustify(pcbnew.GR_TEXT_H_ALIGN_LEFT)
+_t.SetVertJustify(pcbnew.GR_TEXT_V_ALIGN_TOP)
+_t.SetTextSize(pcbnew.VECTOR2I(mm(1.2), mm(1.2)))
+_t.SetTextThickness(mm(0.15))
+b.Add(_t)
 b.Save(PCB)
 print(f"overflow {len(overflow)}: {' '.join(overflow)}")
 print(f"valley relief: {' '.join(VALLEY_RELIEF)}")

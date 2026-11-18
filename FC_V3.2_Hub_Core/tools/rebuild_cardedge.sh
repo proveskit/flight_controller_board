@@ -9,6 +9,7 @@ R=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K netlist $R >/dev/null; echo $
 $PY $T/build_board.py FC_V3.2_Hub_Core $R/netlist.xml "$1" 2>&1 | grep -E "^cloned"
 $PY $T/place_cardedge.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml > /tmp/hubcore_place.log 2>&1 || true
 grep -E "^(overflow|top|FIXED|NO |valley)" /tmp/hubcore_place.log
+$PY $T/cluster_satellites.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml 2>/dev/null > /tmp/hubcore_satellites.log || true
 python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 # waive only the allowed through-hole-over-cradle overlaps (thermal vias, J12 relief, valley reliefs)
 D=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K drc $D >/dev/null
