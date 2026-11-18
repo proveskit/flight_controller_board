@@ -5715,27 +5715,6 @@
 	)
 	(wire
 		(pts
-			(xy 111.28 138.67) (xy 111.28 136.13)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "f327448d-0c78-4f83-8550-e8c115a44148")
-	)
-	(label "PACK-"
-		(at 111.28 136.13 90)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "10cbeeaa-adca-4bfc-896c-b08ae0b9db01")
-	)
-	(wire
-		(pts
 			(xy 111.28 146.29) (xy 111.28 148.83)
 		)
 		(stroke
@@ -5965,27 +5944,6 @@
 			(justify left)
 		)
 		(uuid "510eb1ae-d8d7-4925-8b77-2cd2c1363a0c")
-	)
-	(wire
-		(pts
-			(xy 192.56 146.29) (xy 192.56 148.83)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a41721fb-ea65-479b-9f7c-b9e8e27eea4d")
-	)
-	(label "PACK-"
-		(at 192.56 148.83 270)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "9999781e-f0d0-4179-8ff8-9050c7c8e127")
 	)
 	(symbol
 		(lib_id "Transistor_FET:IRF8721PBF-1")
@@ -6233,27 +6191,6 @@
 				)
 			)
 		)
-	)
-	(wire
-		(pts
-			(xy 73.18 178.04) (xy 73.18 180.58)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "5f051609-2ffa-4833-accd-9af76d392cdf")
-	)
-	(label "PACK-"
-		(at 73.18 180.58 270)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "43a9ab16-faf3-4ee1-b39a-58d33a061f1c")
 	)
 	(wire
 		(pts
@@ -9596,7 +9533,7 @@
 		)
 		(uuid "3c899290-32ae-4ed2-98cd-e4a37aa128ee")
 	)
-	(text "HIGH-SIDE INHIBITS Q1, Q2 (back to back)"
+	(text "HIGH-SIDE INHIBITS: Q1+Q2 pair on J8, Q37+Q38 pair on J29"
 		(exclude_from_sim no)
 		(at 222 94 0)
 		(effects
@@ -9823,27 +9760,6 @@
 				)
 			)
 		)
-	)
-	(wire
-		(pts
-			(xy 265.56 108) (xy 263.02 108)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "2e146d09-87ec-40b7-b12b-43d425134fd0")
-	)
-	(label "INH_EN2"
-		(at 263.02 108 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "d7d76bf4-4af8-4e83-a8ab-2256038415dd")
 	)
 	(wire
 		(pts
@@ -10077,28 +9993,6 @@
 				)
 			)
 		)
-	)
-	(wire
-		(pts
-			(xy 230 134.67) (xy 230 132.13)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "10bc0728-24c0-43c2-8f2a-3a96470106e5")
-	)
-	(global_label "VBUSP"
-		(shape bidirectional)
-		(at 230 132.13 90)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "8b5b1b9d-a10e-4093-8f58-013e4642f961")
 	)
 	(wire
 		(pts
@@ -10353,28 +10247,6 @@
 	)
 	(wire
 		(pts
-			(xy 313.82 143.56) (xy 313.82 146.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "bd54fd51-da50-4468-97d6-c72a988b1bb4")
-	)
-	(global_label "VBUSP"
-		(shape bidirectional)
-		(at 313.82 146.1 270)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "223e35ea-3802-4269-b588-5bfd4dd438bd")
-	)
-	(wire
-		(pts
 			(xy 306.2 138.48) (xy 303.66 138.48)
 		)
 		(stroke
@@ -10415,7 +10287,7 @@
 		)
 		(uuid "8d757038-604c-4e51-9265-a2006dd81bc1")
 	)
-	(text "LOW-SIDE INHIBIT Q3"
+	(text "LOW-SIDE INHIBIT: Q41+Q3 pair on J15 (common source PACK-)"
 		(exclude_from_sim no)
 		(at 222 158 0)
 		(effects
@@ -10633,7 +10505,7 @@
 			)
 		)
 	)
-	(text "SOLAR INHIBIT Q4 (on only when all three switches closed)"
+	(text "SOLAR INHIBITS: Q4 on J8, Q39 on J29, Q40 on J15 (in series)"
 		(exclude_from_sim no)
 		(at 222 186 0)
 		(effects
@@ -10778,28 +10650,6 @@
 			(justify right)
 		)
 		(uuid "9b98c998-2ba9-434c-bfeb-d3807e585c85")
-	)
-	(wire
-		(pts
-			(xy 232.54 194.92) (xy 232.54 192.38)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "5ccba76e-2802-4d7e-bd52-626ec286e0e7")
-	)
-	(global_label "VSOLAR_INH"
-		(shape bidirectional)
-		(at 232.54 192.38 90)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "9d83f6f4-0cc7-472a-842a-a847a7744525")
 	)
 	(symbol
 		(lib_id "Device:R")
@@ -11251,27 +11101,6 @@
 	)
 	(wire
 		(pts
-			(xy 232.54 235.56) (xy 232.54 238.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "a82c705e-3beb-4586-ba82-044f38fc39b7")
-	)
-	(label "SOL_A"
-		(at 232.54 238.1 270)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "e052eb13-a4bd-4000-9912-b489d2cd9ca1")
-	)
-	(wire
-		(pts
 			(xy 232.54 225.4) (xy 232.54 222.86)
 		)
 		(stroke
@@ -11388,48 +11217,6 @@
 			(justify right)
 		)
 		(uuid "78ee245f-be0c-4f2f-b08b-49252b67bd0d")
-	)
-	(wire
-		(pts
-			(xy 273.18 235.56) (xy 273.18 238.1)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "8b4740e6-4386-477c-8f0b-ea6ec6cd637e")
-	)
-	(label "SOL_B"
-		(at 273.18 238.1 270)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "245d66f1-88b3-4e78-992d-0729477f2d04")
-	)
-	(wire
-		(pts
-			(xy 273.18 225.4) (xy 273.18 222.86)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "6e9023ca-7f97-4d4e-b532-c2a20c0c7ad9")
-	)
-	(label "SOL_A"
-		(at 273.18 222.86 90)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "0c4ebe8a-15f5-410f-afa8-8891979b9bf8")
 	)
 	(symbol
 		(lib_id "Transistor_FET:2N7002")
@@ -11550,28 +11337,7 @@
 		)
 		(uuid "c63b576e-f1d2-4e34-a233-583b7d463a50")
 	)
-	(wire
-		(pts
-			(xy 313.82 225.4) (xy 313.82 222.86)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "20b27851-6209-4374-acc2-d43759d6ef3e")
-	)
-	(label "SOL_B"
-		(at 313.82 222.86 90)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "83f471fb-16cc-4514-81d2-8958b9891d44")
-	)
-	(text "BATTERY PACK AND INHIBITS (V3.2 hub core)\nPack: 2S2P 18650. BT11/BT12 lower pair (B- to BM), BT13/BT14 upper pair (BM to PACK_RAW).\nCell refs start at BT11 because BT1 is the RTC backup cell.\nF1-F4: one 3 A fuse per cell, opens if a reversed cell shorts its parallel partner.\nF5: 5 A main fuse, PACK_RAW to Dir_Chrg_In (raw battery +, upstream of all inhibits; U16 shunt R109 follows).\nProtector U31 must be R5460N208AA (not N233AF). Q5/Q6 IRF8736 replace IRF7458 (22 in stock).\nTMP112 addresses: U32 0x48 (ADD0=GND), U33 0x49 (V+), U34 0x4A (SDA), U35 0x4B (SCL). Place each over its cell.\n\nINHIBITS: battery path = Q1 HS + Q2 HS + Q3 LS, each with its own switch (J8, J29, J15).\nJ30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nQ1/Q2 are back to back so neither body diode conducts: no discharge and no charge path when off.\nSolar path: Q4 on only when J8, J29 and J15 are all closed (Q9-Q11 in series), and charger BAT sits\non VBUSP, behind Q1+Q2. USB VBUS (D15) can feed VBUSP for bench work; Q2 blocks it from the cells.\nOPEN ITEM: solar-to-load path has one FET inhibit (Q4, gated by all three switches). UNP asks for three.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Pins carry < 1 mA.\nPolarity: silk + and - at every holder; + end is the single 2.4 mm peg hole."
+	(text "BATTERY PACK AND INHIBITS (V3.2 hub core)\nPack: 2S2P 18650. BT11/BT12 lower pair (B- to BM), BT13/BT14 upper pair (BM to PACK_RAW).\nCell refs start at BT11 because BT1 is the RTC backup cell.\nF1-F4: one 3 A fuse per cell, opens if a reversed cell shorts its parallel partner.\nF5: 5 A main fuse, PACK_RAW to Dir_Chrg_In (raw battery +, upstream of all inhibits; U16 shunt R109 follows).\nProtector U31 must be R5460N208AA (not N233AF). Q5/Q6 IRF8736 replace IRF7458 (22 in stock).\nTMP112 addresses: U32 0x48 (ADD0=GND), U33 0x49 (V+), U34 0x4A (SDA), U35 0x4B (SCL). Place each over its cell.\n\nINHIBITS (variant E fix): three independent inhibits, each a back-to-back FET pair on its own switch, so\nany one open switch blocks both discharge and charge: J8 -> Q1+Q2 (high side), J29 -> Q37+Q38 (high side),\nJ15 -> Q41+Q3 (low side). J30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nSolar: VSOLAR -> Q4 (J8) -> Q39 (J29) -> Q40 (J15) -> VSOLAR_INH -> LT3652, three series P-FETs, source\ntoward the panel; body diodes only pass charger-to-panel. Charger BAT sits on VBUSP behind all battery\ninhibits. USB VBUS (D15) can feed VBUSP for bench work; the J29 and J8 pairs block it from the cells.\nProof: tools/inhibit_walk.py walks the netlist for every single open switch.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Pins carry < 1 mA.\nPolarity: silk + and - at every holder; + end is the single 2.4 mm peg hole."
 		(exclude_from_sim no)
 		(at 30 252 0)
 		(effects
@@ -11581,6 +11347,2196 @@
 			(justify left top)
 		)
 		(uuid "18807886-9d61-47c1-8fac-d42f3a958ffd")
+	)
+	(label "SOL_PD3"
+		(at 313.82 222.86 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "38945cdc-dff2-4946-bb4d-7671c9706bbb")
+	)
+	(wire
+		(pts
+			(xy 313.82 225.4) (xy 313.82 222.86)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2d568c22-74e9-462a-a4c1-525c38c282bd")
+	)
+	(label "SOL_PD2"
+		(at 273.18 222.86 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "0ade66b4-a9ff-48b3-a753-b6314fdc5c77")
+	)
+	(wire
+		(pts
+			(xy 273.18 225.4) (xy 273.18 222.86)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b990d483-c918-48b1-9634-88a8a098e3ec")
+	)
+	(label "PACK-"
+		(at 273.18 238.1 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f2cf23ff-06de-4f8e-a0b0-9ac700346370")
+	)
+	(wire
+		(pts
+			(xy 273.18 235.56) (xy 273.18 238.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "06cf9071-3c41-41d7-8175-8ed2be51259f")
+	)
+	(label "PACK-"
+		(at 232.54 238.1 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "50428865-c2d5-453a-8f18-65f4874f1c63")
+	)
+	(wire
+		(pts
+			(xy 232.54 235.56) (xy 232.54 238.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "196240b4-0efa-45d9-af49-197d2e05580a")
+	)
+	(label "SOL_M1"
+		(at 232.54 192.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "fe1d6863-3f15-494d-87d3-7a0404ada262")
+	)
+	(wire
+		(pts
+			(xy 232.54 194.92) (xy 232.54 192.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "340d7a1d-43e2-4381-a11f-90144d8dd6f1")
+	)
+	(label "PACK_LS"
+		(at 192.56 148.83 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9705698b-dcf2-488c-a44e-388202d68a1a")
+	)
+	(wire
+		(pts
+			(xy 192.56 146.29) (xy 192.56 148.83)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8e3af94b-6ef0-4175-8e7f-eb432fcf8105")
+	)
+	(label "PACK_LS"
+		(at 111.28 136.13 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e22ab234-d43e-43ff-a530-3926f28ae0ab")
+	)
+	(wire
+		(pts
+			(xy 111.28 138.67) (xy 111.28 136.13)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "34e6671f-b9ae-4443-929a-0546508093cd")
+	)
+	(label "PACK_LS"
+		(at 73.18 180.58 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "4c58a2f4-44b4-4047-8051-212650249d9a")
+	)
+	(wire
+		(pts
+			(xy 73.18 178.04) (xy 73.18 180.58)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "de9d4fee-4c1e-4051-b9bd-44b5e56a113e")
+	)
+	(label "INHIB_B"
+		(at 230 132.13 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7c3889b0-43ac-4d6e-9dc4-be974bc7fcbe")
+	)
+	(wire
+		(pts
+			(xy 230 134.67) (xy 230 132.13)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d882ee67-fa4b-4995-8d78-356d0e19bb01")
+	)
+	(label "INHIB_B"
+		(at 313.82 146.1 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "176791d3-ed83-406b-a1a9-41db5063e2ce")
+	)
+	(wire
+		(pts
+			(xy 313.82 143.56) (xy 313.82 146.1)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "12969f8e-3901-4e48-b18f-24fc584d1ec2")
+	)
+	(label "INH_EN1"
+		(at 263.02 108 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "bcbbec67-1316-43be-8386-74319d44b50d")
+	)
+	(wire
+		(pts
+			(xy 265.56 108) (xy 263.02 108)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "be19e0c5-f2bf-482c-9281-16d4e7fa9977")
+	)
+	(label "SOL_PD3"
+		(at 370 286.35 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "eed91b1f-d283-4d4a-9beb-fb74be4e3f82")
+	)
+	(wire
+		(pts
+			(xy 370 283.81) (xy 370 286.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "47b8a76c-5564-4da3-aefc-a804158ea4d5")
+	)
+	(label "SOL_G3"
+		(at 370 273.65 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "866fa770-a667-4892-9860-5d0e2fa46da7")
+	)
+	(wire
+		(pts
+			(xy 370 276.19) (xy 370 273.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9756c74f-0652-41fc-bfb5-780e174d7411")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 370 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e25ad764-0048-437d-a073-da14902111dc")
+		(property "Reference" "R152"
+			(at 376 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "47k"
+			(at 376 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 376 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 376 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 376 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "6a73fe0d-c051-4dce-ba42-57f62723edd5")
+		)
+		(pin "2"
+			(uuid "90b2d276-4f4c-41d1-b315-53ad08f987a0")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "R152")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "SOL_G3"
+		(at 356 286.35 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "96669382-3afe-46b4-8032-0ee7585e2c29")
+	)
+	(wire
+		(pts
+			(xy 356 283.81) (xy 356 286.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5a4a5d03-b72a-4110-b2c8-a955f65ddef1")
+	)
+	(label "SOL_M2"
+		(at 356 273.65 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "68519707-645b-472d-8c43-8c8ea7bd140c")
+	)
+	(wire
+		(pts
+			(xy 356 276.19) (xy 356 273.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "01ba2f52-38ea-4ace-87be-c6874ecc688c")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 356 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "41c31c0c-81cc-4e19-8cc9-062bd16824d6")
+		(property "Reference" "R150"
+			(at 362 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "100k"
+			(at 362 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 362 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 362 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 362 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "a3ea7e0b-8439-4fba-9550-9ba2f34b0b7b")
+		)
+		(pin "2"
+			(uuid "8877e96c-09c7-4237-a4d5-f8f1d0df9766")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "R150")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "SOL_G3"
+		(at 344.35 280 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d60d1fa5-d7c3-414f-899b-cf9c33834cfb")
+	)
+	(wire
+		(pts
+			(xy 341.81 280) (xy 344.35 280)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "526ef932-4c83-41a5-813e-d1faa7d1f3b9")
+	)
+	(label "SOL_M2"
+		(at 331.65 280 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "0adc04e2-f39b-4864-938f-cfbdf35a29e2")
+	)
+	(wire
+		(pts
+			(xy 334.19 280) (xy 331.65 280)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "25d7f15d-08a6-4994-a0d7-73e123b98d99")
+	)
+	(symbol
+		(lib_id "Device:D_Zener")
+		(at 338 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f5e379cd-dfe5-4559-a518-d37e77427046")
+		(property "Reference" "D18"
+			(at 344 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "BZT52C12"
+			(at 344 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-123"
+			(at 344 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 344 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 344 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "2fc56e04-d692-4f5d-b187-d84041d9fc48")
+		)
+		(pin "2"
+			(uuid "7eef01c9-1698-4636-955b-1930ed6e7668")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "D18")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(global_label "VSOLAR_INH"
+		(shape bidirectional)
+		(at 318.54 272.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "57289617-5ea6-4c76-9663-3f2a03da90d9")
+	)
+	(wire
+		(pts
+			(xy 318.54 274.92) (xy 318.54 272.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "df0b33f4-10fa-4539-a842-11460609f39d")
+	)
+	(label "SOL_G3"
+		(at 308.38 280 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "70c3c60d-034c-4171-b1f8-5fb3d374da74")
+	)
+	(wire
+		(pts
+			(xy 310.92 280) (xy 308.38 280)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "af085858-0737-48b8-a3f3-976780f24616")
+	)
+	(label "SOL_M2"
+		(at 318.54 287.62 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9978a28a-bd64-4a0f-aa03-8c92445a3ca7")
+	)
+	(wire
+		(pts
+			(xy 318.54 285.08) (xy 318.54 287.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "066dc1c1-8bff-4a73-8807-f4b971edff43")
+	)
+	(symbol
+		(lib_id "Transistor_FET:IRF7404")
+		(at 316 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "fd41c8fb-ec77-4d1a-be22-3a3104fc7a99")
+		(property "Reference" "Q40"
+			(at 322 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "SI9407BDY"
+			(at 322 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+			(at 322 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 322 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 322 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "9c24bb41-3af7-46a9-9f7c-d48dfecf3670")
+		)
+		(pin "2"
+			(uuid "86e8fe0d-aa67-41c1-8052-72e480625888")
+		)
+		(pin "3"
+			(uuid "c0d16543-158c-4883-8edb-ebfb94285555")
+		)
+		(pin "4"
+			(uuid "bf6dd592-4bcb-43ad-b912-99c77aaf4336")
+		)
+		(pin "5"
+			(uuid "6143612e-80e5-4ff6-89e7-40bba9fad5bd")
+		)
+		(pin "6"
+			(uuid "1b9fe41d-105b-4b63-a946-adcd503d96dd")
+		)
+		(pin "7"
+			(uuid "b2ebf989-5f10-484a-a10f-14e30f080fc4")
+		)
+		(pin "8"
+			(uuid "3327cb9c-ddfe-4cd9-90c3-f66dfac885bc")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "Q40")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "SOL_PD2"
+		(at 294 286.35 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "31ec4a96-a818-4c60-9155-c8a767bbfaa8")
+	)
+	(wire
+		(pts
+			(xy 294 283.81) (xy 294 286.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "af3c8f0c-2ab5-4a99-92fa-8a63287f7d45")
+	)
+	(label "SOL_G2"
+		(at 294 273.65 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "e71975ec-48e1-4268-a264-a244fa7dd166")
+	)
+	(wire
+		(pts
+			(xy 294 276.19) (xy 294 273.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "bcf8efe1-8271-4bc1-9081-105c5c64033f")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 294 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7a232b20-c635-4fed-b88d-a75abc32eb81")
+		(property "Reference" "R151"
+			(at 300 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "47k"
+			(at 300 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 300 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 300 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 300 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "d5ff1d8c-a787-4427-ba59-3b74bf0354e6")
+		)
+		(pin "2"
+			(uuid "a82e7c2b-2750-4fed-87f2-50b4ae5db1f7")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "R151")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "SOL_G2"
+		(at 280 286.35 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ef5aa134-0ea8-4e8e-9a59-d2eef55ab2b7")
+	)
+	(wire
+		(pts
+			(xy 280 283.81) (xy 280 286.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1438d687-f240-4010-83da-1d2492ff9013")
+	)
+	(label "SOL_M1"
+		(at 280 273.65 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "aab70370-e3f2-48ad-9558-6f14e57ddea5")
+	)
+	(wire
+		(pts
+			(xy 280 276.19) (xy 280 273.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "d42be4be-3174-440f-a7eb-28f7cf5c5d76")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 280 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "42d26e41-91c2-4196-9be5-5ab936768dc6")
+		(property "Reference" "R149"
+			(at 286 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "100k"
+			(at 286 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 286 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 286 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 286 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "24240217-b354-458d-bf70-996938e03276")
+		)
+		(pin "2"
+			(uuid "af6ac260-92ac-49ec-bdc9-cb609947c1ff")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "R149")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "SOL_G2"
+		(at 268.35 280 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "16e1966b-a9f1-4445-b2fd-c932741e0aab")
+	)
+	(wire
+		(pts
+			(xy 265.81 280) (xy 268.35 280)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "205c3623-6ba0-4953-9ad0-f0f1497eb175")
+	)
+	(label "SOL_M1"
+		(at 255.65 280 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "79139be8-a504-49ec-967d-355c5f5c3ca2")
+	)
+	(wire
+		(pts
+			(xy 258.19 280) (xy 255.65 280)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "493e8a2c-6f0a-4fa1-9299-9a70487dd715")
+	)
+	(symbol
+		(lib_id "Device:D_Zener")
+		(at 262 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "2a06f950-bd94-4790-b096-e94982858dea")
+		(property "Reference" "D17"
+			(at 268 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "BZT52C12"
+			(at 268 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-123"
+			(at 268 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 268 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 268 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "4592521d-cf0c-4950-950e-5ad3ceee0b64")
+		)
+		(pin "2"
+			(uuid "ac0ed78d-9662-45b5-bf19-1d3adbd5a8ac")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "D17")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "SOL_M2"
+		(at 242.54 272.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "f719e13b-9e61-489f-add2-f9f243997423")
+	)
+	(wire
+		(pts
+			(xy 242.54 274.92) (xy 242.54 272.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "650944a8-466b-4c6e-904b-44c794f5d886")
+	)
+	(label "SOL_G2"
+		(at 232.38 280 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "d826b259-e522-43e0-a9c4-9d9575f724dd")
+	)
+	(wire
+		(pts
+			(xy 234.92 280) (xy 232.38 280)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "32e44d44-a040-45b5-852c-ce4cf0bc173e")
+	)
+	(label "SOL_M1"
+		(at 242.54 287.62 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "6d5de5d2-126c-4821-ab33-8573ee2e68b2")
+	)
+	(wire
+		(pts
+			(xy 242.54 285.08) (xy 242.54 287.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b66910bc-8243-4fb2-8962-cfe3b1335963")
+	)
+	(symbol
+		(lib_id "Transistor_FET:IRF7404")
+		(at 240 280 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "8f394a04-e322-422c-93ee-3a53fafa24fc")
+		(property "Reference" "Q39"
+			(at 246 274.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "SI9407BDY"
+			(at 246 285.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm"
+			(at 246 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 246 280 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 246 287.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "2ecf58c0-7449-4bb5-aa98-2e031c7bc09c")
+		)
+		(pin "2"
+			(uuid "ba96d7ce-28cd-46bb-a352-35793bcd26f6")
+		)
+		(pin "3"
+			(uuid "4bccafa4-86d9-42ca-b951-75d95cec54fc")
+		)
+		(pin "4"
+			(uuid "6e8efa3e-eecb-46c3-9229-8b8764511828")
+		)
+		(pin "5"
+			(uuid "36ec7d54-5704-485f-b51c-c734fe041a6a")
+		)
+		(pin "6"
+			(uuid "c73de3c4-9d0f-4993-87ee-1b1de5644f24")
+		)
+		(pin "7"
+			(uuid "c3b744cd-78bd-42bb-9d3d-43859583852e")
+		)
+		(pin "8"
+			(uuid "eaaad012-158d-4eb3-979e-6f11847a1e0f")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "Q39")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "PACK_LS"
+		(at 358.54 254.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d494cb6c-8e52-4540-b8c1-e43a086799ac")
+	)
+	(wire
+		(pts
+			(xy 358.54 256.92) (xy 358.54 254.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "aa1b0253-616f-49df-92ad-32341644429d")
+	)
+	(label "INH_EN3"
+		(at 348.38 262 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "f76ffe83-53ef-40f5-a3ee-83c425f648c5")
+	)
+	(wire
+		(pts
+			(xy 350.92 262) (xy 348.38 262)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c63d2937-f252-48c4-9429-3e158cca9f8d")
+	)
+	(label "PACK-"
+		(at 358.54 269.62 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e49189fb-1f89-4607-98ed-865173cc0ae1")
+	)
+	(wire
+		(pts
+			(xy 358.54 267.08) (xy 358.54 269.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e8a217cb-8517-462f-9a7a-3126fb0fc0a1")
+	)
+	(symbol
+		(lib_id "Transistor_FET:SiS454DN")
+		(at 356 262 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "7b733e1c-d20c-4e91-8bae-08fab08c1fb3")
+		(property "Reference" "Q41"
+			(at 362 256.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "AON7400A"
+			(at 362 267.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_SO:Vishay_PowerPAK_1212-8_Single"
+			(at 362 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 362 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 362 269.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "a190a83d-e9dd-4833-ab5e-7df582dbe54c")
+		)
+		(pin "2"
+			(uuid "883a299b-f1f7-4318-ba62-52b13a8feedf")
+		)
+		(pin "3"
+			(uuid "99642947-0c8a-478c-bf4c-efeaab44de41")
+		)
+		(pin "4"
+			(uuid "a9378117-03c2-4372-ac43-33ecf4d1225d")
+		)
+		(pin "5"
+			(uuid "4b5c0778-fe04-4c2c-b266-1cfcdccdf8c1")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "Q41")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "HS4_G"
+		(at 334.54 254.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "941a41f7-18cd-4721-b40a-6076d4a5ed03")
+	)
+	(wire
+		(pts
+			(xy 334.54 256.92) (xy 334.54 254.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5e2535ce-f28b-4f74-94b9-ce3da7fd3633")
+	)
+	(label "PACK-"
+		(at 334.54 269.62 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "1c6a8965-7e66-43ad-9cf6-017d21f32396")
+	)
+	(wire
+		(pts
+			(xy 334.54 267.08) (xy 334.54 269.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6eea3cfa-2dcf-46ca-91c9-9260052d2e74")
+	)
+	(label "INH_EN2"
+		(at 324.38 262 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "2d48b316-cd00-4396-af44-5ff9f6a07147")
+	)
+	(wire
+		(pts
+			(xy 326.92 262) (xy 324.38 262)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "872dc254-b0d2-4ae0-bf96-36a11e6a1c8e")
+	)
+	(symbol
+		(lib_id "Transistor_FET:2N7002")
+		(at 332 262 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "d4cd6581-f126-4233-9b66-d03c34060be3")
+		(property "Reference" "Q43"
+			(at 338 256.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "2N7002"
+			(at 338 267.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+			(at 338 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 338 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 338 269.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "13223b96-e22d-42cd-b4d8-fda36f5ee80e")
+		)
+		(pin "2"
+			(uuid "17d4efe6-7d97-4aa2-a208-0f76ec3055c2")
+		)
+		(pin "3"
+			(uuid "005b7c7a-deb1-40de-8861-63c90e61b559")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "Q43")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "HS3_G"
+		(at 314.54 254.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "a4cd9c5c-6e16-43e0-8c57-8efb0439f355")
+	)
+	(wire
+		(pts
+			(xy 314.54 256.92) (xy 314.54 254.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "48363a50-1038-4d30-b6df-27d0bae94c8f")
+	)
+	(label "PACK-"
+		(at 314.54 269.62 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3932e8e4-42ad-441b-8d99-86451bfe127e")
+	)
+	(wire
+		(pts
+			(xy 314.54 267.08) (xy 314.54 269.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b289bac6-66ca-483a-b99f-a1200886de93")
+	)
+	(label "INH_EN2"
+		(at 304.38 262 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "70ea05d0-5b00-4c4e-bca8-894d0c9d9fb9")
+	)
+	(wire
+		(pts
+			(xy 306.92 262) (xy 304.38 262)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b5e83363-1f4f-40b0-a1ef-2d7e5b82c3c7")
+	)
+	(symbol
+		(lib_id "Transistor_FET:2N7002")
+		(at 312 262 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "5ca3a1aa-132c-446c-957d-35467244c07e")
+		(property "Reference" "Q42"
+			(at 318 256.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "2N7002"
+			(at 318 267.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+			(at 318 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 318 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 318 269.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "398c2c05-dffb-4db8-a993-814edec5b22a")
+		)
+		(pin "2"
+			(uuid "e300d099-e249-41ce-a423-7ea12348ad6f")
+		)
+		(pin "3"
+			(uuid "708ba799-9dce-4ec9-b469-b92fca9da086")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "Q42")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "HS4_G"
+		(at 296 268.35 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e0e08d29-bd05-45fa-95e8-cb4a7dc28e8e")
+	)
+	(wire
+		(pts
+			(xy 296 265.81) (xy 296 268.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "4e557168-7a35-4326-8de8-e8bd74a65d23")
+	)
+	(global_label "VBUSP"
+		(shape bidirectional)
+		(at 296 255.65 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "82fe951e-4bd0-4e69-80f5-088bf1151c20")
+	)
+	(wire
+		(pts
+			(xy 296 258.19) (xy 296 255.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f78cde84-88ea-49e5-b700-f0a6a599d71b")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 296 262 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "1a1bcb62-b93f-48cd-94f5-72eaa5af9afb")
+		(property "Reference" "R148"
+			(at 302 256.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "100k"
+			(at 302 267.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 302 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 302 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 302 269.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "a5b4bd95-c6d2-4df1-bee9-e316ae2d40d1")
+		)
+		(pin "2"
+			(uuid "b74c29e8-a709-4597-8b0e-3e31687438e8")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "R148")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "HS3_G"
+		(at 282 268.35 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "7d95cc9a-216c-42c8-902b-e6e6cc6e5d57")
+	)
+	(wire
+		(pts
+			(xy 282 265.81) (xy 282 268.35)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "79f6b747-500e-44cf-8bd5-1261d3b1e938")
+	)
+	(label "INHIB_B"
+		(at 282 255.65 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7e2a0f72-b5f3-4f6e-952b-458f4562c26e")
+	)
+	(wire
+		(pts
+			(xy 282 258.19) (xy 282 255.65)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9149384f-f640-416d-af73-91dfa687fd2c")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 282 262 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "b0b121fc-c170-4352-bf89-c77c51ec63be")
+		(property "Reference" "R147"
+			(at 288 256.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "100k"
+			(at 288 267.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 288 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 288 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 288 269.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "33231a54-b237-4d0e-b029-44305f583573")
+		)
+		(pin "2"
+			(uuid "975eb354-8875-4741-8f6d-410ac91fd4b2")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "R147")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "INHIB_MID2"
+		(at 264.54 254.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "63e20ecd-2701-4e08-8f31-f379a0f5ce42")
+	)
+	(wire
+		(pts
+			(xy 264.54 256.92) (xy 264.54 254.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "575c293a-96c3-44c7-83a2-4e72b0052de1")
+	)
+	(label "HS4_G"
+		(at 254.38 262 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "e5f4fb06-2ffe-4aa2-9050-f5355d51db9a")
+	)
+	(wire
+		(pts
+			(xy 256.92 262) (xy 254.38 262)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8b60f569-49e6-4001-8bcb-fe70d0a76cc0")
+	)
+	(global_label "VBUSP"
+		(shape bidirectional)
+		(at 264.54 269.62 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "91e65a1f-3cbb-4bd2-9f28-4783af82c34b")
+	)
+	(wire
+		(pts
+			(xy 264.54 267.08) (xy 264.54 269.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "65ace052-98fb-4ebd-9515-cb357b2aaee8")
+	)
+	(symbol
+		(lib_id "Transistor_FET:SiS415DNT")
+		(at 262 262 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "40784b1c-823f-4731-a9a5-3f9f8929bbba")
+		(property "Reference" "Q38"
+			(at 268 256.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "AONR21357"
+			(at 268 267.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_SO:Vishay_PowerPAK_1212-8_Single"
+			(at 268 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 268 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 268 269.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "41ccc39f-7d1b-433b-ac3f-5aa1607aa4a2")
+		)
+		(pin "2"
+			(uuid "92cf97a6-3334-4d19-99d9-561d88523808")
+		)
+		(pin "3"
+			(uuid "e7ede646-a0a5-4f98-ac20-9940d2ee38fb")
+		)
+		(pin "4"
+			(uuid "f4a5f572-86f4-44d3-ba8f-e965d029a0a6")
+		)
+		(pin "5"
+			(uuid "398c0c5a-c284-451b-ac90-6ebe1cbacd06")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "Q38")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "INHIB_MID2"
+		(at 242.54 254.38 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2aa5aafd-56f3-483c-a702-552190930cbe")
+	)
+	(wire
+		(pts
+			(xy 242.54 256.92) (xy 242.54 254.38)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "dde7202f-178b-49e4-a7ac-618fa6b210b4")
+	)
+	(label "HS3_G"
+		(at 232.38 262 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "8ada0a6d-5efe-4468-95b0-435b09aefafc")
+	)
+	(wire
+		(pts
+			(xy 234.92 262) (xy 232.38 262)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "82262169-67d6-41ac-97a1-11ec984fc797")
+	)
+	(label "INHIB_B"
+		(at 242.54 269.62 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "4b5b8496-e839-4c35-a6c2-da73fffba4ed")
+	)
+	(wire
+		(pts
+			(xy 242.54 267.08) (xy 242.54 269.62)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "473dd96b-45ee-4a6b-88b4-721ec8707e3c")
+	)
+	(symbol
+		(lib_id "Transistor_FET:SiS415DNT")
+		(at 240 262 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "41ef734c-aa94-4796-8835-e14977dab498")
+		(property "Reference" "Q37"
+			(at 246 256.92 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "AONR21357"
+			(at 246 267.08 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Package_SO:Vishay_PowerPAK_1212-8_Single"
+			(at 246 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 246 262 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 246 269.62 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "2679a032-6698-4c0a-9eaa-101411a0945c")
+		)
+		(pin "2"
+			(uuid "be52c717-d149-4d1b-a6c0-ae705872f7e6")
+		)
+		(pin "3"
+			(uuid "72d9063f-2373-4232-b708-44768ba2ce01")
+		)
+		(pin "4"
+			(uuid "b0e98202-1e99-4d62-9490-6ac6fdd28334")
+		)
+		(pin "5"
+			(uuid "c2f7ba38-4b84-485c-aba1-abbb96b42d30")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "Q37")
+					(unit 1)
+				)
+			)
+		)
 	)
 	(embedded_fonts no)
 )
