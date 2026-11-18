@@ -173,7 +173,7 @@ def best_pose(board, name, rec, views, region, fixed_rot=None):
     return best, ideal
 
 
-def local_context(board, ax, ay, adeg, own_box=None, reach=45.0):
+def local_context(board, ax, ay, adeg, own_box=None, reach=200.0):
     """Board obstacles within reach of (ax, ay), in the frame of an anchor at that pose, grown so that the
     tile solver's own gap adds up to the routing channel."""
     ctx, seen = [], set()

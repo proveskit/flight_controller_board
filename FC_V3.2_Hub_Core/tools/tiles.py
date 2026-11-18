@@ -27,9 +27,11 @@ Per tile:
 # A: north-west, between J11 and the J16 valley header. B: north centre, above the module's VCC end.
 # C: the east half. D1: south-west below the module. D2: south centre, below and just east of the module.
 # SW: everything below the module, by the B- tabs. SE: the south-east, by the C13P/C14P (+) tabs.
+# FE, FN, FW, FS: the band behind the east, north, west and south face connectors, for that face's switch.
 ZONE = dict(A=(7.9, 12.9, 22.0, 36.6), B=(28.4, 12.9, 46.5, 38.0), C=(45.5, 12.9, 85.6, 78.0),
             D1=(5.3, 59.9, 22.0, 78.0), D2=(28.4, 59.9, 56.0, 78.0),
-            SW=(0.6, 59.9, 56.0, 83.0), SE=(46.0, 55.0, 85.6, 83.0))
+            SW=(0.6, 59.9, 56.0, 83.0), SE=(46.0, 55.0, 85.6, 83.0),
+            FE=(62.0, 12.9, 90.4, 78.0), FN=(8.0, 0.6, 83.0, 32.0), FW=(0.6, 8.0, 30.0, 83.0), FS=(22.0, 60.0, 83.0, 90.4))
 
 TILES = [
     dict(name="mcu", subsystem="MCU", anchor="U18", halo=0.4, region=ZONE["C"],
@@ -231,18 +233,18 @@ TILES = [
 
 # One tile per face switch: AP22653 + input and output capacitors + ILIM resistor + EN pull-down + the two
 # I2C pull-ups of that face (they hang off the switched face rail).
-_FACE = [("fsw0", "U19", "C38", "C44", "R46", "R67", "R44", "R62"), ("fsw1", "U21", "C47", "C48", "R51", "R68", "R45", "R61"),
-         ("fsw2", "U22", "C49", "C51", "R47", "R76", "R53", "R60"), ("fsw3", "U24", "C53", "C55", "R49", "R78", "R56", "R59"),
-         ("fsw4", "U23", "C50", "C52", "R48", "R77", "R57", "R58"), ("fsw5", "U27", "C59", "C60", "R86", "R87", "R72", "R73"),
-         ("fswp", "U29", "C79", "C80", "R50", "R79", None, None)]
-for _n, _u, _ci, _co, _rl, _re, _p1, _p2 in _FACE:
+_FACE = [("fsw0", "U19", "C38", "C44", "R46", "R67", "R44", "R62", "FE"), ("fsw1", "U21", "C47", "C48", "R51", "R68", "R45", "R61", "FN"),
+         ("fsw2", "U22", "C49", "C51", "R47", "R76", "R53", "R60", "FW"), ("fsw3", "U24", "C53", "C55", "R49", "R78", "R56", "R59", "FS"),
+         ("fsw4", "U23", "C50", "C52", "R48", "R77", "R57", "R58", "FN"), ("fsw5", "U27", "C59", "C60", "R86", "R87", "R72", "R73", "FE"),
+         ("fswp", "U29", "C79", "C80", "R50", "R79", None, None, None)]
+for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
     _steps = [(_ci, f"{_u}.1", dict(gnd=f"{_u}.2", w=5, rule="input capacitor from IN to GND as close as possible (AP22653 p2, p11)")),
               (_rl, f"{_u}.5", dict(gnd=f"{_u}.2", w=5, rule="RLIM traces as short as possible (p10)")),
               (_co, f"{_u}.6", dict(gnd=f"{_u}.2", w=4, rule="0.1 to 4.7 uF ceramic at OUT (p11)")),
               (_re, f"{_u}.3", {})]
     if _p1:
         _steps += [(_p1, f"{_co}.1", dict(w=1)), (_p2, f"{_co}.1", dict(w=1))]
-    TILES.append(dict(name=_n, subsystem="Load switches", anchor=_u, steps=_steps, rest=[],
+    TILES.append(dict(name=_n, subsystem="Load switches", anchor=_u, steps=_steps, rest=[], **(dict(region=ZONE[_z]) if _z else {}),
                       source=[("ap22653", "AP22653 pin table p2, application notes p10-11 (no layout figure)")]))
 
 # One tile per cell thermometer, each over its own cell (battery sheet note).
