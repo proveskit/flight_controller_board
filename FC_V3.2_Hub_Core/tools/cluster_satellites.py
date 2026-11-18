@@ -18,16 +18,23 @@ mm = pcbnew.FromMM
 X0, Y0, S = 100.0, 100.0, 91.0
 GAP = 0.25
 MAX_NET = 6
-ANCHORS = ["U12", "U10", "IC6", "U18", "U13", "U6", "U25"]
+ANCHORS = ["U12", "U10", "IC6", "U6", "U25", "U18", "U13"]
 EXTRA = {"U13": {"C8": "1", "C11": "1", "C14": "1"}}   # ref -> anchor pin it should sit by
 TWO_PIN = ("R", "C", "L", "D", "Y", "FB")
 
 b = pcbnew.LoadBoard(PCB)
 fps = {f.GetReference(): f for f in b.GetFootprints()}
 nl = ET.parse(NETLIST)
-members = {}
+members, pinfn, pinnet = {}, {}, {}
 for n in nl.iter("net"):
     members[n.get("name")] = [(d.get("ref"), d.get("pin")) for d in n.iter("node")]
+    for d in n.iter("node"):
+        pinfn[(d.get("ref"), d.get("pin"))] = (d.get("pinfunction") or "").upper()
+        pinnet[(d.get("ref"), d.get("pin"))] = n.get("name")
+sheet = {c.get("ref"): c.find("sheetpath").get("names") for c in nl.iter("comp")}
+# regulators and their support parts move together as a block (review L6 second pass)
+MOVABLE = ["U12", "U10", "IC6", "U6", "U25"]
+POWER_PIN = ("VDD", "VCC", "VIN", "V+", "VBAT", "PVIN", "AVDD", "VDDA", "VDDIO", "VS_", "VREF", "VCAP", "VDDUSB", "VDDSMPS", "VDD11")
 
 
 def bbox(f):
@@ -122,12 +129,80 @@ def satellites(anchor):
     return out
 
 
+def decoupling():
+    """Rail caps (one pin on GND) on the same sheet as an IC whose power pin shares the cap's rail: one cap per
+    power pin, smallest value first, each cap claimed once. Returns {ic: {cap: pin}}."""
+    out, taken = {}, set()
+    val = {c.get("ref"): c.findtext("value") or "" for c in nl.iter("comp")}
+
+    def farads(v):
+        m = {"p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6}
+        try:
+            return float(v[:-2]) * m[v[-2]] if v.endswith("F") and v[-2] in m else 1.0
+        except ValueError:
+            return 1.0
+    ics = sorted(r for r in fps if r.startswith(("U", "IC")) and not fps[r].IsFlipped())
+    for ic in ics:
+        for (r, pin), fn in sorted(pinfn.items()):
+            if r != ic or not any(k in fn for k in POWER_PIN):
+                continue
+            rail = pinnet[(r, pin)]
+            caps = sorted((c for c, _ in members.get(rail, []) if c.startswith("C") and c in fps and c not in taken
+                           and sheet.get(c) == sheet.get(ic)
+                           and any(pinnet.get((c, q)) == "GND" for q in ("1", "2"))), key=lambda c: farads(val[c]))
+            if caps:
+                out.setdefault(ic, {})[caps[0]] = pin
+                taken.add(caps[0])
+    return out
+
+
+DECAP = decoupling()
+
+
+def group_of(a):
+    g = dict(satellites(a))
+    g.update(DECAP.get(a, {}))
+    return g
+
+
+def relocate(a, grp):
+    """Move anchor a to the nearest spot with room for itself plus its group (about twice their area)."""
+    refs = [a] + [r for r in grp if r in fps and not fps[r].IsFlipped()]
+    saved = {r: (fps[r].GetPosition(), obst.get(r)) for r in refs}
+    area = sum((bb[2] - bb[0]) * (bb[3] - bb[1]) for r in refs for bb in [bbox(fps[r])])
+    for r in refs:
+        obst.pop(r, None)
+    side = math.sqrt(2.0 * area)
+    l, t, r_, bt = bbox(fps[a])
+    ox, oy = (l + r_) / 2, (t + bt) / 2
+    for ring in range(0, 100):
+        d = ring * 0.5
+        cands = [(ox, oy)] if ring == 0 else [(ox + dx, oy + dy) for dx in (-d, 0, d) for dy in (-d, 0, d) if (dx, dy) != (0, 0)]
+        cands += [] if ring == 0 else [(ox + d * math.cos(k * math.pi / 8), oy + d * math.sin(k * math.pi / 8)) for k in range(16)]
+        for cx, cy in cands:
+            if free((cx - side / 2, cy - side / 2, cx + side / 2, cy + side / 2), a):
+                p = fps[a].GetPosition()
+                fps[a].SetPosition(pcbnew.VECTOR2I(p.x + mm(cx - ox), p.y + mm(cy - oy)))
+                obst[a] = bbox(fps[a])
+                for r in refs[1:]:   # satellites re-enter at their old spots until they are moved
+                    obst[r] = saved[r][1]
+                return math.dist((ox, oy), (cx, cy))
+    for r in refs:
+        fps[r].SetPosition(saved[r][0])
+        obst[r] = saved[r][1]
+    return None
+
+
 report = []
 claimed = set()
-for a in ANCHORS:
+moved = {}
+for a in MOVABLE:
+    if a in fps:
+        moved[a] = relocate(a, group_of(a))
+for a in ANCHORS + [ic for ic in DECAP if ic not in ANCHORS]:
     if a not in fps:
         continue
-    sats = satellites(a)
+    sats = group_of(a)
     # crystals pull their own load caps along
     for y in [r for r in sats if r.startswith("Y")]:
         for name, nodes in members.items():
@@ -154,4 +229,7 @@ for a in ANCHORS:
         report.append((a, r, sats[r], before, d))
 b.Save(PCB)
 for a, r, pin, before, d in report:
-    print(f"{a}.{pin:<4} {r:6s} {before:6.1f} mm -> {'NO ROOM' if d is None else f'{d:5.1f} mm'}")
+    tag = "decap" if r in DECAP.get(a, {}) else "sat"
+    print(f"{a}.{pin:<4} {r:6s} {tag:5s} {before:6.1f} mm -> {'NO ROOM' if d is None else f'{d:5.1f} mm'}")
+for a, d in moved.items():
+    print(f"anchor {a} moved {'not (no room)' if d is None else f'{d:.1f} mm'}")

@@ -371,10 +371,60 @@ fixed_refs = {r for r, _ in placed} | {"BT11", "BT12", "BT13", "BT14", "J40", "J
 todo = [r for r in fps if r not in fixed_refs]
 overflow = []
 remaining = set(todo)
+
+# Each IC's support parts (local-net satellites, crystals with their load caps, one decoupling cap per power
+# pin) are placed around it as soon as the IC lands, before the block filler takes the space (review L6).
+from family import families  # noqa: E402
+_ics = sorted((r for r in fps if r.startswith(("U", "IC")) and not fps[r].IsFlipped()),
+              key=lambda r: -((bbox(fps[r])[2] - bbox(fps[r])[0]) * (bbox(fps[r])[3] - bbox(fps[r])[1])))
+FAMILY = families(sys.argv[2], _ics)
+
+
+def near_place(ref, tx, ty):
+    """Put ref on the free spot nearest (tx, ty), rotations 0/90, square-ring search out to 25 mm."""
+    f = fps[ref]
+    best = None
+    for rot in (0, 90):
+        f.SetOrientationDegrees(rot)
+        l, t, r, bt = bbox(f)
+        w, h = r - l, bt - t
+        for ring in range(0, 100):
+            d = ring * 0.25
+            cands = [(tx, ty)] if ring == 0 else (
+                [(tx + k * 0.25, ty - d) for k in range(-ring, ring + 1)] + [(tx + k * 0.25, ty + d) for k in range(-ring, ring + 1)]
+                + [(tx - d, ty + k * 0.25) for k in range(-ring + 1, ring)] + [(tx + d, ty + k * 0.25) for k in range(-ring + 1, ring)])
+            cands.sort(key=lambda c: (c[0] - tx) ** 2 + (c[1] - ty) ** 2)
+            hit = next(((cx, cy) for cx, cy in cands if free((cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2))), None)
+            if hit:
+                dd = (hit[0] - tx) ** 2 + (hit[1] - ty) ** 2
+                if best is None or dd < best[0]:
+                    best = (dd, rot, hit)
+                break
+    if best is None:
+        return False
+    _, rot, (cx, cy) = best
+    put(ref, cx, cy, rot)
+    obstacles.append(bbox(f))
+    return True
+
+
+def place_family(ic):
+    for part, pin in FAMILY.get(ic, []):
+        if part in remaining and part in fps and not fps[part].IsFlipped():
+            pad = next(p for p in fps[ic].Pads() if p.GetNumber() == pin)
+            if near_place(part, pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)):
+                remaining.discard(part)
+
+
+for _ic in _ics:           # ICs already fixed (MCU, radio, edge parts) get their families first
+    if _ic in fixed_refs:
+        place_family(_ic)
 for name, (bx0, by0, bx1, by1), pred in BLOCKS:
     group = [r for r in todo if r in remaining and pred(r)]
-    group.sort(key=lambda r: -((bbox(fps[r])[2] - bbox(fps[r])[0]) * (bbox(fps[r])[3] - bbox(fps[r])[1])))
+    group.sort(key=lambda r: (not r.startswith(("U", "IC")), -((bbox(fps[r])[2] - bbox(fps[r])[0]) * (bbox(fps[r])[3] - bbox(fps[r])[1]))))
     for ref in group:
+        if ref not in remaining:
+            continue          # already placed as part of an IC's family
         f = fps[ref]
         done = False
         for rot in (0, 90):
@@ -398,6 +448,8 @@ for name, (bx0, by0, bx1, by1), pred in BLOCKS:
                 break
         if done:
             remaining.discard(ref)
+            if ref in FAMILY:
+                place_family(ref)
     if name == "spill-fine":
         overflow = sorted(remaining)
 
