@@ -70,7 +70,7 @@ def footprint():
     items = []
     for k, v, y, h in (("Reference", "REF**", -12.2, False), ("Value", "LoRa1121F33", 12.2, False),
                        ("Footprint", "", 0, True), ("Datasheet", "", 0, True),
-                       ("Description", "NiceRF LoRa1121F33-2G4, 39.0 x 21.0 mm, 18 castellated pads, APPROXIMATE pad x positions", 0, True)):
+                       ("Description", "NiceRF LoRa1121F33-2G4, 39.0 x 21.0 mm, 18 castellated pads; underside pads A/B are keep-outs pending vendor geometry", 0, True)):
         hide = "\n\t\t(hide yes)" if h else ""
         items.append(f'\t(property "{k}" "{v}"\n\t\t(at 0 {y} 0)\n\t\t(layer "F.{"SilkS" if k == "Reference" else "Fab"}"){hide}\n\t\t(uuid "{U()}")\n'
                      f'\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 1 1)\n\t\t\t\t(thickness 0.15)\n\t\t\t)\n\t\t)\n\t)')
@@ -85,6 +85,16 @@ def footprint():
     for layer, e, w in (("F.Fab", (19.5, 10.5), 0.1), ("F.CrtYd", (19.75, 11.25), 0.05)):
         X, Y = e
         items += [ln(layer, -X, -Y, X, -Y, w), ln(layer, X, -Y, X, Y, w), ln(layer, X, Y, -X, Y, w), ln(layer, -X, Y, -X, -Y, w)]
+    # underside exposed pads (datasheet V1.3 p.6): printed and drawn sizes disagree, so the keep-out covers
+    # the union of both plus 0.25 mm; no tracks, vias or pour on F.Cu until vendor geometry fixes pads/vias
+    for name, (x1, y1, x2, y2) in (("A", (-1.61, -7.53, 4.39, -1.52)), ("B", (4.60, 2.72, 11.31, 6.27))):
+        items.append(f'\t(zone\n\t\t(net 0)\n\t\t(net_name "")\n\t\t(layer "F.Cu")\n\t\t(uuid "{U()}")\n\t\t(name "U13 underside pad {name} keep-out")\n'
+                     f'\t\t(hatch edge 0.5)\n\t\t(connect_pads\n\t\t\t(clearance 0)\n\t\t)\n\t\t(min_thickness 0.25)\n\t\t(filled_areas_thickness no)\n'
+                     f'\t\t(keepout\n\t\t\t(tracks not_allowed)\n\t\t\t(vias not_allowed)\n\t\t\t(pads allowed)\n\t\t\t(copperpour not_allowed)\n\t\t\t(footprints allowed)\n\t\t)\n'
+                     f'\t\t(placement\n\t\t\t(enabled no)\n\t\t\t(sheetname "")\n\t\t)\n\t\t(fill\n\t\t\t(thermal_gap 0.5)\n\t\t\t(thermal_bridge_width 0.5)\n\t\t)\n'
+                     f'\t\t(polygon\n\t\t\t(pts\n\t\t\t\t(xy {x1} {y1}) (xy {x2} {y1}) (xy {x2} {y2}) (xy {x1} {y2})\n\t\t\t)\n\t\t)\n\t)')
+    items.append(f'\t(fp_text user "PENDING: GND pad + thermal vias (A), vendor geometry"\n\t\t(at 1.4 0 0)\n\t\t(layer "F.Fab")\n\t\t(uuid "{U()}")\n'
+                 f'\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 0.8 0.8)\n\t\t\t\t(thickness 0.12)\n\t\t\t)\n\t\t)\n\t)')
     items.append(f'\t(fp_circle\n\t\t(center -17.6 11.3)\n\t\t(end -17.3 11.3)\n\t\t(stroke\n\t\t\t(width 0.2)\n\t\t\t(type solid)\n\t\t)\n'
                  f'\t\t(fill yes)\n\t\t(layer "F.SilkS")\n\t\t(uuid "{U()}")\n\t)')
     return ('(footprint "NiceRF_LoRa1121F33"\n\t(version 20260206)\n\t(generator "hub_core")\n\t(layer "F.Cu")\n'
