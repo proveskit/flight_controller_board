@@ -118,5 +118,21 @@ for c in nl.iter("comp"):
         else:
             p.SetNetCode(0)
 
+# LCSC lives in jlcpcb/project.db (CLAUDE.md rule 2: a footprint field overrides it), so any LCSC field a cloned
+# heritage footprint carries is set to the database value, or cleared when the database has none
+import sqlite3  # noqa: E402
+_db = f"{B}/jlcpcb/project.db"
+_lcsc = dict(sqlite3.connect(_db).execute("select reference, lcsc from part_info")) if os.path.exists(_db) else {}
+for fp in board.GetFootprints():
+    for fld in fp.GetFields():
+        if "lcsc" in fld.GetName().lower() and fld.GetText().strip() not in ("", _lcsc.get(fp.GetReference(), "")):
+            fld.SetText(_lcsc.get(fp.GetReference(), ""))
+# U6 and U12 exposed-pad thermal vias sit over the cell cradle: tent them both sides like U10's (copper only,
+# no mask, no paste), so no open copper faces the cells and no solder wicks through
+for fp in board.GetFootprints():
+    if fp.GetReference() in ("U6", "U12"):
+        for p in fp.Pads():
+            if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and pcbnew.ToMM(p.GetDrillSize().x) <= 0.35:
+                p.SetLayerSet(pcbnew.LSET.AllCuMask())
 board.Save(PCB)
 print(f"cloned {cloned}, loaded {loaded}, skipped {skipped}")
