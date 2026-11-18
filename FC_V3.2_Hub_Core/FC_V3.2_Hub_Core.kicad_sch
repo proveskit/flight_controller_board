@@ -8387,65 +8387,56 @@
 		)
 	)
 	)
-	(text "2 Gbit SD NAND (U2 ZDSD02GLGEAG) on SDMMC1"
+	(text "SD NAND (SDMMC1)"
 		(exclude_from_sim no)
 		(at 49.784 213.36 0)
 		(effects
 			(font
-				(size 1.27 1.27)
-			)
-		)
-		(uuid "2250163e-5f93-48ec-b8e1-21e7b227750d")
-	)
-	(text "Radio: U13 LoRa1121F33 (LR1121)"
-		(exclude_from_sim no)
-		(at 336.55 181.61 0)
-		(effects
-			(font
-				(size 2.159 2.159)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
-		(uuid "3e4615ca-58e2-41da-86b6-81cd0f2fd108")
+		(uuid "2250163e-5f93-48ec-b8e1-21e7b227750d")
 	)
-	(text "Radio module: NiceRF LoRa1121F33, sub-GHz + 2.4 GHz, one band at a time"
+	(text "Radio"
 		(exclude_from_sim no)
 		(at 304.8 177.8 0)
 		(effects
 			(font
-				(size 3.81 3.81)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
 		(uuid "6ca08732-2d09-4391-8e94-faa29424097c")
 	)
-	(text "Sensor Multiplexer"
+	(text "Face I2C mux"
 		(exclude_from_sim no)
 		(at 319.024 80.01 0)
 		(effects
 			(font
-				(size 1.27 1.27)
+				(size 2.54 2.54)
 			)
+			(justify left bottom)
 		)
 		(uuid "94e9322a-198b-48f3-aaf0-57a670c6f700")
 	)
-	(text "RESET"
+	(text "Reset and boot"
 		(exclude_from_sim no)
 		(at 24.13 26.67 0)
 		(effects
 			(font
-				(size 1.778 1.5113)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
 		(uuid "974a4c81-75f8-45af-aa62-38092c0867c0")
 	)
-	(text "IMU\n"
+	(text "IMU and magnetometer"
 		(exclude_from_sim no)
 		(at 300.99 16.51 0)
 		(effects
 			(font
-				(size 1.27 1.27)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
@@ -22293,7 +22284,7 @@
 			)
 		)
 	)
-	(text "Do not select a TCA9548A channel whose face is off\n(bus parks mid-rail). Deselect the channel before\nFACEx_ENABLE=0; select only after the face rail has settled\n(AP22653 soft-start) plus 150 us TCA4311A idle time.\n~MUX_RESET (MCU PB12) recovers a parked bus."
+	(text "Firmware: deselect a face's mux channel before FACEx_ENABLE = 0.\nSelect it only after the face rail is up, plus 150 us.\n~{MUX_RESET} (MCU PB12) recovers a parked bus."
 		(exclude_from_sim no)
 		(at 233.68 142.24 0)
 		(effects
@@ -22304,25 +22295,14 @@
 		)
 		(uuid "bfba937b-bcc6-4d01-afea-2bbdad050558")
 	)
-	(text "Firmware: never select an unpowered\nface channel; see pull-up note."
-		(exclude_from_sim no)
-		(at 325.12 147.32 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left top)
-		)
-		(uuid "fcf89e0f-1b66-42c2-ba11-43b0483a35a9")
-	)
-	(text "Face I2C pull-ups on the switched face rail\nso an unpowered face is not back-powered (Rev3)."
+	(text "Face I2C pull-ups go to the switched face rail, not +3V3:\nan unpowered face must not be back-powered."
 		(exclude_from_sim no)
 		(at 238.76 83.82 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "246d7ab5-ebab-40e2-ba17-9c010f6a22b7")
 	)
@@ -22772,7 +22752,7 @@
 		)
 		(uuid "0d445134-0e6a-4d75-b9df-1a5010e6dee6")
 	)
-	(text "V3.2 VARIANT E RADIO: U13 = G-NiceRF LoRa1121F33-2G4-433MHz (Semtech LR1121), LCSC C53243927.\nOne module, one band at a time: sub-GHz ANT (pin 10) -> RF1 MMCX, ANT_2G4 (pin 9) -> RF2 MMCX (same part as RF1), both at the west board edge.\nSupply RF_VCC 5 V from U12 LT8610AB (2.5 A): module peak <1.2 A at 2.4 GHz TxPower 5 (1.4 A at 13).\nFirmware caps 433 MHz output at 30 dBm unless the licence allows more; 2.4 GHz TxPower <= 5 (NiceRF note).\nCE (pin 5, LDO enable, internal pull-up) on MCU RF_CE: low = sleep. Footprint pad x positions APPROXIMATE."
+	(text "U13 must be NiceRF LoRa1121F33-2G4-433MHz. One band at a time.\nFirmware: 433 MHz output at most 30 dBm unless licensed.\nFirmware: 2.4 GHz TxPower at most 5.\nRF_VCC: 5 V from U12, module peak 1.2 A at TxPower 5.\nRF_CE low = sleep (module pull-up).\nOpen: footprint pad x positions are approximate."
 		(exclude_from_sim no)
 		(at 329.41 244.44 0)
 		(effects

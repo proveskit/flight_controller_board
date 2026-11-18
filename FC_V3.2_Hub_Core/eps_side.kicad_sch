@@ -6185,113 +6185,82 @@
 			(embedded_fonts no)
 		)
 	)
-	(text "I2C Address: 0x41"
+	(text "I2C address 0x41"
 		(exclude_from_sim no)
 		(at 40.894 23.622 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "08ad6ed9-b79b-4dab-8848-8afd0ed914a1")
 	)
-	(text "Regulator - 3.3V OUT"
+	(text "3V3 regulator"
 		(exclude_from_sim no)
 		(at 317.5 65.532 0)
 		(effects
 			(font
-				(size 2.159 2.159)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
 		(uuid "1243e3ce-5d99-447a-a1d6-278ee491cc69")
 	)
-	(text "I2C Address: 0x40"
+	(text "I2C address 0x40"
 		(exclude_from_sim no)
 		(at 117.856 128.27 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "21da93a4-aae3-4858-b0ab-9a609bb65263")
 	)
-	(text "Solar Power Monitor"
+	(text "Solar power monitor"
 		(exclude_from_sim no)
 		(at 34.036 17.018 0)
 		(effects
 			(font
-				(size 2.159 2.159)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
 		(uuid "5efdfa89-bcda-40eb-91ea-79c1bdb9366e")
 	)
-	(text "Battery Power Monitor"
+	(text "Battery power monitor"
 		(exclude_from_sim no)
 		(at 135.128 126.238 0)
 		(effects
 			(font
-				(size 2.159 2.159)
-			)
-			(justify right bottom)
-		)
-		(uuid "91a74242-8aae-40e8-bee2-53c0a80f5fe6")
-	)
-	(text "VBATT 4.5 to 18V"
-		(exclude_from_sim no)
-		(at 273.304 84.074 0)
-		(effects
-			(font
-				(size 1.0668 1.0668)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
-		(uuid "93ca8f98-5128-44a8-97e3-a97eeafd6c5f")
+		(uuid "91a74242-8aae-40e8-bee2-53c0a80f5fe6")
 	)
-	(text "VSOLAR 9 V to 32 V max (LT3652 VIN 4.95-32 V)"
+	(text "VSOLAR: 9 V to 32 V (LT3652 VIN limit)."
 		(exclude_from_sim no)
 		(at 95.25 57.15 0)
 		(effects
 			(font
-				(size 2.159 2.159)
+				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "a52191e0-40e1-484a-8bf9-dd2d675509ab")
 	)
-	(text "2S Li-Ion Battery Solar Charging Circuit"
+	(text "Solar charger (2S Li-ion)"
 		(exclude_from_sim no)
 		(at 77.216 52.578 0)
 		(effects
 			(font
-				(size 2.159 2.159)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
 		(uuid "dfa2ccc0-c72b-424b-b8a5-6dec3fb23483")
-	)
-	(text "Schottky Diode\n"
-		(exclude_from_sim no)
-		(at 151.638 74.422 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "ee8c51f9-185b-42f3-8b82-e755f070f89b")
-	)
-	(text "Test Points"
-		(exclude_from_sim no)
-		(at 325.374 231.902 0)
-		(effects
-			(font
-				(size 1.905 1.905)
-			)
-			(justify left bottom)
-		)
-		(uuid "f80b5ae1-ae90-4ce3-a1a4-679811f43332")
 	)
 	(junction
 		(at 26.67 187.96)
@@ -18141,7 +18110,7 @@
 			)
 		)
 	)
-(text "V3.2: LT3652 BAT (IC6.9), sense resistor R75, VFB divider top R71, boost diode D12\nand C42 sit on VBUSP, behind both high-side inhibits (battery_pack_v2 sheet).\nVFB reads VBUSP: float-voltage error = inhibit FETs + shunt drop (~40 mV at 1 A).\nU8/R108 now measure VSOLAR_INH, the output of the solar inhibit Q4."
+(text "The charger output (IC6 BAT, R75, R71, D12, C42) sits on VBUSP,\nbehind the battery inhibits: the float voltage reads about 40 mV high\nat 1 A (inhibit FETs + shunt).\nU8 and R108 measure VSOLAR_INH, after the solar inhibits."
 		(exclude_from_sim no)
 		(at 100 40 0)
 		(effects
@@ -19408,7 +19377,7 @@
 			)
 		)
 	)
-	(text "V3.2 CARD-EDGE FACE LINKS J40-J43 (XY faces F0-F3): the core is the card. 9.0 mm tongues at the four\nedge midpoints enter Samtec HSEC8-110-01-S-DV-A vertical slots (C4572809, 7.98 mm tall) on the faces (HSEC8 fit check).\n10 fingers per face at 0.8 mm, both faces same nets: GND VSOLAR VSOLAR GND SCL SDA GND PWR PWR GND.\n9.0 mm tongue in the 9.40 mm card cavity floats +/-0.2 mm. Slot tested to 100 cycles (Samtec report 218303). Pico-Locks stay as fallback.\nFAB: the four card-edge tongues need JLC hard gold fingers (about 30 uin / 0.76 um) on BOTH faces, 0.8 mm\npitch, bevelled (chamfered) leading edge, not ENIG alone. The card seats about 0.2 mm off the slot stop: hold the\nface-to-core gap tolerance (+/-0.15 mm) or the card bottoms out.\nFACE SLOT PART: Samtec HSEC8-110-01-L-DV-A-K-TR (10 uin gold, LCSC C4613666), qualified to 100 cycles\n(Samtec report 218304). For FlatSat and test fixtures use the -S part HSEC8-110-01-S-DV-A (30 uin, C4572809),\ntested to 1,000 cycles (report 218303). Structure: the frame and the face fasteners carry all mechanical\nload; the edge connectors only float and conduct."
+	(text "J40-J43 are the card-edge tongues to faces F0-F3: the core is the card.\nFace slot part: Samtec HSEC8-110-01-L-DV-A-K-TR (C4613666).\nFlatSat and test fixtures: the -S part, HSEC8-110-01-S-DV-A (C4572809).\nFab: hard gold fingers on both faces of all four tongues, 0.8 mm pitch,\nbevelled leading edge. ENIG alone is not enough.\nHold the face-to-core gap to +/-0.15 mm or the card bottoms out.\nThe frame and face fasteners carry all mechanical load;\nthe edge connectors only float and conduct.\nThe Pico-Locks stay as the fallback face link."
 		(exclude_from_sim no)
 		(at 255 135 0)
 		(effects

@@ -3590,24 +3590,14 @@
 		)
 		(uuid "1703e441-cfaf-42ca-a331-8c7b5b147718")
 	)
-	(text "Pull-up on battery pack to Vbus"
-		(exclude_from_sim no)
-		(at 231.394 135.128 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "07518043-8cf0-4b7f-9cad-1c040b592a6f")
-	)
-	(text "Do Not Consolidate the BOM on this Circuit"
+	(text "Do not consolidate the BOM on this circuit."
 		(exclude_from_sim no)
 		(at 55.118 42.672 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "10bb73e7-3771-4675-8d16-cb5d376d8653")
 	)
@@ -3618,70 +3608,73 @@
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "1a360350-85e3-4dfc-8fa3-63892ee31a06")
 	)
-	(text "Disable shutdown during\ninitial power up."
+	(text "C24 holds off the shutdown\nduring power-up."
 		(exclude_from_sim no)
 		(at 232.41 91.44 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "27885ee8-452a-4395-b69a-46c296bab561")
 	)
-	(text "~ 24 s period (36 s on power up)"
+	(text "Timeout about 24 s (36 s after power-up)."
 		(exclude_from_sim no)
 		(at 135.128 157.734 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "2e410e6f-5ea9-4b33-8bca-d310b7c4c924")
 	)
-	(text "D7 MUST be 1N4151WS"
+	(text "D7 must be 1N4151WS."
 		(exclude_from_sim no)
 		(at 240.284 141.986 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "3abaf5af-4b7e-43f3-b946-9a9d8f9be10f")
 	)
-	(text "WDT timing: the V5e note named C112/C114 and R62/R63; on this\nboard the U1 timing network is C21, C24 with R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
+	(text "Timing network: C21, C24, R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
 		(exclude_from_sim no)
 		(at 313.436 157.226 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "3c6afb40-5e64-48ee-95b6-4af307f8811e")
 	)
-	(text "TLV1704AMPWPSEP is the radiation tolerant version.\nUse TLV1704AQPWRQ1 for non-flight C3 boards."
+	(text "U1: TLV1704AMPWPSEP (radiation tolerant) for flight.\nTLV1704AQPWRQ1 for non-flight boards."
 		(exclude_from_sim no)
 		(at 152.4 161.036 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "3f5cee17-1d28-4bfa-9e5a-688685351a7b")
 	)
-	(text "Select 15V-25V on C21, C22, C23"
+	(text "C21, C22, C23: 15 V to 25 V rating."
 		(exclude_from_sim no)
 		(at 149.606 139.954 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "47d2fd6a-908e-4e7b-a1cc-7bc68f674a2c")
 	)
@@ -3692,7 +3685,7 @@
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "495f5cb8-8ccc-4f66-b372-8a1df35c66ce")
 	)
@@ -3703,7 +3696,7 @@
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "5480c3f1-772f-4f73-9283-d90c02bab64e")
 	)
@@ -3714,30 +3707,20 @@
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "561321d9-cefa-49df-9884-f7aa0446f9b8")
 	)
-	(text "External Watch-Dog Timer"
+	(text "External watchdog timer"
 		(exclude_from_sim no)
 		(at 121.92 54.102 0)
 		(effects
 			(font
-				(size 2.159 2.159)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
 		(uuid "7c7c2109-4034-4779-a488-109373f8e1a9")
-	)
-	(text "Not Required if Power is Not Crowbarred "
-		(exclude_from_sim no)
-		(at 41.91 77.978 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-		(uuid "ae108af3-decc-4671-8daa-4472424b23bb")
 	)
 	(junction
 		(at 88.9 60.96)

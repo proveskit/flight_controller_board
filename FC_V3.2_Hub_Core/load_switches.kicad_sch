@@ -2418,93 +2418,102 @@
 		)
 		(uuid "ffae45f5-9b97-4d28-b465-c2122ff706e0")
 	)
-	(text "Current Limit Approx 600mA"
+	(text "Limit about 600 mA per face (47k on ILIM)."
 		(exclude_from_sim no)
 		(at 62.23 20.828 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "1d9b8c9f-163b-4c88-ae45-371867809ba4")
 	)
-	(text "ILIM set by RLIM per the TPS2HB50-Q1 datasheet (Eq. 7).\nThe V5e note (RLIM = 40 kOhm*A / 4 A) does not match this part:\nconfirm RLIM and the resulting limit before ordering."
+	(text "Open: confirm RLIM (R83, R84) and the resulting limit\nagainst TPS2HB50-Q1 datasheet Eq. 7 before ordering."
 		(exclude_from_sim no)
 		(at 119.38 33.782 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "4c480ef1-776e-4050-923f-3261939b4f84")
 	)
-	(text "TPS Load Swtiches have\ninternal pulldowns"
+	(text "U25 and U6 inputs have internal pull-downs."
 		(exclude_from_sim no)
 		(at 245.872 41.402 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "76844202-32a3-4b5e-8999-e64a411b1322")
 	)
-	(text "Add Diode?"
+	(text "Open: add a diode on High Power Interstage?"
 		(exclude_from_sim no)
 		(at 206.502 60.452 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "893ecbd8-2ac1-4fd4-9b3d-5d31f1c76a4a")
 	)
-	(text "Note Variences in Part Tolerances\n~2.4A Max Safe Current\nExceeding May Cause Damage to Other Systems"
+	(text "Keep the U25 limit at or below about 2.4 A, part tolerance included:\nmore can damage other systems."
 		(exclude_from_sim no)
 		(at 201.676 40.894 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "8b5fce6d-df41-4abc-98ce-3b78fae9b4a5")
 	)
-	(text "2A Current Limit"
+	(text "U6 limit: 2 A (R102)."
 		(exclude_from_sim no)
 		(at 206.248 119.126 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "8f71593e-2d59-4143-b56b-87a5243557d8")
 	)
-	(text "AP22652 is Enable Low\nAP22653AW6-7 is Enable High"
+	(text "U19, U21-U24, U27 and U29 must be AP22653AW6-7 (enable high). AP22652 is enable low."
 		(exclude_from_sim no)
 		(at 34.036 23.876 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "c35ccd53-8e17-4b35-b065-68fa8e949c34")
 	)
-	(text "Enable Pull Downs\nDisable on Startup"
+	(text "Enable pull-downs (off at power-up)"
 		(exclude_from_sim no)
 		(at 131.318 132.08 0)
 		(effects
 			(font
-				(size 1.27 1.27)
+				(size 2.54 2.54)
 			)
+			(justify left bottom)
 		)
 		(uuid "dd1b1c5c-bbaa-4104-a670-5fe5442d5768")
 	)
-	(text "Face Load Switches\n"
+	(text "Face load switches"
 		(exclude_from_sim no)
 		(at 62.23 17.526 0)
 		(effects
 			(font
-				(size 1.27 1.27)
+				(size 2.54 2.54)
 			)
+			(justify left bottom)
 		)
 		(uuid "e35d2c79-0d8f-490c-a935-0c3ee15f75df")
 	)
@@ -13034,7 +13043,7 @@
 			)
 		)
 	)
-(text "U6 ENABLE MAP (variant E): V5e Rev3 crossed these. There ENABLE_Heater drove IN3 (OUT3 = DEPLOY2) and FIRE_DEPLOY2_B\ndrove IN4 (OUT4 = Heater Output). Here ENABLE_Heater (MCU PD15) -> R100 -> IN4 -> OUT4 -> J21 heater, and\nFIRE_DEPLOY2_B (MCU PE6) -> R103 -> IN3 -> OUT3 -> J24 DEPLOY2. Firmware written for V5e must swap these two pins.\nAux deploy (OUT2, J23) is removed; IN2 stays tied to IN1 (Deploy1_EN)."
+(text "Firmware, U6 enable map (V5e firmware has these two swapped):\nENABLE_Heater (MCU PD15) -> IN4 -> OUT4 -> J21 heater.\nFIRE_DEPLOY2_B (MCU PE6) -> IN3 -> OUT3 -> J24 DEPLOY2."
 		(exclude_from_sim no)
 		(at 175.26 66.04 0)
 		(effects

@@ -3703,14 +3703,14 @@
 		(embedded_fonts no)
 	)
 	)
-	(text "2S2P 18650 CELLS (back side, through-hole holders)"
+	(text "Pack (2S2P 18650), fuses and protector"
 		(exclude_from_sim no)
 		(at 22 26 0)
 		(effects
 			(font
-				(size 1.5 1.5)
+				(size 2.54 2.54)
 			)
-			(justify left top)
+			(justify left bottom)
 		)
 		(uuid "96e622ea-9923-41ed-adfc-e445e8df1b0e")
 	)
@@ -4173,17 +4173,6 @@
 			(justify right)
 		)
 		(uuid "fd7727d7-a1c5-45db-9fa4-7710ca255134")
-	)
-	(text "PER-CELL FUSES F1-F4 + MAIN FUSE F5"
-		(exclude_from_sim no)
-		(at 22 61 0)
-		(effects
-			(font
-				(size 1.5 1.5)
-			)
-			(justify left top)
-		)
-		(uuid "4cf32044-cd71-4c2e-b99b-2b43b10abaa9")
 	)
 	(symbol
 		(lib_id "Device:Fuse")
@@ -4765,17 +4754,6 @@
 			(justify right)
 		)
 		(uuid "4e068cae-84c2-4f6c-a742-356e6ddad280")
-	)
-	(text "PROTECTOR R5460N208AA + IRF8736 (low side)"
-		(exclude_from_sim no)
-		(at 22 98 0)
-		(effects
-			(font
-				(size 1.5 1.5)
-			)
-			(justify left top)
-		)
-		(uuid "2177ab1a-62f8-44c8-bb9a-20b4fab5b984")
 	)
 	(symbol
 		(lib_id "hub_core:R5460N208AA")
@@ -6234,14 +6212,14 @@
 		)
 		(uuid "951d92d4-f878-403b-b444-0267821bc13b")
 	)
-	(text "CELL TEMPERATURE (TCA9548A ch4 BATT bus)"
+	(text "Cell temperature (mux channel 4)"
 		(exclude_from_sim no)
 		(at 22 194 0)
 		(effects
 			(font
-				(size 1.5 1.5)
+				(size 2.54 2.54)
 			)
-			(justify left top)
+			(justify left bottom)
 		)
 		(uuid "48855f87-d5f7-4503-9a48-f3c4d24cc2e4")
 	)
@@ -8593,14 +8571,14 @@
 			)
 		)
 	)
-	(text "INHIBIT SWITCH INPUTS (Pico-Lock) + RBF"
+	(text "Inhibit switches and RBF"
 		(exclude_from_sim no)
 		(at 222 26 0)
 		(effects
 			(font
-				(size 1.5 1.5)
+				(size 2.54 2.54)
 			)
-			(justify left top)
+			(justify left bottom)
 		)
 		(uuid "82866a7e-9254-477f-9ecc-50598f4693c8")
 	)
@@ -9533,14 +9511,14 @@
 		)
 		(uuid "3c899290-32ae-4ed2-98cd-e4a37aa128ee")
 	)
-	(text "HIGH-SIDE INHIBITS: Q1+Q2 pair on J8, Q37+Q38 pair on J29"
+	(text "High-side inhibits (J8, J29)"
 		(exclude_from_sim no)
 		(at 222 94 0)
 		(effects
 			(font
-				(size 1.5 1.5)
+				(size 2.54 2.54)
 			)
-			(justify left top)
+			(justify left bottom)
 		)
 		(uuid "cb982b48-167f-448e-af43-8e143400511c")
 	)
@@ -10287,14 +10265,14 @@
 		)
 		(uuid "8d757038-604c-4e51-9265-a2006dd81bc1")
 	)
-	(text "LOW-SIDE INHIBIT: Q41+Q3 pair on J15 (common source PACK-)"
+	(text "Low-side inhibit (J15)"
 		(exclude_from_sim no)
 		(at 222 158 0)
 		(effects
 			(font
-				(size 1.5 1.5)
+				(size 2.54 2.54)
 			)
-			(justify left top)
+			(justify left bottom)
 		)
 		(uuid "92109cfc-8d7f-422f-87bf-d1fac7d657ef")
 	)
@@ -10505,14 +10483,14 @@
 			)
 		)
 	)
-	(text "SOLAR INHIBITS: Q4 on J8, Q39 on J29, Q40 on J15 (in series)"
+	(text "Solar inhibits (J8, J29, J15 in series)"
 		(exclude_from_sim no)
 		(at 222 186 0)
 		(effects
 			(font
-				(size 1.5 1.5)
+				(size 2.54 2.54)
 			)
-			(justify left top)
+			(justify left bottom)
 		)
 		(uuid "f992c6ac-c0b0-43fb-a2ec-6c1e4a475f93")
 	)
@@ -11337,12 +11315,12 @@
 		)
 		(uuid "c63b576e-f1d2-4e34-a233-583b7d463a50")
 	)
-	(text "BATTERY PACK AND INHIBITS (V3.2 hub core)\nPack: 2S2P 18650. BT11/BT12 lower pair (B- to BM), BT13/BT14 upper pair (BM to PACK_RAW).\nCell refs start at BT11 because BT1 is the RTC backup cell.\nF1-F4: one 3 A fuse per cell, opens if a reversed cell shorts its parallel partner.\nF5: 5 A main fuse, PACK_RAW to Dir_Chrg_In (raw battery +, upstream of all inhibits; U16 shunt R109 follows).\nProtector U31 must be R5460N208AA (not N233AF). Q5/Q6 IRF8736 replace IRF7458 (22 in stock).\nTMP112 addresses: U32 0x48 (ADD0=GND), U33 0x49 (V+), U34 0x4A (SDA), U35 0x4B (SCL). Place each over its cell.\n\nINHIBITS (variant E fix): three independent inhibits, each a back-to-back FET pair on its own switch, so\nany one open switch blocks both discharge and charge: J8 -> Q1+Q2 (high side), J29 -> Q37+Q38 (high side),\nJ15 -> Q41+Q3 (low side). J30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nSolar: VSOLAR -> Q4 (J8) -> Q39 (J29) -> Q40 (J15) -> VSOLAR_INH -> LT3652, three series P-FETs, source\ntoward the panel; body diodes only pass charger-to-panel. Charger BAT sits on VBUSP behind all battery\ninhibits. USB VBUS (D15) can feed VBUSP for bench work; the J29 and J8 pairs block it from the cells.\nProof: tools/inhibit_walk.py walks the netlist for every single open switch.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Pins carry < 1 mA.\nPolarity: silk + and - at every holder; + end is the single 2.4 mm peg hole."
+	(text "U31 must be R5460N208AA (not N233AF).\nTMP112: U32 0x48 over BT11, U33 0x49 over BT12, U34 0x4A over BT13, U35 0x4B over BT14.\nCell holders on the back side. Polarity: silk + and - at every holder; the + end is the single 2.4 mm peg hole.\nDir_Chrg_In is raw battery + after F5, upstream of every inhibit.\n\nInhibit topology: three independent inhibits, each a back-to-back FET pair on its own switch.\nAny one open switch blocks both discharge and charge:\nJ8 -> Q1+Q2 (high side), J29 -> Q37+Q38 (high side), J15 -> Q41+Q3 (low side).\nJ30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nSolar: VSOLAR -> Q4 (J8) -> Q39 (J29) -> Q40 (J15) -> VSOLAR_INH, sources toward the panel.\nUSB VBUS (D15) can feed VBUSP on the bench; the J8 and J29 pairs block it from the cells.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Under 1 mA per pin.\nProof: tools/inhibit_walk.py walks the netlist for every single open switch."
 		(exclude_from_sim no)
 		(at 30 252 0)
 		(effects
 			(font
-				(size 1.0 1.0)
+				(size 1.27 1.27)
 			)
 			(justify left top)
 		)
