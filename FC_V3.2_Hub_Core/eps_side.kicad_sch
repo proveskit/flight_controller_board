@@ -18428,7 +18428,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_AVX9159_6"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
 			(at 280 225 0)
 			(hide yes)
 			(show_name no)
@@ -18731,7 +18731,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_AVX9159_6"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
 			(at 280 200 0)
 			(hide yes)
 			(show_name no)
@@ -19034,7 +19034,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_AVX9159_6"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
 			(at 280 175 0)
 			(hide yes)
 			(show_name no)
@@ -19337,7 +19337,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_AVX9159_6"
+		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
 			(at 280 150 0)
 			(hide yes)
 			(show_name no)
@@ -19408,7 +19408,7 @@
 			)
 		)
 	)
-	(text "V3.2 CARD-EDGE FACE LINKS J40-J43 (XY faces F0-F3): the core is the card. 12.2 mm tongues at the four\nedge midpoints enter Kyocera AVX 00-9159-006-551-906 vertical slots (C597784, 5.0 mm tall) on the faces.\n6 single-sided ENIG fingers on F.Cu (the slot's spring side): VSOLAR VSOLAR GND PWR SCL SDA.\nTongue 0.8 mm under the 13.0 mm slot floats +/-0.4 mm. Slot rated 10 mating cycles. Pico-Locks stay as fallback.\nFAB: the four card-edge tongues need JLC hard gold fingers (about 30 uin / 0.76 um) with a bevelled\n(chamfered) leading edge, not ENIG alone. Structure: the frame and the face fasteners carry all mechanical\nload; the edge connectors only float and conduct."
+	(text "V3.2 CARD-EDGE FACE LINKS J40-J43 (XY faces F0-F3): the core is the card. 9.0 mm tongues at the four\nedge midpoints enter Samtec HSEC8-110-01-S-DV-A vertical slots (C4572809, 7.98 mm tall) on the faces (HSEC8 fit check).\n10 fingers per face at 0.8 mm, both faces same nets: GND VSOLAR VSOLAR GND SCL SDA GND PWR PWR GND.\n9.0 mm tongue in the 9.40 mm card cavity floats +/-0.2 mm. Slot tested to 100 cycles (Samtec report 218303). Pico-Locks stay as fallback.\nFAB: the four card-edge tongues need JLC hard gold fingers (about 30 uin / 0.76 um) with a bevelled\n(chamfered) leading edge, not ENIG alone. Structure: the frame and the face fasteners carry all mechanical\nload; the edge connectors only float and conduct."
 		(exclude_from_sim no)
 		(at 255 135 0)
 		(effects

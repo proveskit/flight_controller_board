@@ -55,6 +55,14 @@ for f in b.GetFootprints():  # back-side through-hole pads (cell tab slots) come
                                                                            pcbnew.ToMM(pb.GetRight()) + 0.5, pcbnew.ToMM(pb.GetBottom()) + 0.5]
 for z in b.Zones():
     pass
+# card-edge notches (Edge.Cuts) at the four edge midpoints, 0.5 mm copper-to-edge
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from slot_geom import geom  # noqa: E402
+_g = geom()
+_c, _nw, _ni = X0 + S / 2, _g["notch_w"] / 2 + 0.5, _g["notch_in"] - 0.5
+for _k, _box in enumerate(((_c - _nw, Y0, _c + _nw, _c - _ni), (_c - _nw, _c + _ni, _c + _nw, Y0 + S),
+                           (X0, _c - _nw, _c - _ni, _c + _nw), (_c + _ni, _c - _nw, X0 + S, _c + _nw))):
+    obst[f"notch{_k}"] = list(_box)
 for t in b.GetTracks():  # RF feeds: keep 1 mm clear
     s_, e_ = t.GetStart(), t.GetEnd()
     xs, ys = sorted([pcbnew.ToMM(s_.x), pcbnew.ToMM(e_.x)]), sorted([pcbnew.ToMM(s_.y), pcbnew.ToMM(e_.y)])

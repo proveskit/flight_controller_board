@@ -13,6 +13,10 @@ SLOTS = {
     # Kyocera AVX 00-9159-006-551-906: body 5.00 high, 14.00 long, 7.50 deep; card seats with its edge 0.00-1.00
     # above the face board (0.30 solder standoff), so travel past the mouth is 5.0 - 0.3 - 0.5 = 4.2 nominal.
     "AVX9159": dict(h=5.0, insert=4.2, notch_w=15.0, tongue_w=12.2),
+    # Samtec HSEC8-110-01-S-DV-A (print HSEC8-1XX-XX-XX-DV-X-XX rev K): body 7.98 +/-0.15 above the face board,
+    # card stop 4.25 +/-0.20 above it, body (10 x 0.8) + 4.60 = 12.60 long, 7.00 deep, card cavity
+    # (10 x 0.8) + 1.40 = 9.40. Travel 3.5 past the mouth leaves the card 0.23 off the stop. Tongue 9.0 floats +/-0.2.
+    "HSEC8": dict(h=7.98, insert=3.5, notch_w=13.8, tongue_w=9.0),
 }
 
 

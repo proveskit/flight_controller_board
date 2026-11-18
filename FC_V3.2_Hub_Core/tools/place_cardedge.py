@@ -143,6 +143,7 @@ for ref, (ox, oy) in SIDES.items():
           CX + max(ox * NOTCH_IN, ox * S / 2) if ox else CX + NOTCH_W / 2,
           CX + max(oy * NOTCH_IN, oy * S / 2) if oy else CX + NOTCH_W / 2)
     fixed(ref + "_notch", (nb[0] - 0.5, nb[1] - 0.5, nb[2] + 0.5, nb[3] + 0.5))  # 0.5 mm copper-to-edge
+    fixed(ref, bbox(f), 0.25)  # the tongue's own fingers reach past the notch floor on a shallow slot (HSEC8)
 
 EDGE = [("J9", "N", CX + 17.5), ("J24", "N", X0 + 14.5),
         ("J6", "E", CX - 17.0), ("J13", "S", CX + 17.5), ("J11", "W", CX + 17.0),
