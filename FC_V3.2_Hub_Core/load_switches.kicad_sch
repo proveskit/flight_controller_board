@@ -2428,7 +2428,7 @@
 		)
 		(uuid "1d9b8c9f-163b-4c88-ae45-371867809ba4")
 	)
-	(text "ILIM Of Approximately 4A\nRLIM = 40*kOhms/4A\nSee Eq.7 for more\n\n"
+	(text "ILIM set by RLIM per the TPS2HB50-Q1 datasheet (Eq. 7).\nThe V5e note (RLIM = 40 kOhm*A / 4 A) does not match this part:\nconfirm RLIM and the resulting limit before ordering."
 		(exclude_from_sim no)
 		(at 119.38 33.782 0)
 		(effects

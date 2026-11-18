@@ -3644,7 +3644,7 @@
 		)
 		(uuid "2e410e6f-5ea9-4b33-8bca-d310b7c4c924")
 	)
-	(text "D5 and D7 MUST be 1N4151WS"
+	(text "D7 MUST be 1N4151WS"
 		(exclude_from_sim no)
 		(at 240.284 141.986 0)
 		(effects
@@ -3654,7 +3654,7 @@
 		)
 		(uuid "3abaf5af-4b7e-43f3-b946-9a9d8f9be10f")
 	)
-	(text "C112+C114 and R62+R63 \nset the WDT frequency"
+	(text "WDT timing: the V5e note named C112/C114 and R62/R63; on this\nboard the U1 timing network is C21, C24 with R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
 		(exclude_from_sim no)
 		(at 313.436 157.226 0)
 		(effects
