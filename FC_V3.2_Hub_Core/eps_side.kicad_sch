@@ -3984,6 +3984,13 @@
 			(embedded_fonts no)
 		)
 		(symbol "easyeda2kicad:SPM6530T-3R3M-HZ"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0.762)
+				(hide yes)
+			)
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
@@ -4142,6 +4149,13 @@
 			(embedded_fonts no)
 		)
 		(symbol "easyeda2kicad:SPM6530T-4R7M-HZ"
+			(pin_numbers
+				(hide yes)
+			)
+			(pin_names
+				(offset 0.762)
+				(hide yes)
+			)
 			(exclude_from_sim no)
 			(in_bom yes)
 			(on_board yes)
@@ -6193,7 +6207,7 @@
 	)
 	(text "I2C address 0x41"
 		(exclude_from_sim no)
-		(at 40.894 23.622 0)
+		(at 54.61 46.99 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6204,7 +6218,7 @@
 	)
 	(text "3V3 regulator"
 		(exclude_from_sim no)
-		(at 317.5 65.532 0)
+		(at 266.7 53.34 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -6215,7 +6229,7 @@
 	)
 	(text "I2C address 0x40"
 		(exclude_from_sim no)
-		(at 117.856 128.27 0)
+		(at 101.6 125.73 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6226,7 +6240,7 @@
 	)
 	(text "Solar power monitor"
 		(exclude_from_sim no)
-		(at 34.036 17.018 0)
+		(at 19.05 17.78 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -6237,7 +6251,7 @@
 	)
 	(text "Battery power monitor"
 		(exclude_from_sim no)
-		(at 135.128 126.238 0)
+		(at 101.6 124.46 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -6248,7 +6262,7 @@
 	)
 	(text "VSOLAR: 9 V to 32 V (LT3652 VIN limit)."
 		(exclude_from_sim no)
-		(at 95.25 57.15 0)
+		(at 88.9 41.91 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -6259,7 +6273,7 @@
 	)
 	(text "Solar charger (2S Li-ion)"
 		(exclude_from_sim no)
-		(at 77.216 52.578 0)
+		(at 88.9 40.64 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -7350,16 +7364,6 @@
 		)
 		(uuid "4b51daf0-3486-4103-8241-f535addf86a6")
 	)
-	(polyline
-		(pts
-			(xy 12.7 205.74) (xy 128.27 205.74)
-		)
-		(stroke
-			(width 0)
-			(type dash)
-		)
-		(uuid "4b70b402-3f8c-40a3-a489-6781fee3d527")
-	)
 	(wire
 		(pts
 			(xy 306.07 142.24) (xy 306.07 147.32)
@@ -7379,16 +7383,6 @@
 			(type default)
 		)
 		(uuid "4d9b3964-df10-49f7-be05-8d41f82606ec")
-	)
-	(polyline
-		(pts
-			(xy 128.27 205.74) (xy 128.27 226.06)
-		)
-		(stroke
-			(width 0)
-			(type dash)
-		)
-		(uuid "4e6c7081-529a-452c-a9bf-ece990ef3039")
 	)
 	(wire
 		(pts
@@ -7989,16 +7983,6 @@
 			(type default)
 		)
 		(uuid "82db5b94-43ce-4440-ac68-3b093051d944")
-	)
-	(polyline
-		(pts
-			(xy 128.27 226.06) (xy 128.27 284.48)
-		)
-		(stroke
-			(width 0)
-			(type dash)
-		)
-		(uuid "8497e235-6f79-4c11-8c87-f8cb30a31a96")
 	)
 	(wire
 		(pts
@@ -9410,16 +9394,6 @@
 		)
 		(uuid "8b28bbd5-038d-4b4d-97f0-f6351fed063d")
 	)
-	(label "5vSW"
-		(at 351.79 135.89 180)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right bottom)
-		)
-		(uuid "c4d34722-679f-4257-8364-26d107a9a1bf")
-	)
 	(global_label "VBATT_SENSE"
 		(shape bidirectional)
 		(at 165.1 110.49 270)
@@ -9524,29 +9498,6 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
-			)
-		)
-	)
-	(global_label "GND"
-		(shape bidirectional)
-		(at 304.8 90.17 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "1cb49b7c-0c28-4df9-8e40-41e8bb66380b")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 242.57 -91.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
 			)
 		)
 	)
@@ -9886,29 +9837,6 @@
 			)
 		)
 	)
-	(global_label "GND"
-		(shape bidirectional)
-		(at 304.8 72.39 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "868a16e5-4dbb-4088-b4d7-ec127f849021")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 242.57 -91.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-	)
 	(global_label "F5_SCL"
 		(shape output)
 		(at 231.14 180.34 180)
@@ -10170,29 +10098,6 @@
 					(size 1.27 1.27)
 				)
 				(justify left)
-			)
-		)
-	)
-	(global_label "GND"
-		(shape bidirectional)
-		(at 386.08 100.33 180)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify right)
-		)
-		(uuid "d7961936-4955-4462-a75e-a3500e2c908d")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 242.57 -91.44 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
 			)
 		)
 	)
@@ -18071,7 +17976,7 @@
 		)
 	)
 	(sheet
-		(at 318.77 196.85)
+		(at 25.4 214.63)
 		(size 27.94 17.78)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -18087,7 +17992,7 @@
 		)
 		(uuid "1ac8f3d4-e8b4-451e-be76-8bf59103b6c5")
 		(property "Sheetname" "Load Switches"
-			(at 318.77 196.1384 0)
+			(at 25.4 213.9184 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18098,7 +18003,7 @@
 			)
 		)
 		(property "Sheetfile" "load_switches.kicad_sch"
-			(at 318.77 215.2146 0)
+			(at 25.4 232.9946 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18118,7 +18023,7 @@
 	)
 (text "The charger output (IC6 BAT, R75, R71, D12, C42) sits on VBUSP,\nbehind the battery inhibits: the float voltage reads about 40 mV high\nat 1 A (inhibit FETs + shunt).\nU8 and R108 measure VSOLAR_INH, after the solar inhibits."
 		(exclude_from_sim no)
-		(at 100 40 0)
+		(at 88.9 45.72 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -18173,7 +18078,7 @@
 	)
 	(global_label "F3_SDA"
 		(shape bidirectional)
-		(at 272.38 232.62 180)
+		(at 272.38 240.24 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18185,7 +18090,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 232.62) (xy 272.38 232.62)
+			(xy 274.92 240.24) (xy 272.38 240.24)
 		)
 		(stroke
 			(width 0)
@@ -18195,7 +18100,7 @@
 	)
 	(global_label "F3_SCL"
 		(shape bidirectional)
-		(at 272.38 230.08 180)
+		(at 272.38 237.7 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18207,7 +18112,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 230.08) (xy 272.38 230.08)
+			(xy 274.92 237.7) (xy 272.38 237.7)
 		)
 		(stroke
 			(width 0)
@@ -18217,7 +18122,7 @@
 	)
 	(global_label "F3_PWR"
 		(shape bidirectional)
-		(at 272.38 227.54 180)
+		(at 272.38 235.16 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18229,7 +18134,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 227.54) (xy 272.38 227.54)
+			(xy 274.92 235.16) (xy 272.38 235.16)
 		)
 		(stroke
 			(width 0)
@@ -18239,7 +18144,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 272.38 225 270)
+		(at 272.38 232.62 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -18250,7 +18155,7 @@
 		(fields_autoplaced yes)
 		(uuid "e9cbea6a-eb12-4611-8398-4bbd7d36410a")
 		(property "Reference" "#PWR0743"
-			(at 266.03 225 0)
+			(at 266.03 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18261,7 +18166,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 268.57 225 0)
+			(at 268.57 232.62 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18271,7 +18176,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 272.38 225 0)
+			(at 272.38 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18282,7 +18187,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 272.38 225 0)
+			(at 272.38 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18293,7 +18198,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 272.38 225 0)
+			(at 272.38 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18317,7 +18222,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 225) (xy 272.38 225)
+			(xy 274.92 232.62) (xy 272.38 232.62)
 		)
 		(stroke
 			(width 0)
@@ -18327,7 +18232,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 222.46 180)
+		(at 272.38 230.08 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18339,7 +18244,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 222.46) (xy 272.38 222.46)
+			(xy 274.92 230.08) (xy 272.38 230.08)
 		)
 		(stroke
 			(width 0)
@@ -18349,7 +18254,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 219.92 180)
+		(at 272.38 227.54 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18361,7 +18266,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 219.92) (xy 272.38 219.92)
+			(xy 274.92 227.54) (xy 272.38 227.54)
 		)
 		(stroke
 			(width 0)
@@ -18371,7 +18276,7 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x06")
-		(at 280 225 0)
+		(at 280 232.62 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -18382,7 +18287,7 @@
 		(fields_autoplaced yes)
 		(uuid "ae732ac6-b633-4ae9-aec9-1146d01b9520")
 		(property "Reference" "J43"
-			(at 282.54 224.9999 0)
+			(at 282.54 232.6199 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18393,7 +18298,7 @@
 			)
 		)
 		(property "Value" "FACE3_CARDEDGE"
-			(at 282.54 227.5399 0)
+			(at 282.54 235.1599 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18404,7 +18309,7 @@
 			)
 		)
 		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
-			(at 280 225 0)
+			(at 280 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18415,7 +18320,7 @@
 			)
 		)
 		(property "MPN" "5040500691"
-			(at 280 225 0)
+			(at 280 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18426,7 +18331,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 280 225 0)
+			(at 280 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18437,7 +18342,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 280 225 0)
+			(at 280 232.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18476,7 +18381,7 @@
 	)
 	(global_label "F2_SDA"
 		(shape bidirectional)
-		(at 272.38 207.62 180)
+		(at 272.38 215.24 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18488,7 +18393,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 207.62) (xy 272.38 207.62)
+			(xy 274.92 215.24) (xy 272.38 215.24)
 		)
 		(stroke
 			(width 0)
@@ -18498,7 +18403,7 @@
 	)
 	(global_label "F2_SCL"
 		(shape bidirectional)
-		(at 272.38 205.08 180)
+		(at 272.38 212.7 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18510,7 +18415,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 205.08) (xy 272.38 205.08)
+			(xy 274.92 212.7) (xy 272.38 212.7)
 		)
 		(stroke
 			(width 0)
@@ -18520,7 +18425,7 @@
 	)
 	(global_label "F2_PWR"
 		(shape bidirectional)
-		(at 272.38 202.54 180)
+		(at 272.38 210.16 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18532,7 +18437,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 202.54) (xy 272.38 202.54)
+			(xy 274.92 210.16) (xy 272.38 210.16)
 		)
 		(stroke
 			(width 0)
@@ -18542,7 +18447,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 272.38 200 270)
+		(at 272.38 207.62 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -18553,7 +18458,7 @@
 		(fields_autoplaced yes)
 		(uuid "1dda778e-eaac-4024-8796-fc5b24f4518a")
 		(property "Reference" "#PWR0742"
-			(at 266.03 200 0)
+			(at 266.03 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18564,7 +18469,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 268.57 200 0)
+			(at 268.57 207.62 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18574,7 +18479,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 272.38 200 0)
+			(at 272.38 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18585,7 +18490,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 272.38 200 0)
+			(at 272.38 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18596,7 +18501,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 272.38 200 0)
+			(at 272.38 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18620,7 +18525,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 200) (xy 272.38 200)
+			(xy 274.92 207.62) (xy 272.38 207.62)
 		)
 		(stroke
 			(width 0)
@@ -18630,7 +18535,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 197.46 180)
+		(at 272.38 205.08 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18642,7 +18547,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 197.46) (xy 272.38 197.46)
+			(xy 274.92 205.08) (xy 272.38 205.08)
 		)
 		(stroke
 			(width 0)
@@ -18652,7 +18557,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 194.92 180)
+		(at 272.38 202.54 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18664,7 +18569,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 194.92) (xy 272.38 194.92)
+			(xy 274.92 202.54) (xy 272.38 202.54)
 		)
 		(stroke
 			(width 0)
@@ -18674,7 +18579,7 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x06")
-		(at 280 200 0)
+		(at 280 207.62 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -18685,7 +18590,7 @@
 		(fields_autoplaced yes)
 		(uuid "ea0fe154-b986-4230-9daa-c93c617b4f95")
 		(property "Reference" "J42"
-			(at 282.54 199.9999 0)
+			(at 282.54 207.6199 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18696,7 +18601,7 @@
 			)
 		)
 		(property "Value" "FACE2_CARDEDGE"
-			(at 282.54 202.5399 0)
+			(at 282.54 210.1599 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18707,7 +18612,7 @@
 			)
 		)
 		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
-			(at 280 200 0)
+			(at 280 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18718,7 +18623,7 @@
 			)
 		)
 		(property "MPN" "5040500691"
-			(at 280 200 0)
+			(at 280 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18729,7 +18634,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 280 200 0)
+			(at 280 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18740,7 +18645,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 280 200 0)
+			(at 280 207.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18779,7 +18684,7 @@
 	)
 	(global_label "F1_SDA"
 		(shape bidirectional)
-		(at 272.38 182.62 180)
+		(at 272.38 190.24 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18791,7 +18696,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 182.62) (xy 272.38 182.62)
+			(xy 274.92 190.24) (xy 272.38 190.24)
 		)
 		(stroke
 			(width 0)
@@ -18801,7 +18706,7 @@
 	)
 	(global_label "F1_SCL"
 		(shape bidirectional)
-		(at 272.38 180.08 180)
+		(at 272.38 187.7 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18813,7 +18718,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 180.08) (xy 272.38 180.08)
+			(xy 274.92 187.7) (xy 272.38 187.7)
 		)
 		(stroke
 			(width 0)
@@ -18823,7 +18728,7 @@
 	)
 	(global_label "F1_PWR"
 		(shape bidirectional)
-		(at 272.38 177.54 180)
+		(at 272.38 185.16 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18835,7 +18740,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 177.54) (xy 272.38 177.54)
+			(xy 274.92 185.16) (xy 272.38 185.16)
 		)
 		(stroke
 			(width 0)
@@ -18845,7 +18750,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 272.38 175 270)
+		(at 272.38 182.62 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -18856,7 +18761,7 @@
 		(fields_autoplaced yes)
 		(uuid "ef705d98-8b96-4e16-a263-6ba128121d65")
 		(property "Reference" "#PWR0741"
-			(at 266.03 175 0)
+			(at 266.03 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18867,7 +18772,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 268.57 175 0)
+			(at 268.57 182.62 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18877,7 +18782,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 272.38 175 0)
+			(at 272.38 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18888,7 +18793,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 272.38 175 0)
+			(at 272.38 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18899,7 +18804,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 272.38 175 0)
+			(at 272.38 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -18923,7 +18828,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 175) (xy 272.38 175)
+			(xy 274.92 182.62) (xy 272.38 182.62)
 		)
 		(stroke
 			(width 0)
@@ -18933,7 +18838,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 172.46 180)
+		(at 272.38 180.08 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18945,7 +18850,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 172.46) (xy 272.38 172.46)
+			(xy 274.92 180.08) (xy 272.38 180.08)
 		)
 		(stroke
 			(width 0)
@@ -18955,7 +18860,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 169.92 180)
+		(at 272.38 177.54 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -18967,7 +18872,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 169.92) (xy 272.38 169.92)
+			(xy 274.92 177.54) (xy 272.38 177.54)
 		)
 		(stroke
 			(width 0)
@@ -18977,7 +18882,7 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x06")
-		(at 280 175 0)
+		(at 280 182.62 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -18988,7 +18893,7 @@
 		(fields_autoplaced yes)
 		(uuid "c1f808d8-52fe-46ae-aaf4-40e5936040a0")
 		(property "Reference" "J41"
-			(at 282.54 174.9999 0)
+			(at 282.54 182.6199 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -18999,7 +18904,7 @@
 			)
 		)
 		(property "Value" "FACE1_CARDEDGE"
-			(at 282.54 177.5399 0)
+			(at 282.54 185.1599 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -19010,7 +18915,7 @@
 			)
 		)
 		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
-			(at 280 175 0)
+			(at 280 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19021,7 +18926,7 @@
 			)
 		)
 		(property "MPN" "5040500691"
-			(at 280 175 0)
+			(at 280 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19032,7 +18937,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 280 175 0)
+			(at 280 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19043,7 +18948,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 280 175 0)
+			(at 280 182.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19082,7 +18987,7 @@
 	)
 	(global_label "F0_SDA"
 		(shape bidirectional)
-		(at 272.38 157.62 180)
+		(at 272.38 165.24 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -19094,7 +18999,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 157.62) (xy 272.38 157.62)
+			(xy 274.92 165.24) (xy 272.38 165.24)
 		)
 		(stroke
 			(width 0)
@@ -19104,7 +19009,7 @@
 	)
 	(global_label "F0_SCL"
 		(shape bidirectional)
-		(at 272.38 155.08 180)
+		(at 272.38 162.7 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -19116,7 +19021,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 155.08) (xy 272.38 155.08)
+			(xy 274.92 162.7) (xy 272.38 162.7)
 		)
 		(stroke
 			(width 0)
@@ -19126,7 +19031,7 @@
 	)
 	(global_label "F0_PWR"
 		(shape bidirectional)
-		(at 272.38 152.54 180)
+		(at 272.38 160.16 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -19138,7 +19043,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 152.54) (xy 272.38 152.54)
+			(xy 274.92 160.16) (xy 272.38 160.16)
 		)
 		(stroke
 			(width 0)
@@ -19148,7 +19053,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 272.38 150 270)
+		(at 272.38 157.62 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -19159,7 +19064,7 @@
 		(fields_autoplaced yes)
 		(uuid "d48ec87b-5c70-4945-aea3-5eed09eb4c30")
 		(property "Reference" "#PWR0740"
-			(at 266.03 150 0)
+			(at 266.03 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19170,7 +19075,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 268.57 150 0)
+			(at 268.57 157.62 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -19180,7 +19085,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 272.38 150 0)
+			(at 272.38 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19191,7 +19096,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 272.38 150 0)
+			(at 272.38 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19202,7 +19107,7 @@
 			)
 		)
 		(property "Description" ""
-			(at 272.38 150 0)
+			(at 272.38 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19226,7 +19131,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 150) (xy 272.38 150)
+			(xy 274.92 157.62) (xy 272.38 157.62)
 		)
 		(stroke
 			(width 0)
@@ -19236,7 +19141,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 147.46 180)
+		(at 272.38 155.08 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -19248,7 +19153,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 147.46) (xy 272.38 147.46)
+			(xy 274.92 155.08) (xy 272.38 155.08)
 		)
 		(stroke
 			(width 0)
@@ -19258,7 +19163,7 @@
 	)
 	(global_label "VSOLAR"
 		(shape bidirectional)
-		(at 272.38 144.92 180)
+		(at 272.38 152.54 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -19270,7 +19175,7 @@
 	)
 	(wire
 		(pts
-			(xy 274.92 144.92) (xy 272.38 144.92)
+			(xy 274.92 152.54) (xy 272.38 152.54)
 		)
 		(stroke
 			(width 0)
@@ -19280,7 +19185,7 @@
 	)
 	(symbol
 		(lib_id "Connector_Generic:Conn_01x06")
-		(at 280 150 0)
+		(at 280 157.62 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -19291,7 +19196,7 @@
 		(fields_autoplaced yes)
 		(uuid "dde3e891-1fae-4594-b3ce-41ee2e683bd4")
 		(property "Reference" "J40"
-			(at 282.54 149.9999 0)
+			(at 282.54 157.6199 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -19302,7 +19207,7 @@
 			)
 		)
 		(property "Value" "FACE0_CARDEDGE"
-			(at 282.54 152.5399 0)
+			(at 282.54 160.1599 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -19313,7 +19218,7 @@
 			)
 		)
 		(property "Footprint" "FC_DEV_BOARD:CardEdge_Tongue_HSEC8_110"
-			(at 280 150 0)
+			(at 280 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19324,7 +19229,7 @@
 			)
 		)
 		(property "MPN" "5040500691"
-			(at 280 150 0)
+			(at 280 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19335,7 +19240,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 280 150 0)
+			(at 280 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19346,7 +19251,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x06, script generated (kicad-library-utils/schlib/autogen/connector/)"
-			(at 280 150 0)
+			(at 280 157.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19385,7 +19290,7 @@
 	)
 	(text "J40-J43 are the card-edge tongues to faces F0-F3: the core is the card.\nFace slot part: Samtec HSEC8-110-01-L-DV-A-K-TR (C4613666).\nFlatSat and test fixtures: the -S part, HSEC8-110-01-S-DV-A (C4572809).\nFab: hard gold fingers on both faces of all four tongues, 0.8 mm pitch,\nbevelled leading edge. ENIG alone is not enough.\nHold the face-to-core gap to +/-0.15 mm or the card bottoms out.\nThe frame and face fasteners carry all mechanical load;\nthe edge connectors only float and conduct.\nThe Pico-Locks stay as the fallback face link."
 		(exclude_from_sim no)
-		(at 255 135 0)
+		(at 313.69 187.96 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -19393,5 +19298,59 @@
 			(justify left top)
 		)
 		(uuid "c483391a-aecc-4cf1-976f-f374dad14c8f")
+	)
+	(label "5vSW"
+		(at 350.52 135.89 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "5b46710d-102d-541f-a123-5cf6b906dcfe")
+	)
+	(text "Face card edges"
+		(exclude_from_sim no)
+		(at 259.08 144.78 0)
+		(effects
+			(font
+				(size 2.54 2.54)
+			)
+			(justify left bottom)
+		)
+		(uuid "9885bcdb-b62d-511a-8323-9aa23e487a87")
+	)
+	(text "Face Pico-Locks"
+		(exclude_from_sim no)
+		(at 208.28 144.78 0)
+		(effects
+			(font
+				(size 2.54 2.54)
+			)
+			(justify left bottom)
+		)
+		(uuid "f00e44bc-5073-5c53-84a8-e6feea75f59c")
+	)
+	(text "Heater and deploy outputs"
+		(exclude_from_sim no)
+		(at 19.05 121.92 0)
+		(effects
+			(font
+				(size 2.54 2.54)
+			)
+			(justify left bottom)
+		)
+		(uuid "f20f01cc-529b-5b90-a1d9-548818c6c7bd")
+	)
+	(text "5 V regulator (radio supply)"
+		(exclude_from_sim no)
+		(at 317.5 113.03 0)
+		(effects
+			(font
+				(size 2.54 2.54)
+			)
+			(justify left bottom)
+		)
+		(uuid "3a8eddb6-0a5e-57de-ae2b-197d44e431ff")
 	)
 	)
