@@ -16,7 +16,8 @@ if os.environ.get("HUBCORE_RADIO") == "LR1121":  # variant E: one LoRa1121F33 (4
     LCSC.update({"U13": "C53243927", "RF2": "C530664"})  # RF2 = same KH-MMCX-Z as RF1
     # fix pass: U6 TPS4H160A; added inhibit FETs and zeners (Q42/Q43, R147-R152 resolve by value)
     LCSC.update({"U6": "C485918", "Q37": "C431196", "Q38": "C431196", "Q41": "C85734",
-                 "Q39": "C141567", "Q40": "C141567", "D17": "C173429", "D18": "C173429"})
+                 "Q39": "C141567", "Q40": "C141567", "D17": "C173429", "D18": "C173429",
+                 "U36": "C7519"})  # U36 ST USBLC6-2SC6 USB ESD array
 BYVAL = {("12pF", "C_0402_1005Metric"): "C1547", ("10pF", "C_0402_1005Metric"): "C32949",
          ("4.7uF", "C_0402_1005Metric"): "C23733", ("1uF", "C_0402_1005Metric"): "C52923",("2N7002", "SOT-23"): "C8545", ("100nF", "C_0402_1005Metric"): "C1525", ("10k", "R_0402_1005Metric"): "C25744",
          ("100k", "R_0402_1005Metric"): "C25741", ("1k", "R_0402_1005Metric"): "C11702", ("330", "R_0402_1005Metric"): "C25104",
