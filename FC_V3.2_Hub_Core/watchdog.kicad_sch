@@ -3584,21 +3584,9 @@
 			(embedded_fonts no)
 		)
 	)
-	(rectangle
-		(start 15.24 45.72)
-		(end 67.31 80.01)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(fill
-			(type none)
-		)
-		(uuid "1703e441-cfaf-42ca-a331-8c7b5b147718")
-	)
 	(text "Do not consolidate the BOM on this circuit."
 		(exclude_from_sim no)
-		(at 55.118 42.672 0)
+		(at 15.24 25.4 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3609,7 +3597,7 @@
 	)
 	(text "Pulse integrator"
 		(exclude_from_sim no)
-		(at 146.05 148.59 0)
+		(at 146.05 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3620,7 +3608,7 @@
 	)
 	(text "C24 holds off the shutdown\nduring power-up."
 		(exclude_from_sim no)
-		(at 232.41 91.44 0)
+		(at 245.11 96.52 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3631,7 +3619,7 @@
 	)
 	(text "Timeout about 24 s (36 s after power-up)."
 		(exclude_from_sim no)
-		(at 135.128 157.734 0)
+		(at 15.24 165.1 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3642,7 +3630,7 @@
 	)
 	(text "D7 must be 1N4151WS."
 		(exclude_from_sim no)
-		(at 240.284 141.986 0)
+		(at 15.24 179.07 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3653,7 +3641,7 @@
 	)
 	(text "Timing network: C21, C24, R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
 		(exclude_from_sim no)
-		(at 313.436 157.226 0)
+		(at 15.24 168.91 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3664,7 +3652,7 @@
 	)
 	(text "U1: TLV1704AMPWPSEP (radiation tolerant) for flight.\nTLV1704AQPWRQ1 for non-flight boards."
 		(exclude_from_sim no)
-		(at 152.4 161.036 0)
+		(at 15.24 29.21 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3675,7 +3663,7 @@
 	)
 	(text "C21, C22, C23: 15 V to 25 V rating."
 		(exclude_from_sim no)
-		(at 149.606 139.954 0)
+		(at 15.24 175.26 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3686,7 +3674,7 @@
 	)
 	(text "DC block and pulse detector"
 		(exclude_from_sim no)
-		(at 99.06 148.59 0)
+		(at 91.44 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3697,7 +3685,7 @@
 	)
 	(text "Oscillator"
 		(exclude_from_sim no)
-		(at 208.28 148.59 0)
+		(at 208.28 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3708,7 +3696,7 @@
 	)
 	(text "Output buffer"
 		(exclude_from_sim no)
-		(at 231.775 148.59 0)
+		(at 233.68 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -3719,7 +3707,7 @@
 	)
 	(text "External watchdog timer"
 		(exclude_from_sim no)
-		(at 121.92 54.102 0)
+		(at 15.24 22.86 0)
 		(effects
 			(font
 				(size 2.54 2.54)
@@ -4014,16 +4002,6 @@
 		)
 		(uuid "47ba7339-f70c-4750-9b11-aa75e9f384be")
 	)
-	(polyline
-		(pts
-			(xy 281.94 123.19) (xy 281.94 132.08)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "48a41ddd-80da-41c5-9c68-ada3ebbee5e1")
-	)
 	(wire
 		(pts
 			(xy 88.9 90.17) (xy 88.9 91.44)
@@ -4073,16 +4051,6 @@
 			(type default)
 		)
 		(uuid "4dcd23d3-c3cb-4e22-8dd4-8cdd3c0fbdd3")
-	)
-	(polyline
-		(pts
-			(xy 264.16 124.46) (xy 281.94 123.19)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "5140ea59-33c5-4147-b104-cda624d1470e")
 	)
 	(wire
 		(pts
@@ -4484,16 +4452,6 @@
 		)
 		(uuid "bc5ae1e4-f34f-4126-a0fc-8ca327e5da0b")
 	)
-	(polyline
-		(pts
-			(xy 281.94 132.08) (xy 264.16 132.08)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "be2efc53-b57f-4045-9eb7-9d88eb91c9ad")
-	)
 	(wire
 		(pts
 			(xy 229.87 93.98) (xy 234.95 93.98)
@@ -4503,16 +4461,6 @@
 			(type default)
 		)
 		(uuid "bf46bc55-5e2f-4e29-ad9d-31a4828d3cb2")
-	)
-	(polyline
-		(pts
-			(xy 264.16 132.08) (xy 264.16 124.46)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "bff046fc-990d-42ba-a5aa-e8c3149f086b")
 	)
 	(wire
 		(pts
