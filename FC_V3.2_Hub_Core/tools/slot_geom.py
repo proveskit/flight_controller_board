@@ -21,7 +21,7 @@ SLOTS = {
 
 
 def geom():
-    g = dict(SLOTS[os.environ.get("CARD_SLOT", "AVX9159")])
+    g = dict(SLOTS[os.environ.get("CARD_SLOT", "HSEC8")])  # HSEC8 chosen 2026-11-18; AVX cut on branch -avx
     g["mouth"] = FACE - g["h"]
     g["notch_in"] = g["mouth"] - 0.5
     g["tip"] = g["mouth"] + g["insert"]

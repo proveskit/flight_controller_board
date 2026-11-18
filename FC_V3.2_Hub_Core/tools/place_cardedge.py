@@ -428,8 +428,10 @@ for (xa, ya), (xb, yb) in zip(RF2_PATH, RF2_PATH[1:]):
     t.SetNet(_a2.GetNet())
     b.Add(t)
 FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
-            "1. Card-edge tongues J40-J43: hard gold fingers, about 30 uin (0.76 um), bevelled (chamfered)\n"
-            "   leading edge. ENIG alone is not enough.\n"
+            "1. Card-edge tongues J40-J43: hard gold fingers, about 30 uin (0.76 um), on BOTH tongue faces,\n"
+            "   0.8 mm pitch, bevelled (chamfered) leading edge. ENIG alone is not enough.\n"
+            "   Face slots: Samtec HSEC8-110-01-L-DV-A-K-TR. The card seats about 0.2 mm off the slot stop, so the\n"
+            "   face-to-core gap tolerance must be held (+/-0.15 mm) or the card bottoms out under preload.\n"
             "2. Structure: the frame and face fasteners carry all mechanical load; the edge connectors only\n"
             "   float and conduct.\n"
             "3. U13 LoRa1121F33 underside pads A/B: keep-outs only; GND pad + thermal vias pending vendor geometry.\n"
