@@ -4,6 +4,12 @@
 	(generator_version "10.0")
 	(uuid "8718e22c-99b1-4388-b91e-0a10801e062a")
 	(paper "A4")
+	(title_block
+		(title "FC V3.2 Hub Core: Watchdog")
+		(date "2026-11-18")
+		(rev "V3.2 E")
+		(comment 1 "External watchdog: power-cycles the 3V3 regulator when WDT_WDI stops toggling")
+	)
 	(lib_symbols
 		(symbol "Connector_Generic:Conn_01x02"
 			(pin_names
@@ -3578,166 +3584,137 @@
 			(embedded_fonts no)
 		)
 	)
-	(rectangle
-		(start 15.24 45.72)
-		(end 67.31 80.01)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(fill
-			(type none)
-		)
-		(uuid "1703e441-cfaf-42ca-a331-8c7b5b147718")
-	)
-	(text "Pull-up on battery pack to Vbus"
+	(text "Do not consolidate the BOM on this circuit."
 		(exclude_from_sim no)
-		(at 231.394 135.128 0)
+		(at 15.24 25.4 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
-		)
-		(uuid "07518043-8cf0-4b7f-9cad-1c040b592a6f")
-	)
-	(text "Do Not Consolidate the BOM on this Circuit"
-		(exclude_from_sim no)
-		(at 55.118 42.672 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
+			(justify left top)
 		)
 		(uuid "10bb73e7-3771-4675-8d16-cb5d376d8653")
 	)
 	(text "Pulse integrator"
 		(exclude_from_sim no)
-		(at 146.05 148.59 0)
+		(at 146.05 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "1a360350-85e3-4dfc-8fa3-63892ee31a06")
 	)
-	(text "Disable shutdown during\ninitial power up."
+	(text "C24 holds off the shutdown\nduring power-up."
 		(exclude_from_sim no)
-		(at 232.41 91.44 0)
+		(at 245.11 96.52 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "27885ee8-452a-4395-b69a-46c296bab561")
 	)
-	(text "~ 24 s period (36 s on power up)"
+	(text "Timeout about 24 s (36 s after power-up)."
 		(exclude_from_sim no)
-		(at 135.128 157.734 0)
+		(at 15.24 165.1 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "2e410e6f-5ea9-4b33-8bca-d310b7c4c924")
 	)
-	(text "D7 MUST be 1N4151WS"
+	(text "D7 must be 1N4151WS."
 		(exclude_from_sim no)
-		(at 240.284 141.986 0)
+		(at 15.24 179.07 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "3abaf5af-4b7e-43f3-b946-9a9d8f9be10f")
 	)
-	(text "WDT timing: the V5e note named C112/C114 and R62/R63; on this\nboard the U1 timing network is C21, C24 with R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
+	(text "Timing network: C21, C24, R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
 		(exclude_from_sim no)
-		(at 313.436 157.226 0)
+		(at 15.24 168.91 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "3c6afb40-5e64-48ee-95b6-4af307f8811e")
 	)
-	(text "TLV1704AMPWPSEP is the radiation tolerant version.\nUse TLV1704AQPWRQ1 for non-flight C3 boards."
+	(text "U1: TLV1704AMPWPSEP (radiation tolerant) for flight.\nTLV1704AQPWRQ1 for non-flight boards."
 		(exclude_from_sim no)
-		(at 152.4 161.036 0)
+		(at 15.24 29.21 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "3f5cee17-1d28-4bfa-9e5a-688685351a7b")
 	)
-	(text "Select 15V-25V on C21, C22, C23"
+	(text "C21, C22, C23: 15 V to 25 V rating."
 		(exclude_from_sim no)
-		(at 149.606 139.954 0)
+		(at 15.24 175.26 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
+			(justify left top)
 		)
 		(uuid "47d2fd6a-908e-4e7b-a1cc-7bc68f674a2c")
 	)
 	(text "DC block and pulse detector"
 		(exclude_from_sim no)
-		(at 99.06 148.59 0)
+		(at 91.44 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "495f5cb8-8ccc-4f66-b372-8a1df35c66ce")
 	)
 	(text "Oscillator"
 		(exclude_from_sim no)
-		(at 208.28 148.59 0)
+		(at 208.28 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "5480c3f1-772f-4f73-9283-d90c02bab64e")
 	)
 	(text "Output buffer"
 		(exclude_from_sim no)
-		(at 231.775 148.59 0)
+		(at 233.68 153.67 0)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left bottom)
+			(justify left top)
 		)
 		(uuid "561321d9-cefa-49df-9884-f7aa0446f9b8")
 	)
-	(text "External Watch-Dog Timer"
+	(text "External watchdog timer"
 		(exclude_from_sim no)
-		(at 121.92 54.102 0)
+		(at 15.24 22.86 0)
 		(effects
 			(font
-				(size 2.159 2.159)
+				(size 2.54 2.54)
 			)
 			(justify left bottom)
 		)
 		(uuid "7c7c2109-4034-4779-a488-109373f8e1a9")
-	)
-	(text "Not Required if Power is Not Crowbarred "
-		(exclude_from_sim no)
-		(at 41.91 77.978 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-		)
-		(uuid "ae108af3-decc-4671-8daa-4472424b23bb")
 	)
 	(junction
 		(at 88.9 60.96)
@@ -4025,16 +4002,6 @@
 		)
 		(uuid "47ba7339-f70c-4750-9b11-aa75e9f384be")
 	)
-	(polyline
-		(pts
-			(xy 281.94 123.19) (xy 281.94 132.08)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "48a41ddd-80da-41c5-9c68-ada3ebbee5e1")
-	)
 	(wire
 		(pts
 			(xy 88.9 90.17) (xy 88.9 91.44)
@@ -4084,16 +4051,6 @@
 			(type default)
 		)
 		(uuid "4dcd23d3-c3cb-4e22-8dd4-8cdd3c0fbdd3")
-	)
-	(polyline
-		(pts
-			(xy 264.16 124.46) (xy 281.94 123.19)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "5140ea59-33c5-4147-b104-cda624d1470e")
 	)
 	(wire
 		(pts
@@ -4495,16 +4452,6 @@
 		)
 		(uuid "bc5ae1e4-f34f-4126-a0fc-8ca327e5da0b")
 	)
-	(polyline
-		(pts
-			(xy 281.94 132.08) (xy 264.16 132.08)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "be2efc53-b57f-4045-9eb7-9d88eb91c9ad")
-	)
 	(wire
 		(pts
 			(xy 229.87 93.98) (xy 234.95 93.98)
@@ -4514,16 +4461,6 @@
 			(type default)
 		)
 		(uuid "bf46bc55-5e2f-4e29-ad9d-31a4828d3cb2")
-	)
-	(polyline
-		(pts
-			(xy 264.16 132.08) (xy 264.16 124.46)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "bff046fc-990d-42ba-a5aa-e8c3149f086b")
 	)
 	(wire
 		(pts
@@ -4817,7 +4754,6 @@
 			(font
 				(size 1.27 1.27)
 				(thickness 0.254)
-				(bold yes)
 			)
 			(justify right)
 		)
