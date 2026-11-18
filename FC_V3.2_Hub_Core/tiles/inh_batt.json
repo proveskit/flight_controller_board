@@ -1,0 +1,753 @@
+{
+ "anchor": "Q1",
+ "bbox": [
+  -6.225,
+  -5.495,
+  15.725,
+  7.225
+ ],
+ "exits": [
+  {
+   "at": [
+    -2.54,
+    -2.05
+   ],
+   "edge": "N",
+   "net": "/Battery Pack and Inhibits/INH_EN1",
+   "pins": [
+    "Q7.1",
+    "Q8.1",
+    "R134.1"
+   ],
+   "to": [
+    "J8",
+    "Q9"
+   ]
+  },
+  {
+   "at": [
+    7.37,
+    5.5
+   ],
+   "edge": "S",
+   "net": "/Battery Pack and Inhibits/INH_EN2",
+   "pins": [
+    "Q42.1",
+    "Q43.1",
+    "R135.1"
+   ],
+   "to": [
+    "J29",
+    "Q10"
+   ]
+  },
+  {
+   "at": [
+    2.9,
+    2.5
+   ],
+   "edge": "S",
+   "net": "/Battery Pack and Inhibits/PACK-",
+   "pins": [
+    "Q42.2",
+    "Q43.2",
+    "Q7.2",
+    "Q8.2",
+    "R134.2",
+    "R135.2"
+   ],
+   "to": [
+    "Q10",
+    "Q11",
+    "Q3",
+    "Q41",
+    "Q9",
+    "R136"
+   ]
+  },
+  {
+   "at": [
+    -1.2,
+    0.38
+   ],
+   "edge": "W",
+   "net": "VBATT_SENSE",
+   "pins": [
+    "Q1.1",
+    "Q1.2",
+    "Q1.3",
+    "R137.1"
+   ],
+   "to": [
+    "R109",
+    "U16"
+   ]
+  },
+  {
+   "at": [
+    14.7,
+    0.87
+   ],
+   "edge": "E",
+   "net": "VBUSP",
+   "pins": [
+    "Q38.1",
+    "Q38.2",
+    "Q38.3",
+    "R148.1"
+   ],
+   "to": [
+    "C1",
+    "C19",
+    "C25",
+    "C3",
+    "C42",
+    "D12",
+    "D15",
+    "IC6",
+    "R124",
+    "R16",
+    "R30",
+    "R36",
+    "R71",
+    "R75",
+    "R83",
+    "R84",
+    "U1",
+    "U10",
+    "U12",
+    "U25"
+   ]
+  }
+ ],
+ "fixed": false,
+ "kind": null,
+ "name": "inh_batt",
+ "parts": {
+  "Q1": {
+   "box": [
+    -2.225,
+    -1.825,
+    2.225,
+    1.825
+   ],
+   "pads": [
+    [
+     "1",
+     "VBATT_SENSE",
+     -1.435,
+     -0.99,
+     0.495,
+     0.2025
+    ],
+    [
+     "2",
+     "VBATT_SENSE",
+     -1.435,
+     -0.33,
+     0.495,
+     0.2025
+    ],
+    [
+     "3",
+     "VBATT_SENSE",
+     -1.435,
+     0.33,
+     0.495,
+     0.2025
+    ],
+    [
+     "4",
+     "/Battery Pack and Inhibits/HS1_G",
+     -1.435,
+     0.99,
+     0.495,
+     0.2025
+    ],
+    [
+     "5",
+     "/Battery Pack and Inhibits/INHIB_MID",
+     0.557,
+     0.0,
+     1.1175,
+     1.195
+    ]
+   ],
+   "rot": 0,
+   "x": 0.0,
+   "y": 0.0
+  },
+  "Q2": {
+   "box": [
+    2.275,
+    -1.825,
+    6.725,
+    1.825
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INHIB_B",
+     5.935,
+     0.99,
+     0.495,
+     0.2025
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/INHIB_B",
+     5.935,
+     0.33,
+     0.495,
+     0.2025
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/INHIB_B",
+     5.935,
+     -0.33,
+     0.495,
+     0.2025
+    ],
+    [
+     "4",
+     "/Battery Pack and Inhibits/HS2_G",
+     5.935,
+     -0.99,
+     0.495,
+     0.2025
+    ],
+    [
+     "5",
+     "/Battery Pack and Inhibits/INHIB_MID",
+     3.942,
+     0.0,
+     1.1175,
+     1.195
+    ]
+   ],
+   "rot": 180,
+   "x": 4.5,
+   "y": 0.0
+  },
+  "Q37": {
+   "box": [
+    6.775,
+    -0.575,
+    11.225,
+    3.075
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INHIB_B",
+     7.565,
+     0.26,
+     0.495,
+     0.2025
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/INHIB_B",
+     7.565,
+     0.92,
+     0.495,
+     0.2025
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/INHIB_B",
+     7.565,
+     1.58,
+     0.495,
+     0.2025
+    ],
+    [
+     "4",
+     "/Battery Pack and Inhibits/HS3_G",
+     7.565,
+     2.24,
+     0.495,
+     0.2025
+    ],
+    [
+     "5",
+     "/Battery Pack and Inhibits/INHIB_MID2",
+     9.557,
+     1.25,
+     1.1175,
+     1.195
+    ]
+   ],
+   "rot": 0,
+   "x": 9.0,
+   "y": 1.25
+  },
+  "Q38": {
+   "box": [
+    11.275,
+    -0.575,
+    15.725,
+    3.075
+   ],
+   "pads": [
+    [
+     "1",
+     "VBUSP",
+     14.935,
+     2.24,
+     0.495,
+     0.2025
+    ],
+    [
+     "2",
+     "VBUSP",
+     14.935,
+     1.58,
+     0.495,
+     0.2025
+    ],
+    [
+     "3",
+     "VBUSP",
+     14.935,
+     0.92,
+     0.495,
+     0.2025
+    ],
+    [
+     "4",
+     "/Battery Pack and Inhibits/HS4_G",
+     14.935,
+     0.26,
+     0.495,
+     0.2025
+    ],
+    [
+     "5",
+     "/Battery Pack and Inhibits/INHIB_MID2",
+     12.943,
+     1.25,
+     1.1175,
+     1.195
+    ]
+   ],
+   "rot": 180,
+   "x": 13.5,
+   "y": 1.25
+  },
+  "Q42": {
+   "box": [
+    5.755,
+    3.275,
+    9.245,
+    7.225
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INH_EN2",
+     6.55,
+     6.188,
+     0.3,
+     0.7375
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     8.45,
+     6.188,
+     0.3,
+     0.7375
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/HS3_G",
+     7.5,
+     4.312,
+     0.3,
+     0.7375
+    ]
+   ],
+   "rot": 90,
+   "x": 7.5,
+   "y": 5.25
+  },
+  "Q43": {
+   "box": [
+    9.525,
+    3.255,
+    13.475,
+    6.745
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INH_EN2",
+     10.562,
+     4.05,
+     0.7375,
+     0.3
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     10.562,
+     5.95,
+     0.7375,
+     0.3
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/HS4_G",
+     12.438,
+     5.0,
+     0.7375,
+     0.3
+    ]
+   ],
+   "rot": 0,
+   "x": 11.5,
+   "y": 5.0
+  },
+  "Q7": {
+   "box": [
+    -6.225,
+    -0.745,
+    -2.275,
+    2.745
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INH_EN1",
+     -5.188,
+     0.05,
+     0.7375,
+     0.3
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     -5.188,
+     1.95,
+     0.7375,
+     0.3
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/HS1_G",
+     -3.312,
+     1.0,
+     0.7375,
+     0.3
+    ]
+   ],
+   "rot": 0,
+   "x": -4.25,
+   "y": 1.0
+  },
+  "Q8": {
+   "box": [
+    1.775,
+    -5.495,
+    5.725,
+    -2.005
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INH_EN1",
+     2.812,
+     -4.7,
+     0.7375,
+     0.3
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     2.812,
+     -2.8,
+     0.7375,
+     0.3
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/HS2_G",
+     4.688,
+     -3.75,
+     0.7375,
+     0.3
+    ]
+   ],
+   "rot": 0,
+   "x": 3.75,
+   "y": -3.75
+  },
+  "R134": {
+   "box": [
+    -5.73,
+    -2.02,
+    -3.77,
+    -0.98
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INH_EN1",
+     -5.26,
+     -1.5,
+     0.27,
+     0.32
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     -4.24,
+     -1.5,
+     0.27,
+     0.32
+    ]
+   ],
+   "rot": 0,
+   "x": -4.75,
+   "y": -1.5
+  },
+  "R135": {
+   "box": [
+    4.48,
+    4.77,
+    5.52,
+    6.73
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INH_EN2",
+     5.0,
+     6.26,
+     0.32,
+     0.27
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     5.0,
+     5.24,
+     0.32,
+     0.27
+    ]
+   ],
+   "rot": 90,
+   "x": 5.0,
+   "y": 5.75
+  },
+  "R137": {
+   "box": [
+    -1.98,
+    1.98,
+    -0.02,
+    3.02
+   ],
+   "pads": [
+    [
+     "1",
+     "VBATT_SENSE",
+     -0.49,
+     2.5,
+     0.27,
+     0.32
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/HS1_G",
+     -1.51,
+     2.5,
+     0.27,
+     0.32
+    ]
+   ],
+   "rot": 180,
+   "x": -1.0,
+   "y": 2.5
+  },
+  "R138": {
+   "box": [
+    7.02,
+    -1.77,
+    8.98,
+    -0.73
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INHIB_B",
+     8.51,
+     -1.25,
+     0.27,
+     0.32
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/HS2_G",
+     7.49,
+     -1.25,
+     0.27,
+     0.32
+    ]
+   ],
+   "rot": 180,
+   "x": 8.0,
+   "y": -1.25
+  },
+  "R147": {
+   "box": [
+    4.52,
+    1.98,
+    6.48,
+    3.02
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INHIB_B",
+     4.99,
+     2.5,
+     0.27,
+     0.32
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/HS3_G",
+     6.01,
+     2.5,
+     0.27,
+     0.32
+    ]
+   ],
+   "rot": 0,
+   "x": 5.5,
+   "y": 2.5
+  },
+  "R148": {
+   "box": [
+    13.52,
+    -1.77,
+    15.48,
+    -0.73
+   ],
+   "pads": [
+    [
+     "1",
+     "VBUSP",
+     13.99,
+     -1.25,
+     0.27,
+     0.32
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/HS4_G",
+     15.01,
+     -1.25,
+     0.27,
+     0.32
+    ]
+   ],
+   "rot": 0,
+   "x": 14.5,
+   "y": -1.25
+  }
+ },
+ "rules": [
+  {
+   "mm": 3.38,
+   "ref": "Q2",
+   "rule": "series FETs abut drain to drain / source to source",
+   "target": "Q1.5"
+  },
+  {
+   "mm": 1.63,
+   "ref": "Q37",
+   "rule": "",
+   "target": "Q2.1"
+  },
+  {
+   "mm": 3.39,
+   "ref": "Q38",
+   "rule": "",
+   "target": "Q37.5"
+  },
+  {
+   "mm": 1.51,
+   "ref": "R137",
+   "rule": "",
+   "target": "Q1.4"
+  },
+  {
+   "mm": 1.58,
+   "ref": "R138",
+   "rule": "",
+   "target": "Q2.4"
+  },
+  {
+   "mm": 1.58,
+   "ref": "R147",
+   "rule": "",
+   "target": "Q37.4"
+  },
+  {
+   "mm": 1.51,
+   "ref": "R148",
+   "rule": "",
+   "target": "Q38.4"
+  },
+  {
+   "mm": 1.88,
+   "ref": "Q7",
+   "rule": "",
+   "target": "Q1.4"
+  },
+  {
+   "mm": 3.03,
+   "ref": "Q8",
+   "rule": "",
+   "target": "Q2.4"
+  },
+  {
+   "mm": 2.07,
+   "ref": "Q42",
+   "rule": "",
+   "target": "Q37.4"
+  },
+  {
+   "mm": 5.36,
+   "ref": "Q43",
+   "rule": "",
+   "target": "Q38.4"
+  },
+  {
+   "mm": 1.55,
+   "ref": "R134",
+   "rule": "",
+   "target": "Q7.1"
+  },
+  {
+   "mm": 1.55,
+   "ref": "R135",
+   "rule": "",
+   "target": "Q42.1"
+  }
+ ],
+ "size": [
+  21.95,
+  12.72
+ ],
+ "source": [
+  [
+   "-",
+   "no manufacturer layout; shortest series path Q1-Q2-Q37-Q38, drivers at the gates"
+  ]
+ ],
+ "subsystem": "Inhibits"
+}

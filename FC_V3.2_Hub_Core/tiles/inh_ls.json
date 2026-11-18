@@ -1,0 +1,237 @@
+{
+ "anchor": "Q41",
+ "bbox": [
+  -6.725,
+  -2.825,
+  2.225,
+  2.02
+ ],
+ "exits": [
+  {
+   "at": [
+    -2.5,
+    0.17
+   ],
+   "edge": "S",
+   "net": "/Battery Pack and Inhibits/INH_EN3",
+   "pins": [
+    "Q3.4",
+    "Q41.4",
+    "R136.1"
+   ],
+   "to": [
+    "J15",
+    "Q11"
+   ]
+  },
+  {
+   "at": [
+    -2.5,
+    -0.21
+   ],
+   "edge": "S",
+   "net": "/Battery Pack and Inhibits/PACK-",
+   "pins": [
+    "Q3.1",
+    "Q3.2",
+    "Q3.3",
+    "Q41.1",
+    "Q41.2",
+    "Q41.3",
+    "R136.2"
+   ],
+   "to": [
+    "Q10",
+    "Q11",
+    "Q42",
+    "Q43",
+    "Q7",
+    "Q8",
+    "Q9",
+    "R134",
+    "R135"
+   ]
+  },
+  {
+   "at": [
+    0.56,
+    0.0
+   ],
+   "edge": "E",
+   "net": "/Battery Pack and Inhibits/PACK_LS",
+   "pins": [
+    "Q41.5"
+   ],
+   "to": [
+    "C84",
+    "Q6",
+    "R132"
+   ]
+  }
+ ],
+ "fixed": false,
+ "kind": null,
+ "name": "inh_ls",
+ "parts": {
+  "Q3": {
+   "box": [
+    -6.725,
+    -2.825,
+    -2.275,
+    0.825
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/PACK-",
+     -3.065,
+     -0.01,
+     0.495,
+     0.2025
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     -3.065,
+     -0.67,
+     0.495,
+     0.2025
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/PACK-",
+     -3.065,
+     -1.33,
+     0.495,
+     0.2025
+    ],
+    [
+     "4",
+     "/Battery Pack and Inhibits/INH_EN3",
+     -3.065,
+     -1.99,
+     0.495,
+     0.2025
+    ],
+    [
+     "5",
+     "GND",
+     -5.058,
+     -1.0,
+     1.1175,
+     1.195
+    ]
+   ],
+   "rot": 180,
+   "x": -4.5,
+   "y": -1.0
+  },
+  "Q41": {
+   "box": [
+    -2.225,
+    -1.825,
+    2.225,
+    1.825
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/PACK-",
+     -1.435,
+     -0.99,
+     0.495,
+     0.2025
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     -1.435,
+     -0.33,
+     0.495,
+     0.2025
+    ],
+    [
+     "3",
+     "/Battery Pack and Inhibits/PACK-",
+     -1.435,
+     0.33,
+     0.495,
+     0.2025
+    ],
+    [
+     "4",
+     "/Battery Pack and Inhibits/INH_EN3",
+     -1.435,
+     0.99,
+     0.495,
+     0.2025
+    ],
+    [
+     "5",
+     "/Battery Pack and Inhibits/PACK_LS",
+     0.557,
+     0.0,
+     1.1175,
+     1.195
+    ]
+   ],
+   "rot": 0,
+   "x": 0.0,
+   "y": 0.0
+  },
+  "R136": {
+   "box": [
+    -4.48,
+    0.98,
+    -2.52,
+    2.02
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/INH_EN3",
+     -2.99,
+     1.5,
+     0.27,
+     0.32
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/PACK-",
+     -4.01,
+     1.5,
+     0.27,
+     0.32
+    ]
+   ],
+   "rot": 180,
+   "x": -3.5,
+   "y": 1.5
+  }
+ },
+ "rules": [
+  {
+   "mm": 1.66,
+   "ref": "Q3",
+   "rule": "series FETs abut source to source",
+   "target": "Q41.1"
+  },
+  {
+   "mm": 1.64,
+   "ref": "R136",
+   "rule": "",
+   "target": "Q41.4"
+  }
+ ],
+ "size": [
+  8.95,
+  4.85
+ ],
+ "source": [
+  [
+   "-",
+   "no manufacturer layout; low-side inhibit FETs in line after the protector FETs"
+  ]
+ ],
+ "subsystem": "Inhibits"
+}

@@ -1,0 +1,138 @@
+{
+ "anchor": "F1",
+ "bbox": [
+  -2.325,
+  -3.675,
+  2.325,
+  1.175
+ ],
+ "exits": [
+  {
+   "at": [
+    1.4,
+    -1.25
+   ],
+   "edge": "E",
+   "net": "/Battery Pack and Inhibits/BM",
+   "pins": [
+    "F1.2",
+    "F2.2"
+   ],
+   "to": [
+    "BT13",
+    "BT14",
+    "R131"
+   ]
+  },
+  {
+   "at": [
+    -1.4,
+    0.0
+   ],
+   "edge": "W",
+   "net": "/Battery Pack and Inhibits/C11P",
+   "pins": [
+    "F1.1"
+   ],
+   "to": [
+    "BT11"
+   ]
+  },
+  {
+   "at": [
+    -1.4,
+    -2.5
+   ],
+   "edge": "W",
+   "net": "/Battery Pack and Inhibits/C12P",
+   "pins": [
+    "F2.1"
+   ],
+   "to": [
+    "BT12"
+   ]
+  }
+ ],
+ "fixed": false,
+ "kind": null,
+ "name": "fuse_n",
+ "parts": {
+  "F1": {
+   "box": [
+    -2.325,
+    -1.175,
+    2.325,
+    1.175
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/C11P",
+     -1.4,
+     0.0,
+     0.625,
+     0.875
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/BM",
+     1.4,
+     0.0,
+     0.625,
+     0.875
+    ]
+   ],
+   "rot": 0,
+   "x": 0.0,
+   "y": 0.0
+  },
+  "F2": {
+   "box": [
+    -2.325,
+    -3.675,
+    2.325,
+    -1.325
+   ],
+   "pads": [
+    [
+     "1",
+     "/Battery Pack and Inhibits/C12P",
+     -1.4,
+     -2.5,
+     0.625,
+     0.875
+    ],
+    [
+     "2",
+     "/Battery Pack and Inhibits/BM",
+     1.4,
+     -2.5,
+     0.625,
+     0.875
+    ]
+   ],
+   "rot": 0,
+   "x": 0.0,
+   "y": -2.5
+  }
+ },
+ "rules": [
+  {
+   "mm": 2.5,
+   "ref": "F2",
+   "rule": "",
+   "target": "F1.2"
+  }
+ ],
+ "size": [
+  4.65,
+  4.85
+ ],
+ "source": [
+  [
+   "-",
+   "no manufacturer layout; cell fuses between the + tabs and the series link"
+  ]
+ ],
+ "subsystem": "Battery protector"
+}
