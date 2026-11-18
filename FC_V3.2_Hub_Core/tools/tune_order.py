@@ -1,0 +1,76 @@
+"""Search the tile placement order (tiles.ORDER) by hill climbing; the pipeline itself stays deterministic.
+
+python3 tune_order.py <placed_or_unplaced_board.kicad_pcb> <netlist.xml> <tiles_dir> <work_dir> [evaluations]
+Each evaluation runs place_cardedge.py on a scratch copy with TILE_ORDER set and scores the result:
+  ratsnest mm + crossings + sprawl of tiles that lost their floor-planned shape + 3000 per unplaced tile.
+Prints every improvement; paste the best order into tiles.py.
+"""
+import json
+import math
+import os
+import random
+import re
+import shutil
+import subprocess
+import sys
+
+T = os.path.dirname(os.path.abspath(__file__))
+PY = "/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3"
+sys.path.insert(0, T)
+import tiles  # noqa: E402
+
+CRITICAL = {"mcu", "charger", "buck5v", "buck3v3", "deploy", "inh_batt", "protector", "psram", "sdnand", "i2cmux", "battsense", "inh_ls"}
+LIGHT = {"ui": 0.2}
+HEAD = ["radio", "usb", "mag"]
+
+
+def evaluate(order, board, netlist, tdir, work):
+    wb = os.path.join(work, "FC.kicad_pcb")
+    shutil.copy(board, wb)
+    wt = os.path.join(work, "tiles")
+    shutil.rmtree(wt, ignore_errors=True)
+    shutil.copytree(tdir, wt)
+    env = dict(os.environ, TILE_ORDER=",".join(order), CARDEDGE="1", CARD_SLOT=os.environ.get("CARD_SLOT", "HSEC8"))
+    log = subprocess.run([PY, os.path.join(T, "place_cardedge.py"), wb, netlist], env=env, capture_output=True, text=True).stdout
+    rats = subprocess.run([PY, os.path.join(T, "ratsnest.py"), wb], capture_output=True, text=True).stdout
+    m = re.search(r"ratsnest (\d+) mm.*crossings (\d+)", rats)
+    if not m:
+        return 1e9, "failed"
+    length, cross = int(m.group(1)), int(m.group(2))
+    size = {}
+    for t in tiles.TILES:
+        f = os.path.join(tdir, t["name"] + ".json")
+        if os.path.exists(f):
+            size[t["name"]] = json.load(open(f))["size"]
+    sprawl = 0.0
+    adapted = re.findall(r"ADAPTED tile (\w+):.* ([\d.]+) x ([\d.]+) mm", log)
+    for n, w, h in adapted:
+        extra = max(0.0, math.sqrt(float(w) * float(h)) - math.sqrt(size[n][0] * size[n][1]))
+        sprawl += (3.0 if n in CRITICAL else LIGHT.get(n, 1.0)) * (40.0 * extra + (150.0 if n in CRITICAL else 20.0))
+    lost = len(re.findall(r"NO ROOM for tile", log)) + (0 if "overflow 0" in log else 1)
+    return length + cross + sprawl + 3000 * lost, f"ratsnest {length} crossings {cross} adapted {len(adapted)} ({' '.join(a[0] for a in adapted)}) unplaced {lost}"
+
+
+def main():
+    board, netlist, tdir, work = sys.argv[1:5]
+    n = int(sys.argv[5]) if len(sys.argv) > 5 else 30
+    os.makedirs(work, exist_ok=True)
+    rng = random.Random(1121)
+    best = [t["name"] for t in tiles.TILES]
+    score, note = evaluate(best, board, netlist, tdir, work)
+    print(f"start {score:.0f}: {note}", flush=True)
+    for k in range(n):
+        cand = best[:]
+        for _ in range(rng.choice((1, 1, 2))):
+            i = rng.randrange(len(HEAD), len(cand))
+            name = cand.pop(i)
+            cand.insert(rng.randrange(len(HEAD), len(cand) + 1), name)
+        s, nt = evaluate(cand, board, netlist, tdir, work)
+        if s < score:
+            best, score, note = cand, s, nt
+            print(f"{k}: {score:.0f}: {note}\n   ORDER = {json.dumps(best)}", flush=True)
+    print(f"best {score:.0f}: {note}\nORDER = {json.dumps(best)}")
+
+
+if __name__ == "__main__":
+    main()

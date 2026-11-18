@@ -153,7 +153,9 @@ EDGE = [("J9", "N", CX + 17.5), ("J24", "N", X0 + 14.5),
 if fps["U13"].GetValue().startswith("LoRa1121"):
     # variant E: face connector J11 leaves the west edge for the north edge gap between J24 and the card-edge
     # notch, so the west strip below the notch holds both LoRa1121F33 MMCX
-    EDGE = [("J11", "N", X0 + 29.0) if e[0] == "J11" else e for e in EDGE]
+    # (review finding 10: the face-2 connector J11 takes J1's old west-edge spot beside face 2, and J1, a Z-face
+    # connector that can sit on any edge, takes the north gap)
+    EDGE = [("J1", "N", X0 + 29.0) if e[0] == "J1" else ("J11", "W", Y0 + 17.6) if e[0] == "J11" else e for e in EDGE]
     # J12 USB-C leaves the west edge: its rear shield legs and pegs sat 2 mm inside BT11; the north strip
     # between the J9 slot and H2 is outside the cradle
     EDGE = [("J12", "N", X0 + 77.0) if e[0] == "J12" else e for e in EDGE]
@@ -162,7 +164,6 @@ for ref, side, along in EDGE:
     fixed(ref, put_edge(ref, side, along))
 
 # --- modules: packed into their floor-plan blocks around the clip pins ---
-fixed("U15", put("U15", X0 + S - 2.4, Y0 + 12.0))
 LR1121 = fps["U13"].GetValue().startswith("LoRa1121")
 if not LR1121:
     pack_one("U13", (X0 + 10.4, Y0 + 30.0, X0 + 40.0, Y0 + 71.0), rots=(0,))  # low, so the ANT pad nears the west strip
@@ -320,17 +321,7 @@ else:
             x0, y0 = xa + (xb - xa) * k / n, ya + (yb - ya) * k / n
             x1, y1 = xa + (xb - xa) * (k + 1) / n, ya + (yb - ya) * (k + 1) / n
             obstacles.append((min(x0, x1) - 0.5, min(y0, y1) - 0.5, max(x0, x1) + 0.5, max(y0, y1) + 0.5))
-if "U30" in fps:
-    pack_one("U30", (X0 + 40.0, Y0 + 8.0, X0 + 83.0, Y0 + 45.0))
-# the LoRa1121F33 lies across the SW quarter, so the MCU block opens north and east of it
-pack_one("U18", (X0 + 30.0, Y0 + 20.0, X0 + 70.0, Y0 + 62.0) if LR1121 else (X0 + 30.0, Y0 + 30.0, X0 + 62.0, Y0 + 62.0), rots=(0,))
-# battery sheet note: each TMP112 over its own cell (cell axes along y, 20.1 mm pitch), north of the module so
-# the BT11/BT12 sensors read the cell, not the PA
-for _ref, _cell in (("U32", "BT11"), ("U33", "BT12"), ("U34", "BT13"), ("U35", "BT14")):
-    if _ref in fps and _cell in fps:
-        _ax = pcbnew.ToMM(fps[_cell].GetPosition().x)
-        if not pack_one(_ref, (_ax - 3.0, Y0 + 36.0, _ax + 3.0, Y0 + 51.0), rots=(0, 90), quiet=True):
-            pack_one(_ref, (_ax - 3.0, Y0 + 20.0, _ax + 3.0, Y0 + 75.0), rots=(0, 90))
+# U18, the cell thermometers, the coin cell and the magnetometer are tile members now (tile_place.py)
 VALLEY_RELIEF = []
 for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
     for strip in STRIPS:
@@ -348,7 +339,8 @@ for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
                 w = r - l
                 if w > 8.6 + 1.0:
                     continue
-                if pack_one(ref, (vx - w / 2 - 0.25, CR_T + 2.0, vx + w / 2 + 0.25, CR_B - 2.0), rots=(rot,), step=0.25, quiet=True):
+                # block exactly as wide as the part, so the pin rows sit centred on the valley line (review L12)
+                if pack_one(ref, (vx - w / 2, CR_T + 2.0, vx + w / 2 + 0.01, CR_B - 2.0), rots=(rot,), step=0.25, quiet=True):
                     VALLEY_RELIEF.append(ref)
                     done = True
                     break
@@ -356,7 +348,6 @@ for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
                 break
         if not done:
             print(f"NO ROOM (strip or valley) for {ref}")
-pack_one("BT1", (X0 + 8.0, Y0 + 8.0, X0 + 83.0, Y0 + 83.0))
 BLOCKS = [  # name, (x0, y0, x1, y1), sheet predicate
     ("mcu", (X0 + 30.0, Y0 + 20.5, X0 + 62.0, Y0 + 62.0), lambda r: sheet[r].startswith("/RP2350")),
     ("pack", (X0 + 30.0, Y0 + 58.0, X0 + 62.0, Y0 + 83.0), lambda r: sheet[r].startswith("/Battery Pack")),
@@ -371,14 +362,6 @@ fixed_refs = {r for r, _ in placed} | {"BT11", "BT12", "BT13", "BT14", "J40", "J
 todo = [r for r in fps if r not in fixed_refs]
 overflow = []
 remaining = set(todo)
-
-# Each IC's support parts (local-net satellites, crystals with their load caps, one decoupling cap per power
-# pin) are placed around it as soon as the IC lands, before the block filler takes the space (review L6).
-from family import families  # noqa: E402
-_ics = sorted((r for r in fps if r.startswith(("U", "IC")) and not fps[r].IsFlipped()),
-              key=lambda r: -((bbox(fps[r])[2] - bbox(fps[r])[0]) * (bbox(fps[r])[3] - bbox(fps[r])[1])))
-FAMILY = families(sys.argv[2], _ics)
-
 
 def near_place(ref, tx, ty):
     """Put ref on the free spot nearest (tx, ty), rotations 0/90, square-ring search out to 25 mm."""
@@ -408,17 +391,44 @@ def near_place(ref, tx, ty):
     return True
 
 
-def place_family(ic):
-    for part, pin in FAMILY.get(ic, []):
-        if part in remaining and part in fps and not fps[part].IsFlipped():
-            pad = next(p for p in fps[ic].Pads() if p.GetNumber() == pin)
-            if near_place(part, pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)):
-                remaining.discard(part)
+# three top-side fiducials for assembly (review L12), board-only footprints near three corners, on the
+# nearest free spot, before the tiles so that they keep their corners
+_fid_lib = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/Fiducial.pretty"
+for _n, (_fx, _fy) in enumerate(((X0 + 8.0, Y0 + 8.0), (X0 + S - 8.0, Y0 + 8.0), (X0 + 8.0, Y0 + S - 8.0)), start=1):
+    _ref = f"FID{_n}"
+    if any(f.GetReference() == _ref for f in b.GetFootprints()):
+        continue
+    _f = pcbnew.FootprintLoad(_fid_lib, "Fiducial_1mm_Mask2mm")
+    _f.SetReference(_ref)
+    _f.SetValue("Fiducial")
+    _f.SetAttributes(_f.GetAttributes() | pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
+    b.Add(_f)
+    fps[_ref] = _f
+    remaining.add(_ref)
+    if not near_place(_ref, _fx, _fy):
+        print(f"NO ROOM for {_ref}")
+    remaining.discard(_ref)
+# --- subsystem tiles: each floor-planned on its own (gen_tiles.py), tiled here by net pull (tile_place.py) ---
+import json  # noqa: E402
+import os  # noqa: E402
+import tile_place  # noqa: E402
+from tilelib import Netlist  # noqa: E402
+TILES_DIR = os.path.join(os.path.dirname(os.path.abspath(PCB)), "tiles")
+_G = json.load(open(os.path.join(TILES_DIR, "geom.json")))
 
 
-for _ic in _ics:           # ICs already fixed (MCU, radio, edge parts) get their families first
-    if _ic in fixed_refs:
-        place_family(_ic)
+def _apply(ref, x, y, deg):
+    fps[ref].SetOrientationDegrees(deg)
+    fps[ref].SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
+
+
+_poses, _lost = tile_place.run(fps, _G, Netlist(NETLIST), obstacles, [RF_PATH, RF2_PATH], TILES_DIR, _apply)
+import tiles as _T  # noqa: E402
+_tiled = {r for t in _T.TILES for r in _T.members(t)} - set(_lost)
+for _r in sorted(_tiled - fixed_refs):
+    obstacles.append(bbox(fps[_r]))
+    remaining.discard(_r)
+print(f"tiles placed {len(_poses)}, parts left to the block filler {len(remaining)}: {' '.join(sorted(remaining))}")
 for name, (bx0, by0, bx1, by1), pred in BLOCKS:
     group = [r for r in todo if r in remaining and pred(r)]
     group.sort(key=lambda r: (not r.startswith(("U", "IC")), -((bbox(fps[r])[2] - bbox(fps[r])[0]) * (bbox(fps[r])[3] - bbox(fps[r])[1]))))
@@ -448,8 +458,6 @@ for name, (bx0, by0, bx1, by1), pred in BLOCKS:
                 break
         if done:
             remaining.discard(ref)
-            if ref in FAMILY:
-                place_family(ref)
     if name == "spill-fine":
         overflow = sorted(remaining)
 
@@ -479,23 +487,6 @@ for (xa, ya), (xb, yb) in zip(RF2_PATH, RF2_PATH[1:]):
     t.SetLayer(pcbnew.F_Cu)
     t.SetNet(_a2.GetNet())
     b.Add(t)
-# three top-side fiducials for assembly (review L12), board-only footprints near three corners, on the
-# nearest free spot (never moved by the later passes since they count as obstacles)
-_fid_lib = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/Fiducial.pretty"
-for _n, (_fx, _fy) in enumerate(((X0 + 8.0, Y0 + 8.0), (X0 + S - 8.0, Y0 + 8.0), (X0 + 8.0, Y0 + S - 8.0)), start=1):
-    _ref = f"FID{_n}"
-    if any(f.GetReference() == _ref for f in b.GetFootprints()):
-        continue
-    _f = pcbnew.FootprintLoad(_fid_lib, "Fiducial_1mm_Mask2mm")
-    _f.SetReference(_ref)
-    _f.SetValue("Fiducial")
-    _f.SetAttributes(_f.GetAttributes() | pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
-    b.Add(_f)
-    fps[_ref] = _f
-    remaining.add(_ref)
-    if not near_place(_ref, _fx, _fy):
-        print(f"NO ROOM for {_ref}")
-    remaining.discard(_ref)
 FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
             "1. Card-edge tongues J40-J43: hard gold fingers, about 30 uin (0.76 um), on BOTH tongue faces,\n"
             "   0.8 mm pitch, bevelled (chamfered) leading edge. ENIG alone is not enough.\n"
@@ -504,7 +495,20 @@ FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
             "2. Structure: the frame and face fasteners carry all mechanical load; the edge connectors only\n"
             "   float and conduct.\n"
             "3. U13 LoRa1121F33 underside pads A/B: keep-outs only; GND pad + thermal vias pending vendor geometry.\n"
-            "4. U6 / U12 / U10 thermal vias are tented both sides (they sit over the cell cradle).")
+            "4. U6 / U12 / U10 thermal vias are tented both sides (they sit over the cell cradle).\n"
+            "\n"
+            "LAYER PLAN (JLC06161H-7628, 1.6 mm, outer 1 oz, inner 0.5 oz)\n"
+            "L1 F.Cu   parts, RF GCPW feeds (0.376 mm over L2), switch nodes and input-capacitor loops, fan-out\n"
+            "L2 In1.Cu GND, unbroken (0.21 mm under L1: RF reference and return for every L1 loop)\n"
+            "L3 In2.Cu power: +3V3 plane with VBUSP, VSOLAR, RF_VCC and battery-path islands\n"
+            "L4 In3.Cu signals (I2C, SPI, SDMMC, OSPI), routed mostly north-south\n"
+            "L5 In4.Cu GND, unbroken (reference for L4 and L6, shield toward the cells)\n"
+            "L6 B.Cu   slow signals routed mostly east-west; no parts, no exposed copper over the cradle")
+# layer plan in the board itself: inner-layer names and types (the outer layers keep their KiCad names)
+for _lid, _nm, _ty in ((pcbnew.In1_Cu, "L2_GND", pcbnew.LT_POWER), (pcbnew.In2_Cu, "L3_PWR", pcbnew.LT_MIXED),
+                       (pcbnew.In3_Cu, "L4_SIG", pcbnew.LT_SIGNAL), (pcbnew.In4_Cu, "L5_GND", pcbnew.LT_POWER)):
+    b.SetLayerName(_lid, _nm)
+    b.SetLayerType(_lid, _ty)
 _t = pcbnew.PCB_TEXT(b)
 _t.SetText(FAB_NOTE)
 _t.SetLayer(pcbnew.Cmts_User)
