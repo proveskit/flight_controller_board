@@ -479,6 +479,23 @@ for (xa, ya), (xb, yb) in zip(RF2_PATH, RF2_PATH[1:]):
     t.SetLayer(pcbnew.F_Cu)
     t.SetNet(_a2.GetNet())
     b.Add(t)
+# three top-side fiducials for assembly (review L12), board-only footprints near three corners, on the
+# nearest free spot (never moved by the later passes since they count as obstacles)
+_fid_lib = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/Fiducial.pretty"
+for _n, (_fx, _fy) in enumerate(((X0 + 8.0, Y0 + 8.0), (X0 + S - 8.0, Y0 + 8.0), (X0 + 8.0, Y0 + S - 8.0)), start=1):
+    _ref = f"FID{_n}"
+    if any(f.GetReference() == _ref for f in b.GetFootprints()):
+        continue
+    _f = pcbnew.FootprintLoad(_fid_lib, "Fiducial_1mm_Mask2mm")
+    _f.SetReference(_ref)
+    _f.SetValue("Fiducial")
+    _f.SetAttributes(_f.GetAttributes() | pcbnew.FP_BOARD_ONLY | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
+    b.Add(_f)
+    fps[_ref] = _f
+    remaining.add(_ref)
+    if not near_place(_ref, _fx, _fy):
+        print(f"NO ROOM for {_ref}")
+    remaining.discard(_ref)
 FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
             "1. Card-edge tongues J40-J43: hard gold fingers, about 30 uin (0.76 um), on BOTH tongue faces,\n"
             "   0.8 mm pitch, bevelled (chamfered) leading edge. ENIG alone is not enough.\n"
