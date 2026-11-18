@@ -6394,239 +6394,6 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "hub_core:U.FL-R-SMT-1"
-			(exclude_from_sim no)
-			(in_bom yes)
-			(on_board yes)
-			(in_pos_files yes)
-			(duplicate_pin_numbers_are_jumpers yes)
-			(property "Reference" "RF"
-				(at 0 12.7 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Value" "U.FL-R-SMT-1"
-				(at 0 -12.7 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Footprint" "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical"
-				(at 0 -15.24 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Datasheet" "https://lcsc.com/product-detail/RF-Connectors-Coaxial-Connectors_Shenzhen-Kinghelm-Elec-KH-MMCX-Z_C530664.html"
-				(at 0 -17.78 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "Description" ""
-				(at 0 0 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(property "LCSC Part" ""
-				(at 0 -20.32 0)
-				(show_name no)
-				(do_not_autoplace no)
-				(hide yes)
-				(effects
-					(font
-						(size 1.27 1.27)
-					)
-				)
-			)
-			(symbol "U.FL-R-SMT-1_0_1"
-				(rectangle
-					(start -12.7 2.54)
-					(end -3.3 -2.54)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type background)
-					)
-				)
-				(polyline
-					(pts
-						(xy -3.3 2.03) (xy -0.76 2.03)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -3.3 -2.03) (xy -0.76 -2.03)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(rectangle
-					(start -0.76 2.54)
-					(end 6.1 -2.54)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type background)
-					)
-				)
-				(circle
-					(center 2.54 0)
-					(radius 0.51)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 3.05 0) (xy 5.08 0)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(pin unspecified line
-					(at 0 7.62 270)
-					(length 5.08)
-					(name "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin unspecified line
-					(at 5.08 7.62 270)
-					(length 5.08)
-					(name "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin unspecified line
-					(at 5.08 -7.62 90)
-					(length 5.08)
-					(name "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin unspecified line
-					(at 0 -7.62 90)
-					(length 5.08)
-					(name "GND"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "2"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-				(pin unspecified line
-					(at 10.16 0 180)
-					(length 5.08)
-					(name "SIG"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-					(number "1"
-						(effects
-							(font
-								(size 1.27 1.27)
-							)
-						)
-					)
-				)
-			)
-			(embedded_fonts no)
-		)
 		(symbol "easyeda2kicad:MY-1220-03"
 			(exclude_from_sim no)
 			(in_bom yes)
@@ -23005,7 +22772,7 @@
 		)
 		(uuid "0d445134-0e6a-4d75-b9df-1a5010e6dee6")
 	)
-	(text "V3.2 VARIANT E RADIO: U13 = G-NiceRF LoRa1121F33-2G4-433MHz (Semtech LR1121), LCSC C53243927.\nOne module, one band at a time: sub-GHz ANT (pin 10) -> RF1 MMCX, ANT_2G4 (pin 9) -> RF2 U.FL (SMT, Hirose U.FL-R-SMT-1, LCSC C88374).\nSupply RF_VCC 5 V from U12 LT8610AB (2.5 A): module peak <1.2 A at 2.4 GHz TxPower 5 (1.4 A at 13).\nFirmware caps 433 MHz output at 30 dBm unless the licence allows more; 2.4 GHz TxPower <= 5 (NiceRF note).\nCE (pin 5, LDO enable, internal pull-up) on MCU RF_CE: low = sleep. Footprint pad x positions APPROXIMATE."
+	(text "V3.2 VARIANT E RADIO: U13 = G-NiceRF LoRa1121F33-2G4-433MHz (Semtech LR1121), LCSC C53243927.\nOne module, one band at a time: sub-GHz ANT (pin 10) -> RF1 MMCX, ANT_2G4 (pin 9) -> RF2 MMCX (same part as RF1), both at the west board edge.\nSupply RF_VCC 5 V from U12 LT8610AB (2.5 A): module peak <1.2 A at 2.4 GHz TxPower 5 (1.4 A at 13).\nFirmware caps 433 MHz output at 30 dBm unless the licence allows more; 2.4 GHz TxPower <= 5 (NiceRF note).\nCE (pin 5, LDO enable, internal pull-up) on MCU RF_CE: low = sleep. Footprint pad x positions APPROXIMATE."
 		(exclude_from_sim no)
 		(at 329.41 244.44 0)
 		(effects
@@ -23390,7 +23157,7 @@
 		(uuid "61e15f74-9e39-46fd-867d-0aec31439aaa")
 	)
 	(symbol
-		(lib_id "hub_core:U.FL-R-SMT-1")
+		(lib_id "easyeda2kicad:KH-MMCX-Z")
 		(at 392.43 251.46 180)
 		(unit 1)
 		(body_style 1)
@@ -23411,7 +23178,7 @@
 				(justify right)
 			)
 		)
-		(property "Value" "U.FL-R-SMT-1"
+		(property "Value" "KH-MMCX-Z"
 			(at 395.224 247.142 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -23422,7 +23189,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Connector_Coaxial:U.FL_Hirose_U.FL-R-SMT-1_Vertical"
+		(property "Footprint" "easyeda2kicad:MMCX-TH_KH-MMCX-Z"
 			(at 392.43 236.22 0)
 			(hide yes)
 			(show_name no)
@@ -23455,7 +23222,7 @@
 				)
 			)
 		)
-		(property "LCSC Part" ""
+		(property "LCSC Part" "C530664"
 			(at 392.43 231.14 0)
 			(hide yes)
 			(show_name no)
@@ -23466,16 +23233,16 @@
 				)
 			)
 		)
-		(pin "2"
+		(pin "1"
 			(uuid "3513acf3-fd18-4917-ae5f-feffec097e80")
 		)
-		(pin "2"
+		(pin "5"
 			(uuid "2a840b85-9693-448d-8228-d2bf96653e55")
 		)
-		(pin "2"
+		(pin "3"
 			(uuid "722e4c9b-7811-48f3-989c-a2610c332915")
 		)
-		(pin "2"
+		(pin "4"
 			(uuid "5716d447-fe6a-4769-892a-3985abf61c60")
 		)
 		(pin "2"

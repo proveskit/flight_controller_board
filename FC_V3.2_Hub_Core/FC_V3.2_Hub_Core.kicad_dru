@@ -23,3 +23,12 @@
 	(condition "(A.memberOfFootprint('U6') || A.memberOfFootprint('U10') || A.memberOfFootprint('U12')) && (B.memberOfFootprint('BT11') || B.memberOfFootprint('BT12') || B.memberOfFootprint('BT13') || B.memberOfFootprint('BT14'))")
 	(severity ignore)
 	(constraint courtyard_clearance (min 0mm)))
+
+# LoRa1121F33 antenna feeds: 50 ohm grounded coplanar waveguide on F.Cu over the L2 ground, JLC06161H-7628
+# (L1-L2 0.2104 mm, Er 4.4): 0.376 mm track, 0.2 mm gap to the L1 ground pour (tools/rfwidth.py).
+(rule "RF feed GCPW width"
+	(condition "A.NetName == '/RF1_ANT' || A.NetName == '/RF2_ANT'")
+	(constraint track_width (min 0.376mm) (opt 0.376mm) (max 0.376mm)))
+(rule "RF feed GCPW gap"
+	(condition "(A.NetName == '/RF1_ANT' || A.NetName == '/RF2_ANT') && B.Type == 'Zone'")
+	(constraint clearance (min 0.2mm) (opt 0.2mm)))

@@ -149,6 +149,10 @@ EDGE = [("J9", "N", CX + 17.5), ("J24", "N", X0 + 14.5),
         ("J2", "E", CX + 17.5), ("J21", "E", CX + 31.1),
         ("J1", "W", Y0 + 17.6), ("J12", "W", Y0 + 30.9),
         ("J8", "S", X0 + 12.5), ("J29", "S", X0 + 22.0), ("J30", "S", X0 + 31.5), ("J15", "S", X0 + 75.5)]
+if "J21" not in fps:
+    # variant E v2: the heater connector J21 is gone. Face connector J11 leaves the west edge for the north edge
+    # gap between J24 and the card-edge notch, so the west strip below the notch holds both LoRa1121F33 MMCX
+    EDGE = [("J11", "N", X0 + 29.0) if r == "J11" else e for e in EDGE for r in [e[0]] if r != "J21"]
 for ref, side, along in EDGE:
     fixed(ref, put_edge(ref, side, along))
 
@@ -203,38 +207,41 @@ def feed(pad, conn, sy, quiet=False):
     return path
 
 
-def feed_smt(pad, conn, sy):
-    """Put SMT connector `conn` straight out from `pad` (direction sy in y), its signal pad 1 facing the
-    module, so the GCPW feed is one straight run; reserve the run."""
+def feed_wrap(pad, conn, quiet=False):
+    """North pad, MMCX south of it in the west strip: out of the pad 1.23 mm north, west along the module's
+    north edge past its end, one 45-degree leg down onto the MMCX centre line, then south into pad 5 between
+    the ground pins. Used where the card-edge notch blocks an MMCX north of the pad."""
     px, py = pcbnew.ToMM(pad.GetPosition().x), pcbnew.ToMM(pad.GetPosition().y)
-    f = fps[conn]
-    for rot in (0, 90, 180, 270):
-        f.SetOrientationDegrees(rot)
-        p1 = next(q for q in f.Pads() if q.GetNumber() == "1")
-        if (p1.GetPosition().y - f.GetPosition().y) * sy < -0.1 and abs(p1.GetPosition().x - f.GetPosition().x) < 10:
-            break
-    l, t, r, bt = bbox(f)
-    p1 = next(q for q in f.Pads() if q.GetNumber() == "1")
-    ox, oy = pcbnew.ToMM(p1.GetPosition().x) - (l + r) / 2, pcbnew.ToMM(p1.GetPosition().y) - (t + bt) / 2
-    for k in range(40):
-        uy = py + sy * (1.6 + 0.25 * k)            # signal pad y
-        cx, cy = px - ox, uy - oy
-        box = (cx - (r - l) / 2 - 0.15, cy - (bt - t) / 2 - 0.15, cx + (r - l) / 2 + 0.15, cy + (bt - t) / 2 + 0.15)
-        if free(box):
-            fixed(conn, put(conn, cx, cy, f.GetOrientationDegrees()), 0.15)
-            p1 = next(q for q in f.Pads() if q.GetNumber() == "1")
-            path = [(px, py), (pcbnew.ToMM(p1.GetPosition().x), pcbnew.ToMM(p1.GetPosition().y))]
-            obstacles.append((px - 0.5, min(path[0][1], path[1][1]) - 0.5, px + 0.5, max(path[0][1], path[1][1]) + 0.5))
+    ml = bbox(fps["U13"])[0]
+    fps[conn].SetOrientationDegrees(0)
+    l, t, r, bt = bbox(fps[conn])
+    w, h = r - l, bt - t
+    rx = X0 + 0.3 + w / 2 + 0.15
+    yt, k = py - 1.23, 1.0
+    if rx + w / 2 - 0.2 > CR_L - 0.2:
+        return []
+    for j in range(60):
+        ry = yt + k + 2.6 + 0.25 * j            # pad 5 below the 45-degree leg, ground pins clear of the run
+        box = (rx - w / 2 - 0.15, ry - h / 2 - 0.15, rx + w / 2 + 0.15, ry + h / 2 + 0.15)
+        run = (rx + k - 0.5, yt - 0.5, ml, yt + 0.5)
+        if free(box) and free(run) and box[1] > yt + 0.5:
+            fixed(conn, put(conn, rx, ry), 0.15)
+            c5 = next(p for p in fps[conn].Pads() if p.GetNumber() == "5")
+            cx5, cy5 = pcbnew.ToMM(c5.GetPosition().x), pcbnew.ToMM(c5.GetPosition().y)
+            path = [(px, py), (px, yt), (cx5 + k, yt), (cx5, yt + k), (cx5, cy5)]
+            for (xa, ya), (xb, yb) in zip(path[1:], path[2:]):
+                obstacles.append((min(xa, xb) - 0.5, min(ya, yb) - 0.5, max(xa, xb) + 0.5, max(ya, yb) + 0.5))
             return path
+    if not quiet:
+        print(f"NO ROOM for {conn} (wrap)", "pad", round(px, 2), round(py, 2))
     return []
 
 
 if LR1121:
     # LoRa1121F33: both antenna pads (10 ANT sub-GHz, 9 ANT_2G4) sit 3.78 mm from one short end, on opposite
     # long sides, mirror images of each other. Turn that end west (sub-GHz pad south, 2.4 GHz pad north) and
-    # slide the module through its block until the sub-GHz pad reaches the RF1 MMCX in the west strip south
-    # of J11 (through-hole parts stay off the cell cradle); the 2.4 GHz pad feeds the SMT U.FL RF2 straight
-    # north, over the cradle.
+    # slide the module through its block until each pad reaches its own MMCX in the west strip below the
+    # card-edge notch (through-hole parts stay off the cell cradle).
     for _r in (0, 180):
         fps["U13"].SetOrientationDegrees(_r)
         _c = fps["U13"].GetPosition()
@@ -244,26 +251,40 @@ if LR1121:
         raise SystemExit("no LoRa1121F33 rotation puts the antenna end west")
     _l, _t, _r_, _b = bbox(fps["U13"])
     _w, _h = _r_ - _l, _b - _t
-    BX0, BY0, BX1, BY1 = X0 + 5.2, Y0 + 37.0, X0 + 50.0, Y0 + 78.0
-    RF_PATH = []
+    BX0, BY0, BX1, BY1 = X0 + 5.2, Y0 + 37.0, X0 + 50.0, Y0 + 84.0
+    plen = lambda pth: sum(((xb - xa) ** 2 + (yb - ya) ** 2) ** 0.5 for (xa, ya), (xb, yb) in zip(pth, pth[1:])) if pth else 0  # noqa: E731
+
+    def try_at(x, y):
+        """Place U13 at (x, y) and both feeds; return (paths) or undo and return None."""
+        n_obs, n_placed = len(obstacles), len(placed)
+        fixed("U13", put("U13", x + _w / 2, y + _h / 2, fps["U13"].GetOrientationDegrees()))
+        a1 = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF1_ANT")
+        a2 = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF2_ANT")
+        p1 = feed(a1, "RF1", 1, quiet=True)
+        p2 = (feed(a2, "RF2", -1, quiet=True) or feed_wrap(a2, "RF2", quiet=True)) if p1 else []
+        if p1 and p2:
+            return p1, p2, a1, a2, (n_obs, n_placed)
+        del obstacles[n_obs:], placed[n_placed:]
+        return None
+
+    # every module position whose two feeds both land; keep the one with the shortest total feed
+    best = None
     _y = BY0
-    while not RF_PATH and _y + _h <= BY1:
+    while _y + _h <= BY1:
         _x = BX0
-        while _x + _w <= BX1:
+        while _x + _w <= BX1 and _x <= BX0 + 4.0:  # the feeds need the module near the west side
             if free((_x, _y, _x + _w, _y + _h)):
-                n_obs, n_placed = len(obstacles), len(placed)
-                fixed("U13", put("U13", _x + _w / 2, _y + _h / 2, fps["U13"].GetOrientationDegrees()))
-                _ant = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF1_ANT")
-                _a2 = next(p for p in fps["U13"].Pads() if p.GetNetname() == "/RF2_ANT")
-                RF_PATH = feed(_ant, "RF1", 1, quiet=True)
-                RF2_PATH = feed_smt(_a2, "RF2", -1) if RF_PATH else []
-                if RF_PATH and RF2_PATH:
-                    break
-                RF_PATH = RF2_PATH = []
-                del obstacles[n_obs:], placed[n_placed:]
-                break  # first free x on this row only: the feeds need the module hard against the west side
+                got = try_at(_x, _y)
+                if got:
+                    tot = plen(got[0]) + plen(got[1])
+                    if best is None or tot < best[0] - 1e-6:
+                        best = (tot, _x, _y)
+                    del obstacles[got[4][0]:], placed[got[4][1]:]
             _x += 0.5
         _y += 0.5
+    RF_PATH = RF2_PATH = []
+    if best:
+        RF_PATH, RF2_PATH, _ant, _a2, _ = try_at(best[1], best[2])
     if not RF_PATH:
         print("NO ROOM for U13 with both RF feeds")
 else:
@@ -373,7 +394,7 @@ for i, ref in enumerate(overflow):  # park outside the board, east
 
 top_area = sum((bb[2] - bb[0]) * (bb[3] - bb[1]) for r, f in fps.items()
                if not f.IsFlipped() and r not in overflow for bb in [bbox(f)])
-RF_W = 0.342392  # V5e GCPW width, 0.2 mm gap; same L1-L2 dielectric on JLC06161H-7628
+RF_W = 0.376  # 50 ohm GCPW, 0.2 mm gap to L1 ground, L2 reference, JLC06161H-7628 (rfwidth.py)
 for (xa, ya), (xb, yb) in zip(RF_PATH, RF_PATH[1:]):
     if abs(xa - xb) + abs(ya - yb) < 1e-6:
         continue
