@@ -4,6 +4,12 @@
 	(generator_version "10.0")
 	(uuid "8718e22c-99b1-4388-b91e-0a10801e062a")
 	(paper "A4")
+	(title_block
+		(title "FC V3.2 Hub Core: Watchdog")
+		(date "2026-11-18")
+		(rev "V3.2 E")
+		(comment 1 "External watchdog: power-cycles the 3V3 regulator when WDT_WDI stops toggling")
+	)
 	(lib_symbols
 		(symbol "Connector_Generic:Conn_01x02"
 			(pin_names
@@ -4800,7 +4806,6 @@
 			(font
 				(size 1.27 1.27)
 				(thickness 0.254)
-				(bold yes)
 			)
 			(justify right)
 		)

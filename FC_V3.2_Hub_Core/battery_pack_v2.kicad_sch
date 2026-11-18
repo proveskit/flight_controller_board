@@ -5,7 +5,10 @@
 	(uuid "68cc54de-2644-4e9e-804d-ee4bf98ddd31")
 	(paper "A3")
 	(title_block
-		(title "Battery pack and inhibits")
+		(title "FC V3.2 Hub Core: Battery pack and inhibits")
+		(date "2026-11-18")
+		(rev "V3.2 E")
+		(comment 1 "2S2P pack, protector, three inhibits, solar inhibits, cell temperature")
 	)
 	(lib_symbols
 		(symbol "power:GND"
@@ -3765,6 +3768,7 @@
 		)
 		(property "Description" "lower cell A"
 			(at 36 47.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3880,6 +3884,7 @@
 		)
 		(property "Description" "lower cell B"
 			(at 76.64 47.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3995,6 +4000,7 @@
 		)
 		(property "Description" "upper cell A"
 			(at 117.28 47.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4110,6 +4116,7 @@
 		)
 		(property "Description" "upper cell B"
 			(at 157.92 47.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6274,6 +6281,7 @@
 		)
 		(property "Description" "BT11 0x48"
 			(at 36 215.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -6653,6 +6661,7 @@
 		)
 		(property "Description" "BT12 0x49"
 			(at 76.64 215.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7032,6 +7041,7 @@
 		)
 		(property "Description" "BT13 0x4A"
 			(at 117.28 215.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -7351,6 +7361,7 @@
 		)
 		(property "Description" "BT14 0x4B"
 			(at 157.92 215.62 0)
+			(hide yes)
 			(effects
 				(font
 					(size 1.27 1.27)
