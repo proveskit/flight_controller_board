@@ -3329,16 +3329,6 @@
 	)
 	(wire
 		(pts
-			(xy 331.47 92.71) (xy 337.82 92.71)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "73d90bf1-0a08-4833-8746-09eb56462f83")
-	)
-	(wire
-		(pts
 			(xy 269.24 189.23) (xy 271.78 189.23)
 		)
 		(stroke
@@ -3676,16 +3666,6 @@
 			(type default)
 		)
 		(uuid "b002369e-656e-47d6-86e5-9f9aa08b02f3")
-	)
-	(wire
-		(pts
-			(xy 325.12 92.71) (xy 331.47 92.71)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "b2553da9-5bfa-4615-89aa-e598aa0b3235")
 	)
 	(wire
 		(pts
@@ -4534,30 +4514,6 @@
 		(uuid "6ec73647-de94-41bf-b5aa-384a8b170145")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
 			(at 96.6023 31.75 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify left)
-			)
-		)
-	)
-	(global_label "DEPLOY1_AUX"
-		(shape output)
-		(at 337.82 92.71 0)
-		(fields_autoplaced yes)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left)
-		)
-		(uuid "78009191-b9d0-4073-b103-c7fe27d21a95")
-		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 353.7471 92.71 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13070,5 +13026,9 @@
 			(justify left bottom)
 		)
 		(uuid "ef53bbac-7404-51e8-acb4-3b87d2aa273e")
+	)
+	(no_connect
+		(at 325.12 92.71)
+		(uuid "97577954-6a45-4c8b-8267-5114e86e2dbe")
 	)
 	)
