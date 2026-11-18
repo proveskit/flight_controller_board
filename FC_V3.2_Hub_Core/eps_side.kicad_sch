@@ -6312,6 +6312,12 @@
 		(uuid "213b67ca-2a48-4cf7-ac59-eafa2359d19e")
 	)
 	(junction
+		(at 36.83 143.51)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "251de8e1-bafb-4337-893a-78716123ab8e")
+	)
+	(junction
 		(at 279.4 85.09)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -6550,6 +6556,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "a7459896-11f0-4fbe-a6e6-221c257f8c52")
+	)
+	(junction
+		(at 36.83 151.13)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "abc9abe8-0e48-49bd-a4b0-e9d49e3120cf")
 	)
 	(junction
 		(at 134.62 128.27)
@@ -6965,6 +6977,16 @@
 	)
 	(wire
 		(pts
+			(xy 36.83 151.13) (xy 36.83 154.94)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "22364ed7-c797-4dbf-b1fe-0e364f7bfeb9")
+	)
+	(wire
+		(pts
 			(xy 128.27 68.58) (xy 128.27 69.85)
 		)
 		(stroke
@@ -7035,6 +7057,16 @@
 	)
 	(wire
 		(pts
+			(xy 36.83 143.51) (xy 36.83 146.05)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "2e3b2a7c-067f-4a59-9c6c-e922f9fa37e5")
+	)
+	(wire
+		(pts
 			(xy 278.13 74.93) (xy 280.67 74.93)
 		)
 		(stroke
@@ -7102,6 +7134,16 @@
 			(type default)
 		)
 		(uuid "374b6d69-16fd-4ea3-a285-d583efbf15ee")
+	)
+	(wire
+		(pts
+			(xy 36.83 151.13) (xy 40.64 151.13)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3849074b-9d8f-4643-9577-c3c1f4074919")
 	)
 	(wire
 		(pts
@@ -7232,6 +7274,16 @@
 			(type default)
 		)
 		(uuid "436eddaa-d16a-4d16-ad22-0a8bf6b7e5d7")
+	)
+	(wire
+		(pts
+			(xy 36.83 143.51) (xy 40.64 143.51)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "43f66297-13fe-4f71-ba69-d7694bd1de74")
 	)
 	(wire
 		(pts
@@ -7845,6 +7897,16 @@
 	)
 	(wire
 		(pts
+			(xy 36.83 148.59) (xy 36.83 151.13)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7ba24b57-b2a3-47d7-a8ae-1a2e6beff2ae")
+	)
+	(wire
+		(pts
 			(xy 90.17 93.98) (xy 86.36 93.98)
 		)
 		(stroke
@@ -8222,6 +8284,16 @@
 			(type default)
 		)
 		(uuid "9b06a5eb-937b-4329-8e53-0d60ff4f6dd2")
+	)
+	(wire
+		(pts
+			(xy 40.64 148.59) (xy 36.83 148.59)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9b08aa43-cc5f-46f7-aca2-8ef75f9bc033")
 	)
 	(wire
 		(pts
@@ -8715,6 +8787,16 @@
 	)
 	(wire
 		(pts
+			(xy 36.83 146.05) (xy 40.64 146.05)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "c074e89c-a915-4722-8228-5351e9555a97")
+	)
+	(wire
+		(pts
 			(xy 306.07 154.94) (xy 306.07 167.64)
 		)
 		(stroke
@@ -9192,6 +9274,16 @@
 			(type default)
 		)
 		(uuid "f3c4960c-7159-4148-a858-06e0a2985a31")
+	)
+	(wire
+		(pts
+			(xy 36.83 139.7) (xy 36.83 143.51)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "f3ce6181-a298-4cd7-9843-b59b10ca454f")
 	)
 	(wire
 		(pts
@@ -9983,6 +10075,30 @@
 					(size 1.27 1.27)
 				)
 				(justify right)
+			)
+		)
+	)
+	(global_label "Heater Output"
+		(shape output)
+		(at 36.83 139.7 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "aebce033-8e49-4919-a976-d3fd28065444")
+		(property "Intersheetrefs" "${INTERSHEET_REFS}"
+			(at 36.83 123.3497 90)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
 			)
 		)
 	)
@@ -11109,6 +11225,83 @@
 			(project "FC_V3.2_Hub_Core"
 				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
 					(reference "#PWR0109")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 36.83 154.94 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "1c878b15-fb2c-4181-8543-31e46e001fbf")
+		(property "Reference" "#PWR060"
+			(at 36.83 161.29 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 33.02 156.464 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 36.83 154.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 36.83 154.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 36.83 154.94 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "4dbce493-59de-4719-89c8-aae03c59bc91")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "#PWR060")
 					(unit 1)
 				)
 			)
@@ -16620,6 +16813,105 @@
 			(project "FC_V3.2_Hub_Core"
 				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
 					(reference "L4")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Connector_Generic:Conn_01x04")
+		(at 45.72 146.05 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "d92554d3-e307-4b38-9d39-f5013ced5415")
+		(property "Reference" "J21"
+			(at 48.26 146.0499 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "Heater Output"
+			(at 48.26 148.5899 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Connector_Molex:Molex_Pico-Lock_504050-0491_1x04-1MP_P1.50mm_Horizontal"
+			(at 45.72 146.05 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "MPN" "5040500491"
+			(at 45.72 146.05 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 45.72 146.05 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Generic connector, single row, 01x04, script generated (kicad-library-utils/schlib/autogen/connector/)"
+			(at 45.72 146.05 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "4"
+			(uuid "84ad1fa5-d7d4-4c38-b210-3e8731ea3046")
+		)
+		(pin "1"
+			(uuid "4b3a3052-93a6-46c9-9afd-b1fb258bceef")
+		)
+		(pin "3"
+			(uuid "04e139ca-f970-49e2-bafc-88a2c2fcc186")
+		)
+		(pin "2"
+			(uuid "6c336962-ca73-4e05-b2bd-1b1f494ffa48")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "J21")
 					(unit 1)
 				)
 			)

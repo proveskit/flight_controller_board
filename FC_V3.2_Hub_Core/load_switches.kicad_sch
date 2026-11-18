@@ -2780,6 +2780,16 @@
 	)
 	(wire
 		(pts
+			(xy 278.13 125.73) (xy 273.05 125.73)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "004afb5a-1306-4e5d-977c-c657b523b7ff")
+	)
+	(wire
+		(pts
 			(xy 240.03 143.51) (xy 247.65 143.51)
 		)
 		(stroke
@@ -3590,6 +3600,16 @@
 	)
 	(wire
 		(pts
+			(xy 278.13 123.19) (xy 278.13 125.73)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "77e04a0c-8cdd-46c0-b076-97845021ee56")
+	)
+	(wire
+		(pts
 			(xy 262.89 85.09) (xy 261.62 85.09)
 		)
 		(stroke
@@ -3597,16 +3617,6 @@
 			(type default)
 		)
 		(uuid "7958a2e3-196c-4baa-ac9e-811c69005966")
-	)
-	(wire
-		(pts
-			(xy 223.52 88.9) (xy 233.68 88.9)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "7ca89d49-e829-4eca-9d20-328f150f7a1a")
 	)
 	(wire
 		(pts
@@ -3947,16 +3957,6 @@
 			(type default)
 		)
 		(uuid "ad55cc60-8e58-43bf-8705-7c89e246601c")
-	)
-	(wire
-		(pts
-			(xy 223.52 86.36) (xy 233.68 86.36)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ad9edc5d-4599-4565-a9f6-a2b236ddf5b4")
 	)
 	(wire
 		(pts
@@ -4497,6 +4497,16 @@
 			(type default)
 		)
 		(uuid "fb1ac9a0-49f5-4ce8-9ae5-fe42d5f480a9")
+	)
+	(wire
+		(pts
+			(xy 278.13 107.95) (xy 278.13 115.57)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fb7163bf-98c8-4048-8a47-ea0c9084db51")
 	)
 	(wire
 		(pts
@@ -6451,6 +6461,85 @@
 			(project "FC_V3.2_Hub_Core"
 				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471/1ac8f3d4-e8b4-451e-be76-8bf59103b6c5"
 					(reference "R78")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Adafruit ItsyBitsy RP2040-eagle-import:CAP_CERAMIC_0402NO")
+		(at 278.13 120.65 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "39f8402d-44e8-49ba-9b2c-9a6a5f09ed04")
+		(property "Reference" "C58"
+			(at 275.84 122.448 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "220nF"
+			(at 275.59 116.586 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 278.13 120.65 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 278.13 120.65 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 278.13 120.65 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "75a23ad6-e892-43c7-8a47-4f788289cba6")
+		)
+		(pin "2"
+			(uuid "def8d8f5-eb43-4192-adc5-0a7b081c711d")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471/1ac8f3d4-e8b4-451e-be76-8bf59103b6c5"
+					(reference "C58")
 					(unit 1)
 				)
 			)
@@ -12965,4 +13054,57 @@
 			)
 		)
 	)
-)
+(text "U6 ENABLE MAP (variant E): V5e Rev3 crossed these. There ENABLE_Heater drove IN3 (OUT3 = DEPLOY2) and FIRE_DEPLOY2_B\ndrove IN4 (OUT4 = Heater Output). Here ENABLE_Heater (MCU PD15) -> R100 -> IN4 -> OUT4 -> J21 heater, and\nFIRE_DEPLOY2_B (MCU PE6) -> R103 -> IN3 -> OUT3 -> J24 DEPLOY2. Firmware written for V5e must swap these two pins.\nAux deploy (OUT2, J23) is removed; IN2 stays tied to IN1 (Deploy1_EN)."
+		(exclude_from_sim no)
+		(at 175.26 66.04 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "9f916589-8220-4cfe-af34-572dec18f487")
+	)
+	(label "Heater_EN"
+		(at 228.6 88.9 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ab56e1b2-959a-4f57-95a5-0d43f1135add")
+	)
+	(wire
+		(pts
+			(xy 233.68 88.9) (xy 228.6 88.9)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1b2e1a85-21b6-45c5-829f-bc6db0412a99")
+	)
+	(label "Deploy2_EN"
+		(at 228.6 86.36 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3bf7d56c-9129-4b60-9146-d3fc555e99e3")
+	)
+	(wire
+		(pts
+			(xy 233.68 86.36) (xy 228.6 86.36)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "3d129842-33e9-43ee-b573-9b83dc03b9a0")
+	)
+	)

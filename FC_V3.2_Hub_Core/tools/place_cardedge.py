@@ -149,10 +149,11 @@ EDGE = [("J9", "N", CX + 17.5), ("J24", "N", X0 + 14.5),
         ("J2", "E", CX + 17.5), ("J21", "E", CX + 31.1),
         ("J1", "W", Y0 + 17.6), ("J12", "W", Y0 + 30.9),
         ("J8", "S", X0 + 12.5), ("J29", "S", X0 + 22.0), ("J30", "S", X0 + 31.5), ("J15", "S", X0 + 75.5)]
-if "J21" not in fps:
-    # variant E v2: the heater connector J21 is gone. Face connector J11 leaves the west edge for the north edge
-    # gap between J24 and the card-edge notch, so the west strip below the notch holds both LoRa1121F33 MMCX
-    EDGE = [("J11", "N", X0 + 29.0) if r == "J11" else e for e in EDGE for r in [e[0]] if r != "J21"]
+if fps["U13"].GetValue().startswith("LoRa1121"):
+    # variant E: face connector J11 leaves the west edge for the north edge gap between J24 and the card-edge
+    # notch, so the west strip below the notch holds both LoRa1121F33 MMCX
+    EDGE = [("J11", "N", X0 + 29.0) if e[0] == "J11" else e for e in EDGE]
+EDGE = [e for e in EDGE if e[0] in fps]
 for ref, side, along in EDGE:
     fixed(ref, put_edge(ref, side, along))
 
