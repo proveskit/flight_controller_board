@@ -2920,16 +2920,6 @@
 	)
 	(wire
 		(pts
-			(xy 231.14 83.82) (xy 233.68 83.82)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "22931e14-ac77-4d33-a667-3782a59f88ca")
-	)
-	(wire
-		(pts
 			(xy 46.99 91.44) (xy 50.8 91.44)
 		)
 		(stroke
@@ -3227,16 +3217,6 @@
 			(type default)
 		)
 		(uuid "43c0d422-be0a-44ce-b844-e40dab42102b")
-	)
-	(wire
-		(pts
-			(xy 231.14 81.28) (xy 231.14 83.82)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "4597bd69-65e2-4d62-92f8-7bb033e0edf6")
 	)
 	(wire
 		(pts
@@ -13106,5 +13086,27 @@
 			(type default)
 		)
 		(uuid "3d129842-33e9-43ee-b573-9b83dc03b9a0")
+	)
+	(global_label "GND"
+		(shape bidirectional)
+		(at 231.14 83.82 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "c78920e1-83bc-45d1-a691-9bf4347d35b9")
+	)
+	(wire
+		(pts
+			(xy 233.68 83.82) (xy 231.14 83.82)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "5eba179b-a166-4a08-8ec1-2f35c416592a")
 	)
 	)
