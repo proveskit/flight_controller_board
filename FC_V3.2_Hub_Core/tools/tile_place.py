@@ -24,6 +24,7 @@ PASSES = 2
 CONTACT = 1.0     # cost credit per mm of tile side that sits against a neighbour
 SLACK = 40.0      # how much net-pull cost a pose may give up for a better fit
 CELL = 2.0
+FEED_KEEP = 2.5   # parts keep 2.5 mm off the RF feeds: ground strip, via fence, and the 30 dBm 2.4 GHz line (Review 2 L9)
 POWER = {"VBUSP", "VSOLAR", "VSOLAR_INH", "V_SOLAR_SENSE", "PACK_RAW", "PACK_LS", "PACK-", "B-", "BM", "C11P", "C12P",
          "C13P", "C14P", "Dir_Chrg_In", "VBATT_SENSE", "INHIB_MID", "INHIB_B", "INHIB_MID2", "RF_VCC",
          "High Power Interstage", "PAYLOAD_BATT", "Heater Output", "DEPLOY1", "DEPLOY2", "VBUS", "SOL_M1", "SOL_M2"}
@@ -316,7 +317,7 @@ def run(fps, G, NL, obstacles, feed_paths, tiles_dir, apply):
             feed_pts += [("feed", xa + (xb - xa) * k / n, ya + (yb - ya) * k / n) for k in range(n + 1)]
             for k in range(n):     # parts keep 1.2 mm off the feeds (room for the ground strip and its vias)
                 x0, y0, x1, y1 = xa + (xb - xa) * k / n, ya + (yb - ya) * k / n, xa + (xb - xa) * (k + 1) / n, ya + (yb - ya) * (k + 1) / n
-                board.add_box("fixed", (min(x0, x1) - 1.2, min(y0, y1) - 1.2, max(x0, x1) + 1.2, max(y0, y1) + 1.2))
+                board.add_box("fixed", (min(x0, x1) - FEED_KEEP, min(y0, y1) - FEED_KEEP, max(x0, x1) + FEED_KEEP, max(y0, y1) + FEED_KEEP))
     board.victim["fixed"] = feed_pts
     cell_x = {r: pcbnew.ToMM(fps[r].GetPosition().x) for r in ("BT11", "BT12", "BT13", "BT14") if r in fps}
 
