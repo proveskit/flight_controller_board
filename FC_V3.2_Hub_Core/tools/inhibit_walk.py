@@ -39,8 +39,22 @@ def gate_on(gate, kind, live):
                and pinnet.get((r, "2")) in ("PACK-", "GND") for r in val)
 
 
-def edges(live):
+def charger():
+    """BQ25798 (SLUSDV2C fig 8-1): the buck-boost moves power VBUS -> SYS whenever VBUS is valid; the BATFET
+    joins SYS and BAT both ways when on, and its body diode always conducts BAT -> SYS. Shunts (mOhm) conduct."""
     e = []
+    for ref, v in val.items():
+        if v.startswith("BQ25798"):
+            vbus, sys_, bat = pinnet[(ref, "2")], pinnet[(ref, "25")], pinnet[(ref, "22")]
+            e += [(vbus, sys_, ref + " converter"), (sys_, bat, ref + " BATFET"), (bat, sys_, ref + " BATFET diode")]
+        if ref.startswith("R") and "mOhm" in v:
+            a, b = pinnet[(ref, "1")], pinnet[(ref, "2")]
+            e += [(a, b, ref), (b, a, ref)]
+    return e
+
+
+def edges(live):
+    e = charger()
     for ref, kind, s, g, d in fets():
         if gate_on(g, kind, live):
             e += [(s, d, ref), (d, s, ref)]
@@ -62,16 +76,17 @@ def reach(e, a, b):
 
 cases = [("all closed", set(EN.values()))] + [(f"{sw} open", set(EN.values()) - {en}) for sw, en in EN.items()] + [("RBF open", set())]
 ok = True
-print(f"{'state':12s} {'discharge':>10s} {'charge':>8s} {'solar':>6s}")
+print(f"{'state':12s} {'discharge':>10s} {'charge':>8s} {'solar':>6s} {'sun->cells':>10s}")
 for name, live in cases:
     e = edges(live)
     dis = reach(e, "VBATT_SENSE", "VBUSP") and reach(e, "GND", "PACK_LS")
     chg = reach(e, "VBUSP", "VBATT_SENSE") and reach(e, "PACK_LS", "GND")
     sol = reach(e, "VSOLAR", "VSOLAR_INH")
-    print(f"{name:12s} {'PATH' if dis else 'blocked':>10s} {'PATH' if chg else 'blocked':>8s} {'PATH' if sol else 'blocked':>6s}")
-    if name != "all closed" and (dis or chg or sol):
+    sun = reach(e, "VSOLAR", "VBATT_SENSE") and reach(e, "PACK_LS", "GND")   # through the charger into the cells
+    print(f"{name:12s} {'PATH' if dis else 'blocked':>10s} {'PATH' if chg else 'blocked':>8s} {'PATH' if sol else 'blocked':>6s} {'PATH' if sun else 'blocked':>10s}")
+    if name != "all closed" and (dis or chg or sol or sun):
         ok = False
-    if name == "all closed" and not (dis and chg and sol):
+    if name == "all closed" and not (dis and chg and sol and sun):
         ok = False
 print("INHIBITS OK" if ok else "INHIBITS FAIL")
 sys.exit(0 if ok else 1)

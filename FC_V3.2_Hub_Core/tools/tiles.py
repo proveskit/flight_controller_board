@@ -112,23 +112,41 @@ TILES = [
              ("C12", "U12.16", dict(away=[("5vSW", 3.5)])),
              ("C25", "C3.1", dict(w=1.5, rule="bulk input capacitor behind the ceramic")),
          ], rest=[]),
-    dict(name="charger", subsystem="Solar charger", anchor="IC6", kind="switcher",
-         source=[("lt3652", "LT3652 Layout Considerations (text; PDF not downloadable)")],
+    dict(name="charger", subsystem="Solar charger", anchor="U37", kind="switcher",
+         source=[("bq25798", "BQ25798 SLUSDV2C 8.4.1 Layout Guidelines p139, Figure 8-21 p140, Table 5-1 p4-6"),
+                 ("ina219", "INA219 11.1 p27")],
          steps=[
-             ("C40", "IC6.1", dict(gnd="IC6.13", w=6, rule="VIN bypass capacitor at VIN (LT3652 text)")),
-             ("D13", "IC6.12", dict(gnd="C40.2", w=6, rule="catch diode at SW, anode to the input capacitor return")),
-             ("L1", "IC6.12", dict(w=5, rule="inductor at SW, SW trace short")),
-             ("C41", "IC6.11", dict(w=5, rule="BOOST capacitor at the BOOST and SW pins")),
-             ("R75", "L1.2", dict(w=5, rule="sense resistor at the inductor; SENSE and BAT leave it as a Kelvin pair")),
-             ("C42", "R75.1", dict(gnd="D13.2", w=3, rule="BAT capacitor at the sense resistor output")),
-             ("D12", "IC6.11", dict(w=3, rule="BOOST diode at the pin")),
-             ("R74", "IC6.7", dict(away=[("Net-(D13-K)", 4.0)], rule="VFB divider at the pin, away from SW, ground-shielded")),
-             ("R71", "IC6.7", dict(away=[("Net-(D13-K)", 4.0)], rule="VFB divider at the pin")),
-             ("R66", "IC6.2", dict(away=[("Net-(D13-K)", 3.0)], rule="VIN_REG divider on the quiet side")),
-             ("R69", "IC6.2", dict(away=[("Net-(D13-K)", 3.0)])),
-             ("R65", "R66.1", dict(away=[("Net-(D13-K)", 3.0)])),
-             ("R70", "IC6.4", {}),
-             ("R108", "C40.1", dict(w=3, rule="solar shunt in line with the charger input")),
+             # p139 item 1: 0.1 uF at PMID/GND and SYS/GND on the IC's layer, one 10 uF in parallel with each
+             ("C99", "U37.29", dict(gnd="U37.27", w=8, rule="0.1 uF small cap on top of the IC at PMID/GND, short traces (p139 item 1)")),
+             ("C106", "U37.25", dict(gnd="U37.27", w=8, rule="0.1 uF at SYS/GND on the IC's layer (p139 item 1)")),
+             ("C100", "U37.29", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the PMID 0.1 uF (p139 item 1)")),
+             ("C107", "U37.25", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the SYS 0.1 uF (p139 item 1)")),
+             # item 2: inductor from SW1 to SW2, small switch-node copper; bootstraps with vias on both sides
+             ("L1", "U37.28", dict(w=12, rule="inductor between SW1 and SW2, minimum switch-node copper (p139 item 2)")),
+             ("C103", "U37.4", dict(w=5, rule="BTST1 47 nF between BTST1 and SW1 (Table 5-1 p4, p139 item 2)")),
+             ("C104", "U37.19", dict(w=5, rule="BTST2 47 nF between BTST2 and SW2 (Table 5-1 p5, p139 item 2)")),
+             # item 3: REGN cap close, two vias to ground
+             ("C105", "U37.5", dict(gnd="U37.27", w=5, rule="REGN 4.7 uF close to the pin, short trace (p139 item 3)")),
+             # item 4: 0.1 uF close to VBUS, 10 uF further out
+             ("C97", "U37.2", dict(gnd="U37.27", w=6, rule="0.1 uF close to the VBUS pin (p139 item 4)")),
+             ("C40", "U37.2", dict(gnd="U37.27", w=2, rule="VBUS 10 uF bulk may sit further away (p139 item 4)")),
+             ("C98", "U37.2", dict(gnd="U37.27", w=2)),
+             ("D19", "C40.1", dict(w=2, rule="input TVS at the VBUS capacitors")),
+             # item 5: BAT capacitors close to BAT and GND
+             ("C42", "U37.22", dict(gnd="U37.27", w=5, rule="BAT 10 uF close to BAT and GND (p139 item 5)")),
+             ("C112", "U37.22", dict(gnd="U37.27", w=3)),
+             ("C101", "U37.29", dict(gnd="U37.27", w=2)), ("C102", "U37.29", dict(gnd="U37.27", w=2)),
+             ("C108", "U37.25", dict(gnd="U37.27", w=2)), ("C109", "U37.25", dict(gnd="U37.27", w=2)),
+             ("C110", "U37.25", dict(gnd="U37.27", w=2)), ("C111", "U37.25", dict(gnd="U37.27", w=2)),
+             # item 7: BATP and TS away from SW1/SW2
+             ("R160", "U37.18", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="BATP and TS traces away from SW1/SW2 (p139 item 7)")),
+             ("R158", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="TS divider away from the switch nodes (p139 item 7)")),
+             ("R159", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)])),
+             ("R157", "U37.20", dict(rule="PROG resistor at the pin (Table 5-1 p5)")),
+             ("R155", "U37.17", {}), ("R156", "U37.17", {}),
+             ("C113", "U37.24", dict(rule="SDRV 1 nF to GND, no ship FET (Table 5-1 p5)")),
+             ("R154", "U37.13", {}), ("R153", "U37.21", {}), ("R70", "U37.1", {}),
+             ("R108", "U37.2", dict(w=3, rule="solar shunt in line ahead of the charger input")),
              ("U8", "R108.1", dict(w=4, rule="INA219 next to its shunt, Kelvin pair to IN+/IN- (INA219 11.1 p27)")),
              ("C29", "U8.4", dict(gnd="U8.3", rule="bypass capacitor at VS/GND (INA219 p27)")),
          ], rest=[]),
@@ -256,6 +274,9 @@ for _u, _c, _cell in (("U32", "C85", "BT11"), ("U33", "C86", "BT12"), ("U34", "C
                       source=[("tmp112", "TMP112 8.2.2 p28, 8.3.1 p29, Fig 8-5 p30")],
                       steps=[(_c, f"{_u}.5", dict(gnd=f"{_u}.2", rule="bypass capacitor at V+/GND; sensor over the heat source (p28-29)"))], rest=[]))
 
+TILES.append(dict(name="ntc_bt12", subsystem="Solar charger", anchor="TH1", over="BT12",
+                  source=[("bq25798", "TS NTC on the battery (Table 5-1 p5 TS pin, Figure 8-1 p130)")], steps=[], rest=[]))
+
 # Parts the card-edge placer fixes itself (edges, cradle, module, feeds, through-hole strips): not tile members.
 FIXED = {"J40", "J41", "J42", "J43", "J1", "J2", "J6", "J9", "J11", "J13", "J21", "J24", "J8", "J29", "J30", "J15",
          "J12", "U13", "J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8", "BT11", "BT12", "BT13", "BT14",
@@ -302,7 +323,7 @@ def check(refs):
 
 ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt",
          "charger", "inh_solar", "deploy", "watchdog", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt13",
-         "tmp_bt14", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ui"]
+         "tmp_bt14", "ntc_bt12", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ui"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")

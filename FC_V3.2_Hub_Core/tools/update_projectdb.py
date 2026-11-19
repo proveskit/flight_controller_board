@@ -18,6 +18,10 @@ if os.environ.get("HUBCORE_RADIO") == "LR1121":  # variant E: one LoRa1121F33 (4
     LCSC.update({"U6": "C485918", "Q37": "C431196", "Q38": "C431196", "Q41": "C85734",
                  "Q39": "C141567", "Q40": "C141567", "D17": "C173429", "D18": "C173429",
                  "U36": "C7519"})  # U36 ST USBLC6-2SC6 USB ESD array
+_chg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "charger_lcsc.json")
+if os.path.exists(_chg):  # BQ25798 charger block (charger_bq25798.py): every part's LCSC by ref
+    import json
+    LCSC.update(json.load(open(_chg)))
 BYVAL = {("12pF", "C_0402_1005Metric"): "C1547", ("10pF", "C_0402_1005Metric"): "C32949",
          ("4.7uF", "C_0402_1005Metric"): "C23733", ("1uF", "C_0402_1005Metric"): "C52923",("2N7002", "SOT-23"): "C8545", ("100nF", "C_0402_1005Metric"): "C1525", ("10k", "R_0402_1005Metric"): "C25744",
          ("100k", "R_0402_1005Metric"): "C25741", ("1k", "R_0402_1005Metric"): "C11702", ("330", "R_0402_1005Metric"): "C25104",

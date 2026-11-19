@@ -30,8 +30,8 @@ POWER = {"VBUSP", "VSOLAR", "VSOLAR_INH", "V_SOLAR_SENSE", "PACK_RAW", "PACK_LS"
 W_POWER = 3.0
 KEEP = {"feed": 10.0, "xtal": 10.0, "mag": 20.0}   # inductor centre to victim, mm
 KEEP_I = 10.0     # high-current part (power switch, pass FET, fuse, shunt) to the magnetometer, mm
-HIGH_I = ("U6", "U25", "U10", "U12", "IC6", "Q1", "Q2", "Q3", "Q37", "Q38", "Q41", "Q4", "Q39", "Q40", "Q5", "Q6",
-          "F1", "F2", "F3", "F4", "F5", "R108", "R109", "R75")
+HIGH_I = ("U6", "U25", "U10", "U12", "U37", "Q1", "Q2", "Q3", "Q37", "Q38", "Q41", "Q4", "Q39", "Q40", "Q5", "Q6",
+          "F1", "F2", "F3", "F4", "F5", "R108", "R109")
 W_KEEP = 6.0
 FULL = (X0 + 0.6, Y0 + 0.6, X0 + S - 0.6, Y0 + S - 0.6)
 
