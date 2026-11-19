@@ -246,8 +246,11 @@ def adapt(board, name, t, G, NL, ideal, region, room=1.0, plan=None):
                     hit = (math.hypot(dx, dy), deg, x0 + dx, y0 + dy)
                     break
             if hit:
-                cands.append(hit)
-                break
+                # up to three free anchor spots per rotation, at least 3 mm apart, nearest first
+                if all(math.hypot(hit[2] - c[2], hit[3] - c[3]) >= 3.0 for c in cands if c[1] == deg):
+                    cands.append(hit)
+                if sum(1 for c in cands if c[1] == deg) >= 3:
+                    break
     if not cands:
         print(f"adapt {name}: no free spot for the anchor (room {room}, channel {CHANNEL})")
         return None
@@ -256,7 +259,7 @@ def adapt(board, name, t, G, NL, ideal, region, room=1.0, plan=None):
     # inductor on the far side of U37).
     cited = {(s_[0], s_[1]) for s_ in t["steps"] if s_[2].get("rule")}
     best = None
-    for dist, deg, x, y in sorted(cands)[:4]:
+    for dist, deg, x, y in sorted(cands)[:12]:
         try:
             rec = solve_in_place(board, t, G, NL, x, y, deg)
         except SystemExit:

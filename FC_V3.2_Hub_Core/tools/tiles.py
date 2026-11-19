@@ -122,7 +122,7 @@ TILES = [
              ("C100", "U37.29", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the PMID 0.1 uF (p139 item 1)")),
              ("C107", "U37.25", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the SYS 0.1 uF (p139 item 1)")),
              # item 2: inductor from SW1 to SW2, small switch-node copper; bootstraps with vias on both sides
-             ("L1", "U37.28", dict(w=12, rule="inductor between SW1 and SW2, minimum switch-node copper (p139 item 2, Figure 8-21)")),
+             ("L1", "U37.28", dict(w=12, also=["U37.26"], rule="inductor between SW1 and SW2, minimum switch-node copper (p139 item 2, Figure 8-21)")),
              ("C103", "U37.4", dict(w=5, rule="BTST1 47 nF between BTST1 and SW1 (Table 5-1 p4, p139 item 2)")),
              ("C104", "U37.19", dict(w=5, rule="BTST2 47 nF between BTST2 and SW2 (Table 5-1 p5, p139 item 2)")),
              # item 3: REGN cap close, two vias to ground
@@ -174,8 +174,9 @@ TILES = [
              ("U16", "R109.1", dict(w=4, rule="INA219 next to its shunt, Kelvin pair to IN+/IN- (INA219 p27)")),
              ("C30", "U16.4", dict(gnd="U16.3", rule="bypass capacitor as close as possible to VS/GND (INA219 p27)")),
              ("R133", "F5.2", {}),
-         ], rest=[]),
-    dict(name="inh_batt", subsystem="Inhibits", anchor="Q1", netw={"PACK-": 0.5}, region=ZONE["SE"],
+             ("D20", "R133.2", {}), ("R161", "D20.2", {}),   # inhibit gate bias OR (battery / panel)
+         ], rest=["D21"]),
+    dict(name="inh_batt", subsystem="Inhibits", anchor="Q1", netw={"PACK-": 0.5}, region=(40.0, 40.0, 88.0, 88.0),
          source=[("-", "no manufacturer layout; shortest series path Q1-Q2-Q37-Q38, drivers at the gates")],
          steps=[
              ("Q2", "Q1.5", dict(w=4, rule="series FETs abut drain to drain / source to source")),
@@ -306,7 +307,7 @@ ACCESS = {
     "RF2": dict(ring=0.15, mouth="any", why="2.4 GHz MMCX, vertical: the plug is narrower than the jack; cable off the edge"),
     **{r: dict(_PICO, why=w) for r, w in (
         ("J30", "RBF"), ("J8", "inhibit S1"), ("J29", "inhibit S2"), ("J15", "inhibit S3 low side"),
-        ("J1", "face"), ("J2", "face"), ("J6", "face"), ("J9", "face"), ("J11", "face"), ("J13", "face"),
+        ("J1", "Z- face"), ("J2", "Z+ face"),
         ("J21", "heater harness"), ("J24", "deploy 2 harness"))},
 }
 

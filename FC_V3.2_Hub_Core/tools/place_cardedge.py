@@ -153,7 +153,7 @@ for ref, (ox, oy) in SIDES.items():
     fixed(ref, bbox(f), 0.25)  # the tongue's own fingers reach past the notch floor on a shallow slot (HSEC8)
 
 EDGE = [("J9", "N", CX + 17.5), ("J24", "N", X0 + 14.5),
-        ("J6", "E", CX - 17.0), ("J13", "S", CX + 17.5), ("J11", "W", CX + 17.0),
+        ("J6", "E", CX - 17.0), ("J13", "S", CX + 17.5), ("J11", "W", CX + 17.0),   # J6 J9 J11 J13 removed 11-19
         ("J2", "E", CX + 17.5), ("J21", "E", CX + 31.1),
         ("J1", "W", Y0 + 17.6), ("J12", "W", Y0 + 30.9),
         ("J8", "S", X0 + 12.5), ("J29", "S", X0 + 22.0), ("J30", "S", X0 + 31.5), ("J15", "S", X0 + 75.5)]
