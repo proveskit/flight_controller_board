@@ -13,10 +13,14 @@ SLOTS = {
     # Kyocera AVX 00-9159-006-551-906: body 5.00 high, 14.00 long, 7.50 deep; card seats with its edge 0.00-1.00
     # above the face board (0.30 solder standoff), so travel past the mouth is 5.0 - 0.3 - 0.5 = 4.2 nominal.
     "AVX9159": dict(h=5.0, insert=4.2, notch_w=15.0, tongue_w=12.2),
-    # Samtec HSEC8-110-01-S-DV-A (print HSEC8-1XX-XX-XX-DV-X-XX rev K): body 7.98 +/-0.15 above the face board,
-    # card stop 4.25 +/-0.20 above it, body (10 x 0.8) + 4.60 = 12.60 long, 7.00 deep, card cavity
-    # (10 x 0.8) + 1.40 = 9.40. Travel 3.5 past the mouth leaves the card 0.23 off the stop. Tongue 9.0 floats +/-0.2.
-    "HSEC8": dict(h=7.98, insert=3.5, notch_w=13.8, tongue_w=9.0),
+    # Samtec HSEC8-110-01-L-DV-A (print HSEC8-1XX-XX-XX-DV-X-XX rev K, hsec8.pdf sheet 1): body 7.98 +/-0.15 above
+    # the face board, body (10 x 0.8) + 4.60 = 12.60 long, card cavity 9.40 REF. The cavity floor sits 2.03 above
+    # the face board and the contact 3.03 REF above the floor (section A-A, scaled; 4.25 +/-0.20 is the tail-to-tail
+    # span, not a height: Review 2 M1). Tip 2.50 above the face board (0.47 off the floor) = travel 5.48 past the
+    # mouth, so the tongue reaches 2.00 past the 91 mm core edge and the contact lands 2.56 from the tip, on the
+    # 1.00-3.80 fingers. Tongue 9.25 +/-0.10 per Samtec's mating card (hsec8-footprint.pdf p8 Fig 13, Table 13).
+    # Evidence: ~/hub-core-evidence/hsec8-card/spec.json.
+    "HSEC8": dict(h=7.98, insert=5.48, notch_w=13.8, tongue_w=9.25),
 }
 
 

@@ -18,7 +18,8 @@ if os.environ.get("HUBCORE_RADIO") == "LR1121":  # variant E: one LoRa1121F33 (4
     LCSC.update({"U6": "C485918", "Q37": "C431196", "Q38": "C431196", "Q41": "C85734",
                  "Q39": "C141567", "Q40": "C141567", "D17": "C173429", "D18": "C173429",
                  "U36": "C7519",  # U36 ST USBLC6-2SC6 USB ESD array
-                 "IC3": "C5366550"})  # RV-3032-C7 2.5 ppm TA QA (RV-3028-C7 stock gone, 2026-11)
+                 "IC3": "C5366550",
+                 "C114": "C1525", "R83": "C25962", "R84": "C25962"})  # Review 2: VBACKUP cap, U25 RILIM 24.9k 0603  # RV-3032-C7 2.5 ppm TA QA (RV-3028-C7 stock gone, 2026-11)
 _chg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "charger_lcsc.json")
 if os.path.exists(_chg):  # BQ25798 charger block (charger_bq25798.py): every part's LCSC by ref
     import json

@@ -9534,10 +9534,6 @@
 		(uuid "09d00775-064a-4062-9ad0-d8798a45b0f7")
 	)
 	(no_connect
-		(at 234.95 40.64)
-		(uuid "09e6f8e6-51b8-44eb-89b3-c7d81e13fdba")
-	)
-	(no_connect
 		(at 111.76 227.33)
 		(uuid "241aba87-adaf-4199-8561-67d5242ed7fa")
 	)
@@ -9556,10 +9552,6 @@
 	(no_connect
 		(at 359.41 43.18)
 		(uuid "a0940fa2-aeb1-4138-b509-f3cf2f52d4e5")
-	)
-	(no_connect
-		(at 234.95 43.18)
-		(uuid "c14edb8b-f1c3-425f-82d4-2671bbea1018")
 	)
 	(no_connect
 		(at 285.75 48.26)
@@ -24328,6 +24320,260 @@
 			(justify left top)
 		)
 		(uuid "e17b77f4-99a1-4f3b-832c-a586ec86f231")
+	)
+	(text "J5 Qwiic: power is switched (PAYLOAD_PWR) but SDA1/SCL1 are pulled to +3V3. An unpowered Qwiic\nboard is back-powered through its I2C pins: only fit boards that tolerate it, or keep PAYLOAD_PWR on."
+		(exclude_from_sim no)
+		(at 20.32 284.48 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "c69afebd-df2d-432a-86c0-1d56467f023a")
+	)
+	(text "J16 pin 8 (Dir_Chrg_In) is raw battery plus after F5, ahead of the J8 and J29 inhibits\n(battery sheet note). Ground charging only; nothing may be connected to J16 in flight."
+		(exclude_from_sim no)
+		(at 140.97 280.67 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "86e2d707-f1b4-47dc-897d-a48f6d70d368")
+	)
+	(text "U7 SDx/SCx tied to VDDIO (unused aux I2C, LSM6DSO pin table)."
+		(exclude_from_sim no)
+		(at 205.74 58.42 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "38607a8d-40f6-4893-945d-387b5b6e3ca1")
+	)
+	(junction
+		(at 232.41 43.18)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "dfe9551b-dd66-44fe-ade0-920b93fc3e31")
+	)
+	(wire
+		(pts
+			(xy 234.95 43.18) (xy 232.41 43.18)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0359fe27-a465-47a1-9d84-11679614d45e")
+	)
+	(junction
+		(at 232.41 40.64)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "607f8e2f-beb3-4f71-90ea-69247cf18d15")
+	)
+	(wire
+		(pts
+			(xy 234.95 40.64) (xy 232.41 40.64)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9e5635b8-1b00-443c-965c-9571a2575341")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 144.78 251.46 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "80712c37-60ea-47e6-9a7e-fa8480792ede")
+		(property "Reference" "#PWR0901"
+			(at 144.78 257.81 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 148.64 252.73 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 144.78 251.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 144.78 251.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 144.78 251.46 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "dacb862b-b1a3-48b8-8d76-d88e60df8ed2")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538"
+					(reference "#PWR0901")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "RTC_VBACKUP"
+		(at 144.78 241.3 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "9c54c6e5-ee60-42b3-a72f-fe58fabd3230")
+	)
+	(wire
+		(pts
+			(xy 144.78 243.84) (xy 144.78 241.3)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "1bd22b63-243b-4591-a27e-5e76baf4d751")
+	)
+	(symbol
+		(lib_id "Adafruit ItsyBitsy RP2040-eagle-import:CAP_CERAMIC_0402NO")
+		(at 144.78 248.92 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "6482be1d-f1f5-4a57-a65a-11a87fa60457")
+		(property "Reference" "C114"
+			(at 141.01 252.51 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100nF"
+			(at 139.89 254.61 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 144.78 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 144.78 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 144.78 248.92 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "1e269183-1e34-43c4-989e-725e372f0db6")
+		)
+		(pin "2"
+			(uuid "e02345be-3b40-40bd-bbda-25c4f340e2db")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538"
+					(reference "C114")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "RTC_VBACKUP"
+		(at 147.32 232.41 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "39982c45-f0a1-4305-bcd3-9c815cfe8732")
 	)
 	(sheet_instances
 		(path "/"

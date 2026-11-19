@@ -19,7 +19,8 @@ from sch import Sheet, unq  # noqa: E402
 
 B = sys.argv[1]
 U = lambda: str(uuid.uuid4())  # noqa: E731
-W, PITCH, FW, FL = 9.0, 0.80, 0.50, 3.5
+W, PITCH, FW, FL, F0 = 9.25, 0.80, 0.55, 2.80, 1.00   # Samtec mating card Fig 13: pads 1.00-3.80 from the tip
+L = 5.98   # tip to the notch floor (slot_geom: tip - notch_in)
 MAP = ["3", "1", "2", "3", "5", "6", "3", "4", "4", "3"]
 
 
@@ -45,14 +46,14 @@ def smd(num, x, y, w, h, side):
 
 items = [prop("Reference", "REF**", 0, 5.0, "F.SilkS"), prop("Value", "CardEdge_HSEC8_110", 0, 6.2, "F.Fab"),
          prop("Footprint", "", 0, 0, "F.Fab", True), prop("Datasheet", "", 0, 0, "F.Fab", True),
-         prop("Description", "Tongue for Samtec HSEC8-110-01-S-DV-A, 10 fingers per face at 0.8 mm, both faces same nets, hard gold + bevel", 0, 0, "F.Fab", True)]
+         prop("Description", "Tongue for Samtec HSEC8-110-01-L-DV-A: 9.25 wide, 10 fingers per face 0.55 x 2.80 at 0.8 mm from 1.00 behind the tip, both faces same nets, 30 uin hard gold, 30 deg bevel", 0, 0, "F.Fab", True)]
 for i, num in enumerate(MAP):
     x = (i - 4.5) * PITCH
     for side in ("F", "B"):
-        items.append(smd(num, x, 0.3 + FL / 2, FW, FL, side))
-items.append(rect("F.Fab", -W / 2, 0, W / 2, 4.7))
-items.append(rect("F.CrtYd", -W / 2 - 0.25, -0.25, W / 2 + 0.25, 4.95, 0.05))
-items.append(line("Dwgs.User", -W / 2, 0.69, W / 2, 0.69, 0.05))  # bevel zone
+        items.append(smd(num, x, F0 + FL / 2, FW, FL, side))
+items.append(rect("F.Fab", -W / 2, 0, W / 2, L))
+items.append(rect("F.CrtYd", -W / 2 - 0.25, -0.25, W / 2 + 0.25, L + 0.25, 0.05))
+items.append(line("Dwgs.User", -W / 2, 0.97, W / 2, 0.97, 0.05))  # 30 deg bevel, 0.45 flat on 1.57: 0.97 deep, no copper
 fp = ('(footprint "CardEdge_Tongue_HSEC8_110"\n\t(version 20260206)\n\t(generator "hub_core")\n\t(layer "F.Cu")\n'
       '\t(descr "Core tongue for Samtec HSEC8-110-01-S-DV-A vertical slot")\n\t(attr smd)\n' + "\n".join(items) + "\n\t(embedded_fonts no)\n)\n")
 open(f"{B}/footprints.pretty/CardEdge_Tongue_HSEC8_110.kicad_mod", "w").write(fp)
@@ -70,7 +71,7 @@ old = ("edge midpoints enter Kyocera AVX 00-9159-006-551-906 vertical slots (C59
        "Tongue 0.8 mm under the 13.0 mm slot floats +/-0.4 mm. Slot rated 10 mating cycles.")
 new = ("edge midpoints enter Samtec HSEC8-110-01-S-DV-A vertical slots (C4572809, 7.98 mm tall) on the faces (HSEC8 fit check).\\n"
        "10 fingers per face at 0.8 mm, both faces same nets: GND VSOLAR VSOLAR GND SCL SDA GND PWR PWR GND.\\n"
-       "9.0 mm tongue in the 9.40 mm card cavity floats +/-0.2 mm. Slot tested to 100 cycles (Samtec report 218303).")
+       "9.0 mm tongue in the 9.40 mm card cavity floats +/-0.2 mm. Slot tested to 100 cycles (Samtec report 218304).")
 if old in s:
     s = s.replace(old, new)
     s = s.replace("12.2 mm tongues at the four", "9.0 mm tongues at the four")

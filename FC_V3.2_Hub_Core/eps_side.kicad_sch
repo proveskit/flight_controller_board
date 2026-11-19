@@ -18097,7 +18097,7 @@
 			)
 		)
 	)
-	(text "J40-J43 are the card-edge tongues to faces F0-F3: the core is the card.\nFace slot part: Samtec HSEC8-110-01-L-DV-A-K-TR (C4613666).\nFlatSat and test fixtures: the -S part, HSEC8-110-01-S-DV-A (C4572809).\nFab: hard gold fingers on both faces of all four tongues, 0.8 mm pitch,\nbevelled leading edge. ENIG alone is not enough.\nHold the face-to-core gap to +/-0.15 mm or the card bottoms out.\nThe frame and face fasteners carry all mechanical load;\nthe edge connectors only float and conduct.\nThe Pico-Locks stay as the fallback face link."
+	(text "J40-J43 are the card-edge tongues to faces F0-F3: the core is the card.\nFace slot part: Samtec HSEC8-110-01-L-DV-A-K-TR (C4613666).\nFlatSat and test fixtures: the -S part, HSEC8-110-01-S-DV-A (C4572809).\nFab: hard gold fingers on both faces of all four tongues, 0.8 mm pitch,\nbevelled leading edge. ENIG alone is not enough.\nTongues 9.25 mm, reaching 2.0 mm past the core edge; the tip seats 0.47 mm\nabove the slot floor at the 4.5 mm face gap (-0.47 / +1.16 mm allowed).\nFit the BT1 coin cell before the west face: only 5.5 mm of travel with it on.\nThe frame and face fasteners carry all mechanical load;\nthe edge connectors only float and conduct.\nThe Pico-Locks stay as the fallback face link."
 		(exclude_from_sim no)
 		(at 313.69 187.96 0)
 		(effects
@@ -22818,5 +22818,16 @@
 				)
 			)
 		)
+	)
+	(text "Charger firmware (BQ25798 defaults after POR and every I2C watchdog expiry, SLUSDV2C p25):\n- precharge 120 mA below VBAT_LOWV (6.0 V): the board load is on BAT, so raise IPRECHG at boot.\n- VSYSMIN 7 V: below 7 V the BATFET runs as an LDO and MPPT is refused; set VSYSMIN about 6.0 V.\n- after termination the cells carry the load until VBAT falls 200 mV: choose VRECHG / keep charging.\n- kick the watchdog or disable it; ILIM_HIZ hardware cap about 1.5 A stays regardless."
+		(exclude_from_sim no)
+		(at 64.77 172.72 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "475e554a-ccf9-4b90-b5b1-d7a2aa2dec24")
 	)
 	)

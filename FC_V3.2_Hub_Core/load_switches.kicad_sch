@@ -2399,7 +2399,7 @@
 		)
 		(uuid "1d9b8c9f-163b-4c88-ae45-371867809ba4")
 	)
-	(text "Open: confirm RLIM (R83, R84) and the resulting limit\nagainst TPS2HB50-Q1 datasheet Eq. 7 before ordering."
+	(text "R83/R84 24.9k: top of the 5k-25k RILIM range (TPS2HB50-Q1 Eq 1, 9.3.1.2):\n2.0 A typ, 1.325 A min, 3.2 A max. Version A cannot hold 2.4 A worst case: open."
 		(exclude_from_sim no)
 		(at 109.22 109.22 0)
 		(effects
@@ -6709,7 +6709,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "24.9k"
 			(at 133.76 34.07 90)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10883,7 +10883,7 @@
 				)
 			)
 		)
-		(property "Value" "10k"
+		(property "Value" "24.9k"
 			(at 144.37 34.07 90)
 			(show_name no)
 			(do_not_autoplace no)
