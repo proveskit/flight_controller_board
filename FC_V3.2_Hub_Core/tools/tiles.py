@@ -27,11 +27,12 @@ Per tile:
 # A: north-west, between J11 and the J16 valley header. B: north centre, above the module's VCC end.
 # C: the east half. D1: south-west below the module. D2: south centre, below and just east of the module.
 # SW: everything below the module, by the B- tabs. SE: the south-east, by the C13P/C14P (+) tabs.
+# RTC: east of the BT1 coin cell holder on the west edge, so the backup line stays short.
 # FE, FN, FW, FS: the band behind the east, north, west and south face connectors, for that face's switch.
 ZONE = dict(A=(7.9, 12.9, 22.0, 36.6), B=(28.4, 12.9, 46.5, 38.0), C=(45.5, 12.9, 85.6, 78.0),
-            D1=(5.3, 59.9, 22.0, 78.0), D2=(28.4, 59.9, 56.0, 78.0),
+            D1=(13.5, 59.9, 30.0, 78.0), D2=(28.4, 59.9, 56.0, 78.0),
             SW=(0.6, 59.9, 56.0, 83.0), SE=(46.0, 55.0, 85.6, 83.0),
-            FE=(62.0, 12.9, 90.4, 78.0), FN=(8.0, 0.6, 83.0, 32.0), FW=(0.6, 8.0, 30.0, 83.0), FS=(22.0, 60.0, 83.0, 90.4))
+            RTC=(13.0, 58.0, 30.0, 77.4), FE=(62.0, 12.9, 90.4, 78.0), FN=(8.0, 0.6, 83.0, 32.0), FW=(0.6, 8.0, 30.0, 83.0), FS=(22.0, 60.0, 83.0, 90.4))
 
 TILES = [
     dict(name="mcu", subsystem="MCU", anchor="U18", halo=0.4, region=ZONE["C"],
@@ -210,12 +211,13 @@ TILES = [
          steps=[("C31", "U15.5", dict(gnd="U15.6", w=6, rule="C1 220 nF as close as possible to pins 5 and 6 (p19)")),
                 ("C32", "U15.9", dict(gnd="U15.8", rule="decoupling at Vdd pin 9 (p19)")),
                 ("R107", "U15.3", {})], rest=[]),
-    dict(name="rtc", subsystem="RTC", anchor="IC3", kind="sensitive",
+    dict(name="rtc", subsystem="RTC", anchor="IC3", kind="sensitive", region=ZONE["RTC"],
          source=[("rv3028c7", "RV-3028-C7 application manual layout notes (text; PDF not downloadable)")],
          steps=[("C18", "IC3.7", dict(gnd="IC3.5", rule="100 nF at VDD/VSS (RV-3028 text)")),
                 ("R64", "IC3.6", dict(rule="VBACKUP parts at the pin")), ("R5", "IC3.2", {}), ("R14", "IC3.8", {}),
                 ], rest=[]),
-    dict(name="coin", subsystem="RTC", anchor="BT1", source=[("-", "RTC backup cell holder; microamp path, no layout rule")],
+    dict(name="coin", subsystem="RTC", anchor="BT1", fixed=True,
+         source=[("my1220", "MY-1220-03 drawing MY-CP-0210 sheet 1: cell slides in at the curved end, stop flange at the chamfered end")],
          steps=[("C26", "BT1.1", {})], rest=[]),
     dict(name="usb", subsystem="USB-C", anchor="J12", fixed=True,
          source=[("usb_c", "TI SLLA414A 4.2 p12, 4.14 p22; Type-C Rd rule (spec text); ST USBLC6-2 layout")],
@@ -257,7 +259,31 @@ for _u, _c, _cell in (("U32", "C85", "BT11"), ("U33", "C86", "BT12"), ("U34", "C
 # Parts the card-edge placer fixes itself (edges, cradle, module, feeds, through-hole strips): not tile members.
 FIXED = {"J40", "J41", "J42", "J43", "J1", "J2", "J6", "J9", "J11", "J13", "J21", "J24", "J8", "J29", "J30", "J15",
          "J12", "U13", "J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8", "BT11", "BT12", "BT13", "BT14",
-         "H1", "H2", "H3", "H4", "RF1", "RF2"}
+         "H1", "H2", "H3", "H4", "RF1", "RF2", "BT1"}
+
+# Parts a person plugs, inserts or pulls by hand after assembly. ring: clear mm around the part's outline, so a
+# plug, a latch, a shunt or fingers fit. mouth: the side the plug or cell goes in, as a unit vector in the
+# footprint's own frame; that side must face the nearest board edge, within REACH mm of Edge.Cuts, with nothing
+# between it and the edge. mouth "any" (vertical MMCX): the cable leaves toward the nearest edge.
+# tools/access_check.py fails the build when a part breaks its entry.
+REACH = 2.0
+_PICO = dict(ring=0.0, mouth=(0, 1))   # Pico-Lock 504050 right angle: MP tabs flank the mouth, signal tails behind
+ACCESS = {
+    "BT1": dict(ring=0.0, mouth=(0, -1), why="CR1220 backup cell (MY-1220-03: curved open end at local -y)"),
+    "J12": dict(ring=0.0, mouth=(0, 1), why="USB-C (shield front pads at local +y, signal row behind)"),
+    "J22": dict(ring=0.5, mouth=None, why="SWD, JST SH vertical"),
+    "J16": dict(ring=0.5, mouth=None, why="debug, DF11 vertical"),
+    "J18": dict(ring=0.5, mouth=None, why="payload, DF11 vertical"),
+    "J3": dict(ring=0.5, mouth=None, why="payload header, 2.54 mm vertical"),
+    "J5": dict(ring=0.5, mouth=None, why="Qwiic payload I2C, JST SH vertical"),
+    "J4": dict(ring=1.0, mouth=None, why="WDT_DISABLE shunt, removed for flight"),
+    "RF1": dict(ring=0.15, mouth="any", why="sub-GHz MMCX, vertical: the plug is narrower than the jack; cable off the edge"),
+    "RF2": dict(ring=0.15, mouth="any", why="2.4 GHz MMCX, vertical: the plug is narrower than the jack; cable off the edge"),
+    **{r: dict(_PICO, why=w) for r, w in (
+        ("J30", "RBF"), ("J8", "inhibit S1"), ("J29", "inhibit S2"), ("J15", "inhibit S3 low side"),
+        ("J1", "face"), ("J2", "face"), ("J6", "face"), ("J9", "face"), ("J11", "face"), ("J13", "face"),
+        ("J21", "heater harness"), ("J24", "deploy 2 harness"))},
+}
 
 
 def members(t):
@@ -274,9 +300,9 @@ def check(refs):
             seen[r] = t["name"]
     return sorted(r for r in refs if r not in seen and r not in FIXED and not r.startswith("FID"))
 
-ORDER = ["radio", "usb", "mag", "mcu", "buck5v", "buck3v3", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt",
-         "charger", "inh_solar", "coin", "deploy", "watchdog", "i2cmux", "swd", "qwiic", "tmp_bt11", "tmp_bt12", "tmp_bt13",
-         "tmp_bt14", "rtc", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ui"]
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt",
+         "charger", "inh_solar", "deploy", "watchdog", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt13",
+         "tmp_bt14", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ui"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")

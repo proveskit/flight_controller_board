@@ -1,7 +1,7 @@
 {
  "anchor": "BT1",
  "bbox": [
-  -11.96,
+  -11.26,
   -5.225,
   9.95,
   7.025
@@ -9,8 +9,8 @@
  "exits": [
   {
    "at": [
-    -3.51,
-    0.0
+    -3.58,
+    -0.59
    ],
    "edge": "N",
    "net": "Net-(BT1-+-Pad1)",
@@ -24,7 +24,7 @@
    ]
   }
  ],
- "fixed": false,
+ "fixed": true,
  "kind": null,
  "name": "coin",
  "parts": {
@@ -67,50 +67,50 @@
   },
   "C26": {
    "box": [
-    -11.96,
-    -0.51,
-    -10.04,
-    0.51
+    -11.26,
+    -3.21,
+    -10.24,
+    -1.29
    ],
    "pads": [
     [
      "1",
      "Net-(BT1-+-Pad1)",
-     -10.52,
-     0.0,
-     0.28,
-     0.31
+     -10.75,
+     -1.77,
+     0.31,
+     0.28
     ],
     [
      "2",
      "GND",
-     -11.48,
-     0.0,
-     0.28,
-     0.31
+     -10.75,
+     -2.73,
+     0.31,
+     0.28
     ]
    ],
-   "rot": 180,
-   "x": -11.0,
-   "y": 0.0
+   "rot": 90,
+   "x": -10.75,
+   "y": -2.25
   }
  },
  "rules": [
   {
-   "mm": 2.72,
+   "mm": 3.44,
    "ref": "C26",
    "rule": "",
    "target": "BT1.1"
   }
  ],
  "size": [
-  21.91,
+  21.21,
   12.25
  ],
  "source": [
   [
-   "-",
-   "RTC backup cell holder; microamp path, no layout rule"
+   "my1220",
+   "MY-1220-03 drawing MY-CP-0210 sheet 1: cell slides in at the curved end, stop flange at the chamfered end"
   ]
  ],
  "subsystem": "RTC"

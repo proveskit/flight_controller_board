@@ -18,3 +18,6 @@ python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 D=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K drc $D >/dev/null
 VALLEY=$(sed -n "s/^valley relief: //p" /tmp/hubcore_place.log)
 python3 $T/cradle_exclusions.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pro $D/drc.json $VALLEY
+# every hand-serviced part reachable (tiles.ACCESS); a failure fails the build
+$PY $T/access_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_access.log || { grep -E "^FAIL|^access check" /tmp/hubcore_access.log; exit 1; }
+grep "^access check" /tmp/hubcore_access.log

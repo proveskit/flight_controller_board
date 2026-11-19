@@ -68,11 +68,15 @@ class Board:
         return [p for o, nets in self.pads.items() if o != skip for p in nets.get(net, ())]
 
 
+def grow(box, m):
+    return (box[0] - m, box[1] - m, box[2] + m, box[3] + m)
+
+
 def tile_views(rec):
     """Per rotation: part boxes, exit points, inductor centres, victim points, bounding box (tile frame)."""
     views = {}
     for deg in (0, 90, 180, 270):
-        boxes = {r: rot_box(p["box"], deg) for r, p in rec["parts"].items()}
+        boxes = {r: rot_box(grow(p["box"], T.ACCESS.get(r, {}).get("ring", 0.0)), deg) for r, p in rec["parts"].items()}
         exits = [(e["net"], rot(e["at"][0], e["at"][1], deg)) for e in rec["exits"]]
         cen = {r: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for r, b in boxes.items()}
         emit = [(cen[r][0], cen[r][1], "L") for r in boxes if r.startswith("L")] + [(cen[r][0], cen[r][1], "I") for r in boxes if r in HIGH_I]
@@ -226,7 +230,7 @@ def adapt(board, name, t, G, NL, ideal, region, room=1.0):
     best = None
     for deg in (deg0, (deg0 + 90) % 360, (deg0 + 180) % 360, (deg0 + 270) % 360):
         box0 = posed(G[t["anchor"]], 0.0, 0.0, deg)[0]
-        h = t.get("halo", 0.0) + room     # leave the anchor some room for its first ring of parts
+        h = t.get("halo", 0.0) + room + T.ACCESS.get(t["anchor"], {}).get("ring", 0.0)   # room for its first ring of parts
         st = 0.5 if room else 0.25
         for ring in range(0, int(100 / st)):
             r = ring * st

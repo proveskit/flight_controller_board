@@ -51,23 +51,30 @@ def put(ref, x, y, rot=0, back=False):
     return bbox(f)
 
 
-def put_edge(ref, side, along, rot_map={"N": 180, "S": 0, "E": 90, "W": 270}):
-    """Edge parts whose mating side is the footprint's local -y (face connectors, Pico-Lock)."""
+OUT = {"N": (0, -1), "S": (0, 1), "E": (1, 0), "W": (-1, 0)}
+
+
+def put_edge(ref, side, along, inset=0.0):
+    """Turn the part's mouth (tiles.ACCESS) out through `side`, its outline `inset` mm inside that edge."""
     f = fps[ref]
-    f.SetOrientationDegrees(rot_map[side])
+    mx, my = _T.ACCESS[ref]["mouth"]
+    deg = next(d for d in (0, 90, 180, 270) if all(abs(a - b) < 1e-9 for a, b in zip(_rot(mx, my, d), OUT[side])))
+    f.SetOrientationDegrees(deg)
     l, t, r, bt = bbox(f)
     w, h = r - l, bt - t
     if side == "N":
-        return put(ref, along, Y0 + h / 2, rot_map[side])
+        return put(ref, along, Y0 + inset + h / 2, deg)
     if side == "S":
-        return put(ref, along, Y0 + S - h / 2, rot_map[side])
+        return put(ref, along, Y0 + S - inset - h / 2, deg)
     if side == "E":
-        return put(ref, X0 + S - w / 2, along, rot_map[side])
-    return put(ref, X0 + w / 2, along, rot_map[side])
+        return put(ref, X0 + S - inset - w / 2, along, deg)
+    return put(ref, X0 + inset + w / 2, along, deg)
 
 
 placed = []
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
+import tiles as _T  # noqa: E402
+from tilelib import rot as _rot, rot_box as _rot_box  # noqa: E402
 from slot_geom import geom  # noqa: E402
 _g = geom()
 NOTCH_W, NOTCH_IN, TIP = _g["notch_w"], _g["notch_in"], _g["tip"]
@@ -163,6 +170,21 @@ EDGE = [e for e in EDGE if e[0] in fps]
 for ref, side, along in EDGE:
     fixed(ref, put_edge(ref, side, along))
 
+# BT1 CR1220 holder: open end west, 1 mm inside the edge, so the cell slides in from the board edge (it reaches
+# the edge when seated). West strip below RF1: the north and south strips are full of connectors, and the
+# holder's chamfered end (narrowest, MY-1220-03) stops 0.6 mm short of the BT11 south tab slot.
+# Keep-outs follow the drawing, not the bounding box: body 13.2 mm wide, + tabs to +/-9.75 mm, chamfered end.
+put_edge("BT1", "W", Y0 + 71.0, inset=1.0)
+_o = fps["BT1"].GetPosition()
+_ox, _oy, _od = pcbnew.ToMM(_o.x), pcbnew.ToMM(_o.y), fps["BT1"].GetOrientationDegrees()
+for _lb in ((-6.6, -5.225, 6.6, 4.0), (-9.95, -2.29, 9.95, 2.29), (-5.1, 4.0, 5.1, 5.5), (-3.7, 5.5, 3.7, 7.0)):
+    _bx = _rot_box(_lb, _od)
+    _bx = (_ox + _bx[0], _oy + _bx[1], _ox + _bx[2], _oy + _bx[3])
+    if _lb[0] == -6.6:
+        fixed("BT1", _bx)
+    else:
+        obstacles.append(_bx)
+
 # --- modules: packed into their floor-plan blocks around the clip pins ---
 LR1121 = fps["U13"].GetValue().startswith("LoRa1121")
 if not LR1121:
@@ -192,10 +214,10 @@ def feed(pad, conn, sy, quiet=False):
         bx = px - (d - 1.23)
         if bx < rx + w / 2 + 0.6:
             break
-        box = (rx - w / 2 - 0.15, ry - h / 2 - 0.15, rx + w / 2 + 0.15, ry + h / 2 + 0.15)
         in_strip = rx + w / 2 - 0.2 <= CR_L - 0.2  # pad copper (bbox less its 0.2 mm pad margin) off the cradle
-        if in_strip and free(box) and free((rx + w / 2 + 0.15, ry - 0.5, bx, ry + 0.5)):
-            fixed(conn, put(conn, rx, ry), 0.15)
+        ring = _T.ACCESS[conn]["ring"]
+        if in_strip and free((rx - w / 2 - 0.15, ry - h / 2 - ring, rx + w / 2 + ring, ry + h / 2 + ring)) and free((rx + w / 2 + 0.15, ry - 0.5, bx, ry + 0.5)):
+            fixed(conn, put(conn, rx, ry), ring)
             path = [(px, py), (px, py + sy * 1.23), (bx, ry)]
             break
     if path is None:
@@ -230,8 +252,10 @@ def feed_wrap(pad, conn, quiet=False):
         ry = yt + k + 2.6 + 0.25 * j            # pad 5 below the 45-degree leg, ground pins clear of the run
         box = (rx - w / 2 - 0.15, ry - h / 2 - 0.15, rx + w / 2 + 0.15, ry + h / 2 + 0.15)
         run = (rx + k - 0.5, yt - 0.5, ml, yt + 0.5)
-        if free(box) and free(run) and box[1] > yt + 0.5:
-            fixed(conn, put(conn, rx, ry), 0.15)
+        ring = _T.ACCESS[conn]["ring"]
+        ringbox = (rx - w / 2 - 0.15, ry - h / 2 - ring, rx + w / 2 + ring, ry + h / 2 + ring)
+        if free(ringbox) and free(run) and box[1] > yt + 0.5:
+            fixed(conn, put(conn, rx, ry), ring)
             c5 = next(p for p in fps[conn].Pads() if p.GetNumber() == "5")
             cx5, cy5 = pcbnew.ToMM(c5.GetPosition().x), pcbnew.ToMM(c5.GetPosition().y)
             path = [(px, py), (px, py - 1.23), (px - 0.3, yt), (cx5 + k, yt), (cx5, yt + k), (cx5, cy5)]
@@ -257,7 +281,7 @@ if LR1121:
         raise SystemExit("no LoRa1121F33 rotation puts the antenna end west")
     _l, _t, _r_, _b = bbox(fps["U13"])
     _w, _h = _r_ - _l, _b - _t
-    BX0, BY0, BX1, BY1 = X0 + 5.2, Y0 + 37.0, X0 + 50.0, Y0 + 84.0
+    BX0, BY0, BX1, BY1 = X0 + 5.2, Y0 + 33.0, X0 + 50.0, Y0 + 84.0
     plen = lambda pth: sum(((xb - xa) ** 2 + (yb - ya) ** 2) ** 0.5 for (xa, ya), (xb, yb) in zip(pth, pth[1:])) if pth else 0  # noqa: E731
 
     def try_at(x, y):
@@ -326,7 +350,7 @@ VALLEY_RELIEF = []
 for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
     for strip in STRIPS:
         fps[ref].SetOrientationDegrees(0)
-        if pack_one(ref, strip, step=0.25, quiet=True):
+        if pack_one(ref, strip, step=0.25, quiet=True, m=_T.ACCESS.get(ref, {}).get("ring", 0.0)):
             break
     else:
         # No strip room: sit the pin rows over a valley between two cells (pins clear the cell bodies there)
@@ -340,7 +364,8 @@ for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
                 if w > 8.6 + 1.0:
                     continue
                 # block exactly as wide as the part, so the pin rows sit centred on the valley line (review L12)
-                if pack_one(ref, (vx - w / 2, CR_T + 2.0, vx + w / 2 + 0.01, CR_B - 2.0), rots=(rot,), step=0.25, quiet=True):
+                if pack_one(ref, (vx - w / 2, CR_T + 2.0, vx + w / 2 + 0.01, CR_B - 2.0), rots=(rot,), step=0.25, quiet=True,
+                            m=_T.ACCESS.get(ref, {}).get("ring", 0.0)):
                     VALLEY_RELIEF.append(ref)
                     done = True
                     break
@@ -423,7 +448,6 @@ def _apply(ref, x, y, deg):
 
 
 _poses, _lost = tile_place.run(fps, _G, Netlist(NETLIST), obstacles, [RF_PATH, RF2_PATH], TILES_DIR, _apply)
-import tiles as _T  # noqa: E402
 _tiled = {r for t in _T.TILES for r in _T.members(t)} - set(_lost)
 for _r in sorted(_tiled - fixed_refs):
     obstacles.append(bbox(fps[_r]))
@@ -446,10 +470,11 @@ for name, (bx0, by0, bx1, by1), pred in BLOCKS:
             while y + h <= by1 and not done:
                 x = bx0
                 while x + w <= bx1:
-                    box = (x, y, x + w, y + h)
-                    if free(box):
+                    m = _T.ACCESS.get(ref, {}).get("ring", 0.0)
+                    if free((x - m, y - m, x + w + m, y + h + m)):
                         put(ref, x + w / 2, y + h / 2, rot)
-                        obstacles.append(bbox(f))
+                        l, t, r, bt = bbox(f)
+                        obstacles.append((l - m, t - m, r + m, bt + m))
                         done = True
                         break
                     x += step
