@@ -3705,6 +3705,232 @@
 		)
 		(embedded_fonts no)
 	)
+		(symbol "Diode:BAV70"
+		(pin_names
+			(hide yes)
+		)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(duplicate_pin_numbers_are_jumpers no)
+		(property "Reference" "D"
+			(at 0.635 -2.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "BAV70"
+			(at 0 2.54 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://assets.nexperia.com/documents/data-sheet/BAV70_SER.pdf"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Dual 100V 215mA high-speed switching diodes, common cathode, SOT-23"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_keywords" "diode"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "ki_fp_filters" "SOT?23*"
+			(at 0 0 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(symbol "BAV70_0_1"
+			(polyline
+				(pts
+					(xy -3.81 1.27) (xy -1.27 0) (xy -3.81 -1.27) (xy -3.81 1.27) (xy -3.81 1.27) (xy -3.81 1.27)
+				)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy -3.81 0) (xy 3.81 0)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy -1.27 -1.27) (xy -1.27 1.27) (xy -1.27 1.27)
+				)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 0 0) (xy 0 -2.54)
+				)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(circle
+				(center 0 0)
+				(radius 0.254)
+				(stroke
+					(width 0)
+					(type default)
+				)
+				(fill
+					(type outline)
+				)
+			)
+			(polyline
+				(pts
+					(xy 1.27 -1.27) (xy 1.27 1.27) (xy 1.27 1.27)
+				)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(polyline
+				(pts
+					(xy 3.81 -1.27) (xy 1.27 0) (xy 3.81 1.27) (xy 3.81 -1.27) (xy 3.81 -1.27) (xy 3.81 -1.27)
+				)
+				(stroke
+					(width 0.254)
+					(type default)
+				)
+				(fill
+					(type none)
+				)
+			)
+			(pin passive line
+				(at -7.62 0 0)
+				(length 3.81)
+				(name "A"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "1"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 7.62 0 180)
+				(length 3.81)
+				(name "A"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "2"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+			(pin passive line
+				(at 0 -5.08 90)
+				(length 2.54)
+				(name "K"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+				(number "3"
+					(effects
+						(font
+							(size 1.27 1.27)
+						)
+					)
+				)
+			)
+		)
+		(embedded_fonts no)
+	)
 	)
 	(text "Pack (2S2P 18650), fuses and protector"
 		(exclude_from_sim no)
@@ -7460,7 +7686,7 @@
 			)
 		)
 	)
-	(text "U31 must be R5460N208AA (not N233AF).\nTMP112: U32 0x48 over BT11, U33 0x49 over BT12, U34 0x4A over BT13, U35 0x4B over BT14.\nCell holders on the back side. Polarity: silk + and - at every holder; the + end is the single 2.4 mm peg hole.\nDir_Chrg_In is raw battery + after F5, upstream of every inhibit.\n\nInhibit topology: three independent inhibits, each a back-to-back FET pair on its own switch.\nAny one open switch blocks both discharge and charge:\nJ8 -> Q1+Q2 (high side), J29 -> Q37+Q38 (high side), J15 -> Q41+Q3 (low side).\nJ30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nSolar: VSOLAR -> Q4 (J8) -> Q39 (J29) -> Q40 (J15) -> VSOLAR_INH, sources toward the panel.\nUSB VBUS (D15) can feed VBUSP on the bench; the J8 and J29 pairs block it from the cells.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Under 1 mA per pin.\nProof: tools/inhibit_walk.py walks the netlist for every single open switch."
+	(text "U31 must be R5460N208AA (not N233AF).\nTMP112: U32 0x48 over BT11, U33 0x49 over BT12, U34 0x4A over BT13, U35 0x4B over BT14.\nCell holders on the back side. Polarity: silk + and - at every holder; the + end is the single 2.4 mm peg hole.\nDir_Chrg_In is raw battery + after F5, upstream of every inhibit.\n\nInhibit topology: three independent inhibits, each a back-to-back FET pair on its own switch.\nAny one open switch blocks both discharge and charge:\nJ8 -> Q1+Q2 (high side), J29 -> Q37+Q38 (high side), J15 -> Q41+Q3 (low side).\nJ30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nSolar: VSOLAR -> Q4 (J8) -> Q39 (J29) -> Q40 (J15) -> VSOLAR_INH, sources toward the panel.\nUSB VBUS (D15) can feed VBUSP on the bench; the J8 and J29 pairs block it from the cells.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Under 1 mA per pin.\nGate bias: D20 ORs the battery (Dir_Chrg_In, R133) and the panel bus (VSOLAR, R161) into RBF_IN.\nA lit panel then closes the inhibits and recharges the pack after U31 has tripped on undervoltage:\npanel bias returns PACK- -> Q3 body diode -> GND, charge returns through the Q5 body diode (R5460 p9).\nThe bias still passes J30 and each switch, so any one open switch blocks as before.\nD20 must be a low-leakage switching diode (BAV70), not a Schottky. R133 and R161 stay on the anode side:\none shorted diode leaves 20k between panel and cells. INH_EN reaches 0.77 x (VSOLAR - 0.6 V): 16.5 V at 22 V,\ninside the 20 V gate rating of Q3, Q41 and the 2N7002 drivers.\nProof: tools/inhibit_walk.py walks the netlist for every single open switch, with U31 normal and tripped."
 		(exclude_from_sim no)
 		(at 228.6 203.2 0)
 		(effects
@@ -10609,26 +10835,6 @@
 		)
 		(uuid "2caa460d-8dd4-5e06-9094-03f426d5d937")
 	)
-	(label "RBF_IN"
-		(at 57.15 152.4 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left bottom)
-		)
-		(uuid "e4456e14-fafd-514b-8b31-6c2bc97f947c")
-	)
-	(wire
-		(pts
-			(xy 54.61 152.4) (xy 68.58 152.4)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "af25362e-af2b-50c3-b31e-c48aaf0c1011")
-	)
 	(wire
 		(pts
 			(xy 43.18 152.4) (xy 46.99 152.4)
@@ -12912,6 +13118,232 @@
 			(type default)
 		)
 		(uuid "58bf6bc2-cf60-5539-8015-089510da868e")
+	)
+	(global_label "VSOLAR"
+		(shape bidirectional)
+		(at 92.71 147.32 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "12d17201-7c85-40af-b285-826adb398ad7")
+	)
+	(wire
+		(pts
+			(xy 90.17 147.32) (xy 92.71 147.32)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "31c4544a-6c9a-4d1a-93ad-14ec1510e4d6")
+	)
+	(label "BIAS_SOL"
+		(at 70.485 147.32 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "b0f01ec2-1392-4be8-9f6e-b3dc8d0b0ae4")
+	)
+	(wire
+		(pts
+			(xy 69.85 147.32) (xy 82.55 147.32)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "b2a16371-9c8e-42f2-aec6-e36f8c70e0da")
+	)
+	(label "RBF_IN"
+		(at 62.53 152.4 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "de5d42de-11f4-4e67-b2f1-57f5ff223813")
+	)
+	(wire
+		(pts
+			(xy 62.23 152.4) (xy 68.58 152.4)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0f64fe6f-e21e-4751-8a86-05fa130224b9")
+	)
+	(label "BIAS_BAT"
+		(at 54.61 151.13 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "d07a5084-dd50-4ae6-9762-ab84ec1f37e4")
+	)
+	(wire
+		(pts
+			(xy 54.61 152.4) (xy 54.61 147.32)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "25cd055a-b90d-4643-8b22-c292e4b92235")
+	)
+	(symbol
+		(lib_id "Device:R")
+		(at 86.36 147.32 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f7fa6adf-ba59-41da-8f48-7ef0e912222d")
+		(property "Reference" "R161"
+			(at 86.36 142.875 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "10k"
+			(at 86.36 144.78 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 86.36 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 86.36 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1% 0402"
+			(at 86.36 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "117bc6b7-7528-4e95-bf30-2f5e5bafbc87")
+		)
+		(pin "2"
+			(uuid "a0b20971-cf89-49fc-ad27-9007b50ad474")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "R161")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Diode:BAV70")
+		(at 62.23 147.32 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "793818b2-a048-42e5-a164-caa4ffe0125d")
+		(property "Reference" "D20"
+			(at 62.23 142.24 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "BAV70"
+			(at 62.23 144.145 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+			(at 62.23 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 62.23 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Dual switching diode, common cathode, 100 V, 500 nA at 80 V (Nexperia BAV70,215)"
+			(at 62.23 147.32 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "aaa41a53-84bd-4c91-af90-d0fd72a1f63b")
+		)
+		(pin "2"
+			(uuid "8a9ffdb1-2162-4c4e-be08-70889f4c3c05")
+		)
+		(pin "3"
+			(uuid "c697b381-07f8-42b4-abf2-fcaf4daaadd6")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "D20")
+					(unit 1)
+				)
+			)
+		)
 	)
 	(embedded_fonts no)
 )
