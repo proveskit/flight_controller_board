@@ -7686,7 +7686,7 @@
 			)
 		)
 	)
-	(text "U31 must be R5460N208AA (not N233AF).\nTMP112: U32 0x48 over BT11, U33 0x49 over BT12, U34 0x4A over BT13, U35 0x4B over BT14.\nCell holders on the back side. Polarity: silk + and - at every holder; the + end is the single 2.4 mm peg hole.\nDir_Chrg_In is raw battery + after F5, upstream of every inhibit.\n\nInhibit topology: three independent inhibits, each a back-to-back FET pair on its own switch.\nAny one open switch blocks both discharge and charge:\nJ8 -> Q1+Q2 (high side), J29 -> Q37+Q38 (high side), J15 -> Q41+Q3 (low side).\nJ30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nSolar: VSOLAR -> Q4 (J8) -> Q39 (J29) -> Q40 (J15) -> VSOLAR_INH, sources toward the panel.\nUSB VBUS (D15) can feed VBUSP on the bench; the J8 and J29 pairs block it from the cells.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Under 1 mA per pin.\nGate bias: D20 ORs the battery (Dir_Chrg_In, R133) and the panel bus (VSOLAR, R161) into RBF_IN.\nA lit panel then closes the inhibits and recharges the pack after U31 has tripped on undervoltage:\npanel bias returns PACK- -> Q3 body diode -> GND, charge returns through the Q5 body diode (R5460 p9).\nThe bias still passes J30 and each switch, so any one open switch blocks as before.\nD20 must be a low-leakage switching diode (BAV70), not a Schottky. R133 and R161 stay on the anode side:\none shorted diode leaves 20k between panel and cells. INH_EN reaches 0.77 x (VSOLAR - 0.6 V): 16.5 V at 22 V,\ninside the 20 V gate rating of Q3, Q41 and the 2N7002 drivers.\nProof: tools/inhibit_walk.py walks the netlist for every single open switch, with U31 normal and tripped."
+	(text "U31 must be R5460N208AA (not N233AF).\nTMP112: U32 0x48 over BT11, U33 0x49 over BT12, U34 0x4A over BT13, U35 0x4B over BT14.\nCell holders on the back side. Polarity: silk + and - at every holder; the + end is the single 2.4 mm peg hole.\nDir_Chrg_In is raw battery + after F5, upstream of every inhibit.\n\nInhibit topology: three independent inhibits, each a back-to-back FET pair on its own switch.\nAny one open switch blocks both discharge and charge:\nJ8 -> Q1+Q2 (high side), J29 -> Q37+Q38 (high side), J15 -> Q41+Q3 (low side).\nJ30 RBF is in series with the common switch feed: RBF out = every inhibit off.\nSolar: VSOLAR -> Q4 (J8) -> Q39 (J29) -> Q40 (J15) -> VSOLAR_INH, sources toward the panel.\nUSB VBUS (D15) can feed VBUSP on the bench; the J8 and J29 pairs block it from the cells.\nSwitches are normally closed foot switches: pressed (stowed) = open = inhibited. Under 1 mA per pin.\nGate bias: D20 ORs the battery (Dir_Chrg_In, R133) and the panel bus (VSOLAR, R161) into RBF_IN.\nA lit panel then closes the inhibits and recharges the pack after U31 has tripped on undervoltage:\npanel bias returns PACK- -> Q3 body diode -> GND, charge returns through the Q5 body diode (R5460 p9).\nThe bias still passes J30 and each switch, so any one open switch blocks as before.\nD20 must be a low-leakage switching diode (BAV70), not a Schottky. R133 and R161 stay on the anode side:\none shorted diode leaves 20k between panel and cells. INH_EN reaches 0.77 x (VSOLAR - 0.6 V): 16.5 V at 22 V,\nat the 20 V gate rating of Q3, Q41 (AON7400A) and the 2N7002 drivers, so D21 (BZT52C12, SW_COM to PACK-)\nclamps every inhibit gate near 12 V: 0.94 mA at a 22 V panel, off on battery bias. Requirement: no inhibit\ngate may exceed 15 V for any panel voltage up to the 24.4 V TVS breakdown.\nProof: tools/inhibit_walk.py walks the netlist for every single open switch, with U31 normal and tripped."
 		(exclude_from_sim no)
 		(at 228.6 203.2 0)
 		(effects
@@ -13340,6 +13340,120 @@
 			(project "FC_V3.2_Hub_Core"
 				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
 					(reference "D20")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "PACK-"
+		(at 55.88 176.53 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "98e9d3e3-6425-42fd-81c6-ac9a26adeae2")
+	)
+	(wire
+		(pts
+			(xy 55.88 173.99) (xy 55.88 176.53)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a67ade27-3047-4109-a3e1-77022246afea")
+	)
+	(label "SW_COM"
+		(at 55.88 163.83 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "426e8ea3-eca0-4b1f-afbe-fc101d270028")
+	)
+	(wire
+		(pts
+			(xy 55.88 166.37) (xy 55.88 163.83)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "ceb974e2-03d3-4813-82b3-fd0e7477aa98")
+	)
+	(symbol
+		(lib_id "Device:D_Zener")
+		(at 55.88 170.18 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "ed6ed090-6108-44ec-a19c-7b50218f60b0")
+		(property "Reference" "D21"
+			(at 52.14 169.13 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "BZT52C12"
+			(at 49.2 171.23 90)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Diode_SMD:D_SOD-123"
+			(at 55.88 170.18 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Datasheet" ""
+			(at 55.88 170.18 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Description" ""
+			(at 55.88 170.18 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(pin "1"
+			(uuid "c5a0db1b-6975-463c-8bbf-ac613be279b3")
+		)
+		(pin "2"
+			(uuid "9fb5d6c1-8956-44ec-ac99-9d553c757ac0")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/68cc54de-2644-4e9e-804d-ee4bf98ddd31"
+					(reference "D21")
 					(unit 1)
 				)
 			)
