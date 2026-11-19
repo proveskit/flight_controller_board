@@ -18,12 +18,13 @@ if os.environ.get("HUBCORE_RADIO") == "LR1121":  # variant E: one LoRa1121F33 (4
     LCSC.update({"U6": "C485918", "Q37": "C431196", "Q38": "C431196", "Q41": "C85734",
                  "Q39": "C141567", "Q40": "C141567", "D17": "C173429", "D18": "C173429",
                  "U36": "C7519",  # U36 ST USBLC6-2SC6 USB ESD array
-                 "IC3": "C5366550",
-                 "C114": "C1525", "R83": "C25962", "R84": "C25962"})  # Review 2: VBACKUP cap, U25 RILIM 24.9k 0603  # RV-3032-C7 2.5 ppm TA QA (RV-3028-C7 stock gone, 2026-11)
-_chg = os.path.join(os.path.dirname(os.path.abspath(__file__)), "charger_lcsc.json")
-if os.path.exists(_chg):  # BQ25798 charger block (charger_bq25798.py): every part's LCSC by ref
-    import json
-    LCSC.update(json.load(open(_chg)))
+                 "IC3": "C5366550",  # RV-3032-C7 2.5 ppm TA QA (RV-3028-C7 stock gone, 2026-11)
+                 "C114": "C1525", "R83": "C25962", "R84": "C25962"})  # Review 2: VBACKUP cap, U25 RILIM 24.9k 0603
+for _f in ("charger_lcsc.json", "inhibit_bias_lcsc.json"):  # charger_bq25798.py, inhibit_bias_or.py: LCSC by ref
+    _chg = os.path.join(os.path.dirname(os.path.abspath(__file__)), _f)
+    if os.path.exists(_chg):
+        import json
+        LCSC.update(json.load(open(_chg)))
 BYVAL = {("12pF", "C_0402_1005Metric"): "C1547", ("10pF", "C_0402_1005Metric"): "C32949",
          ("4.7uF", "C_0402_1005Metric"): "C23733", ("1uF", "C_0402_1005Metric"): "C52923",("2N7002", "SOT-23"): "C8545", ("100nF", "C_0402_1005Metric"): "C1525", ("10k", "R_0402_1005Metric"): "C25744",
          ("100k", "R_0402_1005Metric"): "C25741", ("1k", "R_0402_1005Metric"): "C11702", ("330", "R_0402_1005Metric"): "C25104",
