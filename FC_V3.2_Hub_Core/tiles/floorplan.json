@@ -1,368 +1,5 @@
 {
  "adapted": {
-  "charger": {
-   "rot": 90,
-   "rules": [
-    {
-     "mm": 1.53,
-     "ref": "C99",
-     "rule": "0.1 uF small cap on top of the IC at PMID/GND, short traces (p139 item 1)",
-     "target": "U37.29"
-    },
-    {
-     "mm": 1.55,
-     "ref": "C106",
-     "rule": "0.1 uF at SYS/GND on the IC's layer (p139 item 1)",
-     "target": "U37.25"
-    },
-    {
-     "mm": 3.29,
-     "ref": "C100",
-     "rule": "one 10 uF bulk in parallel with the PMID 0.1 uF (p139 item 1)",
-     "target": "U37.29"
-    },
-    {
-     "mm": 2.89,
-     "ref": "C107",
-     "rule": "one 10 uF bulk in parallel with the SYS 0.1 uF (p139 item 1)",
-     "target": "U37.25"
-    },
-    {
-     "mm": 8.01,
-     "ref": "L1",
-     "rule": "inductor between SW1 and SW2, minimum switch-node copper (p139 item 2)",
-     "target": "U37.28"
-    },
-    {
-     "mm": 1.36,
-     "ref": "C103",
-     "rule": "BTST1 47 nF between BTST1 and SW1 (Table 5-1 p4, p139 item 2)",
-     "target": "U37.4"
-    },
-    {
-     "mm": 1.64,
-     "ref": "C104",
-     "rule": "BTST2 47 nF between BTST2 and SW2 (Table 5-1 p5, p139 item 2)",
-     "target": "U37.19"
-    },
-    {
-     "mm": 3.64,
-     "ref": "C105",
-     "rule": "REGN 4.7 uF close to the pin, short trace (p139 item 3)",
-     "target": "U37.5"
-    },
-    {
-     "mm": 2.19,
-     "ref": "C97",
-     "rule": "0.1 uF close to the VBUS pin (p139 item 4)",
-     "target": "U37.2"
-    },
-    {
-     "mm": 4.05,
-     "ref": "C40",
-     "rule": "VBUS 10 uF bulk may sit further away (p139 item 4)",
-     "target": "U37.2"
-    },
-    {
-     "mm": 4.64,
-     "ref": "C98",
-     "rule": "",
-     "target": "U37.2"
-    },
-    {
-     "mm": 5.16,
-     "ref": "D19",
-     "rule": "input TVS at the VBUS capacitors",
-     "target": "C40.1"
-    },
-    {
-     "mm": 4.91,
-     "ref": "C42",
-     "rule": "BAT 10 uF close to BAT and GND (p139 item 5)",
-     "target": "U37.22"
-    },
-    {
-     "mm": 5.78,
-     "ref": "C112",
-     "rule": "",
-     "target": "U37.22"
-    },
-    {
-     "mm": 8.5,
-     "ref": "C101",
-     "rule": "",
-     "target": "U37.29"
-    },
-    {
-     "mm": 7.94,
-     "ref": "C102",
-     "rule": "",
-     "target": "U37.29"
-    },
-    {
-     "mm": 9.66,
-     "ref": "C108",
-     "rule": "",
-     "target": "U37.25"
-    },
-    {
-     "mm": 9.42,
-     "ref": "C109",
-     "rule": "",
-     "target": "U37.25"
-    },
-    {
-     "mm": 11.08,
-     "ref": "C110",
-     "rule": "",
-     "target": "U37.25"
-    },
-    {
-     "mm": 13.96,
-     "ref": "C111",
-     "rule": "",
-     "target": "U37.25"
-    },
-    {
-     "mm": 9.32,
-     "ref": "R160",
-     "rule": "BATP and TS traces away from SW1/SW2 (p139 item 7)",
-     "target": "U37.18"
-    },
-    {
-     "mm": 8.7,
-     "ref": "R158",
-     "rule": "TS divider away from the switch nodes (p139 item 7)",
-     "target": "U37.16"
-    },
-    {
-     "mm": 10.47,
-     "ref": "R159",
-     "rule": "",
-     "target": "U37.16"
-    },
-    {
-     "mm": 9.5,
-     "ref": "R157",
-     "rule": "PROG resistor at the pin (Table 5-1 p5)",
-     "target": "U37.20"
-    },
-    {
-     "mm": 9.35,
-     "ref": "R155",
-     "rule": "",
-     "target": "U37.17"
-    },
-    {
-     "mm": 10.41,
-     "ref": "R156",
-     "rule": "",
-     "target": "U37.17"
-    },
-    {
-     "mm": 8.9,
-     "ref": "C113",
-     "rule": "SDRV 1 nF to GND, no ship FET (Table 5-1 p5)",
-     "target": "U37.24"
-    },
-    {
-     "mm": 9.14,
-     "ref": "R154",
-     "rule": "",
-     "target": "U37.13"
-    },
-    {
-     "mm": 10.14,
-     "ref": "R153",
-     "rule": "",
-     "target": "U37.21"
-    },
-    {
-     "mm": 8.91,
-     "ref": "R70",
-     "rule": "",
-     "target": "U37.1"
-    },
-    {
-     "mm": 17.14,
-     "ref": "R108",
-     "rule": "solar shunt in line ahead of the charger input",
-     "target": "U37.2"
-    },
-    {
-     "mm": 4.93,
-     "ref": "U8",
-     "rule": "INA219 next to its shunt, Kelvin pair to IN+/IN- (INA219 11.1 p27)",
-     "target": "R108.1"
-    },
-    {
-     "mm": 1.56,
-     "ref": "C29",
-     "rule": "bypass capacitor at VS/GND (INA219 p27)",
-     "target": "U8.4"
-    }
-   ],
-   "size": [
-    26.12,
-    32.59
-   ],
-   "x": 52.843,
-   "y": 19.343
-  },
-  "deploy": {
-   "rot": 90,
-   "rules": [
-    {
-     "mm": 1.88,
-     "ref": "C54",
-     "rule": "output capacitor at the OUT pins",
-     "target": "U6.27"
-    },
-    {
-     "mm": 1.88,
-     "ref": "C57",
-     "rule": "",
-     "target": "U6.17"
-    },
-    {
-     "mm": 1.65,
-     "ref": "C58",
-     "rule": "",
-     "target": "U6.15"
-    },
-    {
-     "mm": 2.16,
-     "ref": "R102",
-     "rule": "CL resistor at the pin, return to device GND (p19)",
-     "target": "U6.11"
-    },
-    {
-     "mm": 2.02,
-     "ref": "R101",
-     "rule": "",
-     "target": "U6.14"
-    },
-    {
-     "mm": 1.62,
-     "ref": "R104",
-     "rule": "",
-     "target": "U6.3"
-    },
-    {
-     "mm": 1.63,
-     "ref": "R103",
-     "rule": "",
-     "target": "U6.5"
-    },
-    {
-     "mm": 1.78,
-     "ref": "R100",
-     "rule": "",
-     "target": "U6.6"
-    },
-    {
-     "mm": 7.85,
-     "ref": "U25",
-     "rule": "TPS2HB50 VOUT1 feeds TPS4H160 VS: outputs face the VS pins",
-     "target": "U6.21"
-    },
-    {
-     "mm": 2.09,
-     "ref": "R84",
-     "rule": "RILIM directly at ILIM1/ILIM2 (TPS2HB50 p45)",
-     "target": "U25.5"
-    },
-    {
-     "mm": 2.13,
-     "ref": "R83",
-     "rule": "RILIM directly at the pin",
-     "target": "U25.12"
-    },
-    {
-     "mm": 5.66,
-     "ref": "R81",
-     "rule": "",
-     "target": "U25.2"
-    },
-    {
-     "mm": 4.76,
-     "ref": "R54",
-     "rule": "",
-     "target": "U25.3"
-    },
-    {
-     "mm": 4.74,
-     "ref": "R85",
-     "rule": "",
-     "target": "U25.14"
-    },
-    {
-     "mm": 3.36,
-     "ref": "R82",
-     "rule": "",
-     "target": "U25.15"
-    },
-    {
-     "mm": 9.98,
-     "ref": "R55",
-     "rule": "",
-     "target": "U25.16"
-    }
-   ],
-   "size": [
-    24.8,
-    19.26
-   ],
-   "x": 75.612,
-   "y": 24.612
-  },
-  "fsw0": {
-   "rot": 270,
-   "rules": [
-    {
-     "mm": 1.3,
-     "ref": "C38",
-     "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
-     "target": "U19.1"
-    },
-    {
-     "mm": 2.68,
-     "ref": "R46",
-     "rule": "RLIM traces as short as possible (p10)",
-     "target": "U19.5"
-    },
-    {
-     "mm": 1.3,
-     "ref": "C44",
-     "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
-     "target": "U19.6"
-    },
-    {
-     "mm": 1.57,
-     "ref": "R67",
-     "rule": "",
-     "target": "U19.3"
-    },
-    {
-     "mm": 6.25,
-     "ref": "R44",
-     "rule": "",
-     "target": "C44.1"
-    },
-    {
-     "mm": 4.88,
-     "ref": "R62",
-     "rule": "",
-     "target": "C44.1"
-    }
-   ],
-   "size": [
-    9.51,
-    8.04
-   ],
-   "x": 71.003,
-   "y": 62.153
-  },
   "fsw1": {
    "rot": 270,
    "rules": [
@@ -373,242 +10,230 @@
      "target": "U21.1"
     },
     {
-     "mm": 1.56,
+     "mm": 1.58,
      "ref": "R51",
      "rule": "RLIM traces as short as possible (p10)",
      "target": "U21.5"
     },
     {
-     "mm": 4.19,
+     "mm": 1.62,
      "ref": "C48",
      "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
      "target": "U21.6"
     },
     {
-     "mm": 2.8,
+     "mm": 2.78,
      "ref": "R68",
      "rule": "",
      "target": "U21.3"
     },
     {
-     "mm": 3.0,
+     "mm": 1.97,
      "ref": "R45",
      "rule": "",
      "target": "C48.1"
     },
     {
-     "mm": 3.75,
+     "mm": 1.25,
      "ref": "R61",
      "rule": "",
      "target": "C48.1"
     }
    ],
    "size": [
-    4.23,
-    12.01
+    7.79,
+    6.54
    ],
-   "x": 28.003,
-   "y": 30.103
-  },
-  "fsw2": {
-   "rot": 0,
-   "rules": [
-    {
-     "mm": 1.55,
-     "ref": "C49",
-     "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
-     "target": "U22.1"
-    },
-    {
-     "mm": 2.75,
-     "ref": "R47",
-     "rule": "RLIM traces as short as possible (p10)",
-     "target": "U22.5"
-    },
-    {
-     "mm": 4.54,
-     "ref": "C51",
-     "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
-     "target": "U22.6"
-    },
-    {
-     "mm": 7.31,
-     "ref": "R76",
-     "rule": "",
-     "target": "U22.3"
-    },
-    {
-     "mm": 2.03,
-     "ref": "R53",
-     "rule": "",
-     "target": "C51.1"
-    },
-    {
-     "mm": 7.66,
-     "ref": "R60",
-     "rule": "",
-     "target": "C51.1"
-    }
-   ],
-   "size": [
-    8.75,
-    11.38
-   ],
-   "x": 4.103,
-   "y": 27.503
+   "x": 79.503,
+   "y": 20.103
   },
   "fsw3": {
-   "rot": 180,
+   "rot": 90,
    "rules": [
     {
-     "mm": 1.58,
+     "mm": 1.3,
      "ref": "C53",
      "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
      "target": "U24.1"
     },
     {
-     "mm": 2.75,
+     "mm": 1.65,
      "ref": "R49",
      "rule": "RLIM traces as short as possible (p10)",
      "target": "U24.5"
     },
     {
-     "mm": 3.91,
+     "mm": 3.48,
      "ref": "C55",
      "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
      "target": "U24.6"
     },
     {
-     "mm": 3.75,
+     "mm": 4.98,
      "ref": "R78",
      "rule": "",
      "target": "U24.3"
     },
     {
-     "mm": 2.99,
+     "mm": 1.01,
      "ref": "R56",
      "rule": "",
      "target": "C55.1"
     },
     {
-     "mm": 5.49,
+     "mm": 1.97,
      "ref": "R59",
      "rule": "",
      "target": "C55.1"
     }
    ],
    "size": [
-    8.74,
-    9.18
+    7.3,
+    10.3
    ],
-   "x": 55.503,
-   "y": 75.503
+   "x": 65.503,
+   "y": 81.253
   },
   "fsw4": {
-   "rot": 90,
+   "rot": 270,
    "rules": [
     {
-     "mm": 2.35,
+     "mm": 1.69,
      "ref": "C50",
      "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
      "target": "U23.1"
     },
     {
-     "mm": 1.65,
+     "mm": 1.58,
      "ref": "R48",
      "rule": "RLIM traces as short as possible (p10)",
      "target": "U23.5"
     },
     {
-     "mm": 3.05,
+     "mm": 3.12,
      "ref": "C52",
      "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
      "target": "U23.6"
     },
     {
-     "mm": 14.21,
+     "mm": 4.94,
      "ref": "R77",
      "rule": "",
      "target": "U23.3"
     },
     {
-     "mm": 2.23,
+     "mm": 1.93,
      "ref": "R57",
      "rule": "",
      "target": "C52.1"
     },
     {
-     "mm": 2.99,
+     "mm": 2.73,
      "ref": "R58",
      "rule": "",
      "target": "C52.1"
     }
    ],
    "size": [
-    17.3,
-    11.94
+    6.54,
+    9.98
    ],
-   "x": 27.253,
-   "y": 9.853
+   "x": 63.503,
+   "y": 10.853
   },
   "fsw5": {
-   "rot": 180,
+   "rot": 0,
    "rules": [
     {
-     "mm": 1.3,
+     "mm": 1.68,
      "ref": "C59",
      "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
      "target": "U27.1"
     },
     {
-     "mm": 1.58,
+     "mm": 2.11,
      "ref": "R86",
      "rule": "RLIM traces as short as possible (p10)",
      "target": "U27.5"
     },
     {
-     "mm": 1.57,
+     "mm": 1.62,
      "ref": "C60",
      "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
      "target": "U27.6"
     },
     {
-     "mm": 5.7,
+     "mm": 2.05,
      "ref": "R87",
      "rule": "",
      "target": "U27.3"
     },
     {
-     "mm": 1.97,
+     "mm": 2.16,
      "ref": "R72",
      "rule": "",
      "target": "C60.1"
     },
     {
-     "mm": 3.26,
+     "mm": 5.23,
      "ref": "R73",
      "rule": "",
      "target": "C60.1"
     }
    ],
    "size": [
-    4.74,
-    8.74
+    10.51,
+    8.29
    ],
-   "x": 80.003,
-   "y": 70.403
+   "x": 69.503,
+   "y": 44.403
   },
-  "i2cmux": {
-   "rot": 180,
+  "fswp": {
+   "rot": 270,
    "rules": [
     {
-     "mm": 1.71,
+     "mm": 1.58,
+     "ref": "C79",
+     "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
+     "target": "U29.1"
+    },
+    {
+     "mm": 1.58,
+     "ref": "R50",
+     "rule": "RLIM traces as short as possible (p10)",
+     "target": "U29.5"
+    },
+    {
+     "mm": 1.82,
+     "ref": "C80",
+     "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
+     "target": "U29.6"
+    },
+    {
+     "mm": 5.63,
+     "ref": "R79",
+     "rule": "",
+     "target": "U29.3"
+    }
+   ],
+   "size": [
+    4.97,
+    8.73
+   ],
+   "x": 41.862,
+   "y": 59.612
+  },
+  "i2cmux": {
+   "rot": 270,
+   "rules": [
+    {
+     "mm": 1.91,
      "ref": "C43",
      "rule": "bypass capacitor at VCC (p24)",
      "target": "U3.24"
     },
     {
-     "mm": 1.89,
+     "mm": 3.03,
      "ref": "R15",
      "rule": "",
      "target": "U3.3"
@@ -626,47 +251,113 @@
      "target": "U3.14"
     },
     {
-     "mm": 1.77,
+     "mm": 5.7,
      "ref": "R106",
      "rule": "",
      "target": "U3.19"
     },
     {
-     "mm": 2.89,
+     "mm": 6.25,
      "ref": "R105",
      "rule": "",
      "target": "U3.20"
     }
    ],
    "size": [
-    11.79,
-    10.22
+    11.55,
+    11.72
    ],
-   "x": 65.611,
-   "y": 74.361
+   "x": 57.861,
+   "y": 30.361
   },
-  "inh_ls": {
-   "rot": 180,
+  "inh_batt": {
+   "rot": 0,
    "rules": [
     {
-     "mm": 2.06,
-     "ref": "Q3",
-     "rule": "series FETs abut source to source",
-     "target": "Q41.1"
+     "mm": 3.38,
+     "ref": "Q2",
+     "rule": "series FETs abut drain to drain / source to source",
+     "target": "Q1.5"
+    },
+    {
+     "mm": 1.63,
+     "ref": "Q37",
+     "rule": "",
+     "target": "Q2.1"
+    },
+    {
+     "mm": 3.75,
+     "ref": "Q38",
+     "rule": "",
+     "target": "Q37.5"
     },
     {
      "mm": 1.51,
-     "ref": "R136",
+     "ref": "R137",
      "rule": "",
-     "target": "Q41.4"
+     "target": "Q1.4"
+    },
+    {
+     "mm": 1.51,
+     "ref": "R138",
+     "rule": "",
+     "target": "Q2.4"
+    },
+    {
+     "mm": 1.58,
+     "ref": "R147",
+     "rule": "",
+     "target": "Q37.4"
+    },
+    {
+     "mm": 2.73,
+     "ref": "R148",
+     "rule": "",
+     "target": "Q38.4"
+    },
+    {
+     "mm": 2.12,
+     "ref": "Q7",
+     "rule": "",
+     "target": "Q1.4"
+    },
+    {
+     "mm": 5.48,
+     "ref": "Q8",
+     "rule": "",
+     "target": "Q2.4"
+    },
+    {
+     "mm": 2.1,
+     "ref": "Q42",
+     "rule": "",
+     "target": "Q37.4"
+    },
+    {
+     "mm": 6.76,
+     "ref": "Q43",
+     "rule": "",
+     "target": "Q38.4"
+    },
+    {
+     "mm": 1.55,
+     "ref": "R134",
+     "rule": "",
+     "target": "Q7.1"
+    },
+    {
+     "mm": 1.54,
+     "ref": "R135",
+     "rule": "",
+     "target": "Q42.1"
     }
    ],
    "size": [
-    4.55,
-    9.49
+    18.97,
+    11.55
    ],
-   "x": 38.316,
-   "y": 69.616
+   "x": 69.276,
+   "y": 69.776
   },
   "inh_solar": {
    "rot": 180,
@@ -678,93 +369,93 @@
      "target": "Q4.5"
     },
     {
-     "mm": 2.81,
+     "mm": 2.75,
      "ref": "Q40",
      "rule": "",
      "target": "Q39.5"
     },
     {
-     "mm": 1.7,
+     "mm": 2.1,
      "ref": "D16",
      "rule": "gate clamp zener at the gate",
      "target": "Q4.4"
     },
     {
-     "mm": 2.03,
+     "mm": 2.02,
      "ref": "R139",
      "rule": "",
      "target": "Q4.4"
     },
     {
-     "mm": 5.58,
+     "mm": 8.29,
      "ref": "D17",
      "rule": "",
      "target": "Q39.4"
     },
     {
-     "mm": 5.43,
+     "mm": 5.07,
      "ref": "R149",
      "rule": "",
      "target": "Q39.4"
     },
     {
-     "mm": 2.1,
+     "mm": 7.09,
      "ref": "D18",
      "rule": "",
      "target": "Q40.4"
     },
     {
-     "mm": 2.06,
+     "mm": 2.29,
      "ref": "R150",
      "rule": "",
      "target": "Q40.4"
     },
     {
-     "mm": 2.38,
+     "mm": 4.29,
      "ref": "R140",
      "rule": "",
      "target": "Q4.4"
     },
     {
-     "mm": 4.11,
+     "mm": 5.41,
      "ref": "R151",
      "rule": "",
      "target": "Q39.4"
     },
     {
-     "mm": 3.29,
+     "mm": 5.67,
      "ref": "R152",
      "rule": "",
      "target": "Q40.4"
     },
     {
-     "mm": 8.45,
+     "mm": 8.43,
      "ref": "Q9",
      "rule": "",
      "target": "R140.2"
     },
     {
-     "mm": 11.74,
+     "mm": 8.3,
      "ref": "Q10",
      "rule": "",
      "target": "R151.2"
     },
     {
-     "mm": 9.19,
+     "mm": 12.78,
      "ref": "Q11",
      "rule": "",
      "target": "R152.2"
     }
    ],
    "size": [
-    12.21,
-    25.22
+    16.48,
+    22.72
    ],
-   "x": 79.793,
-   "y": 49.793
+   "x": 78.293,
+   "y": 55.793
   },
   "protector": {
-   "rot": 180,
+   "rot": 90,
    "rules": [
     {
      "mm": 1.61,
@@ -803,90 +494,186 @@
      "target": "U31.3"
     },
     {
-     "mm": 6.64,
+     "mm": 1.94,
      "ref": "Q5",
      "rule": "discharge FET gate short; B- source beside the IC VSS",
      "target": "U31.1"
     },
     {
-     "mm": 7.75,
+     "mm": 2.74,
      "ref": "Q6",
      "rule": "back-to-back FETs drain to drain, shortest high-current path",
      "target": "Q5.5"
     },
     {
-     "mm": 1.67,
+     "mm": 1.68,
      "ref": "C84",
      "rule": "",
      "target": "Q6.1"
     }
    ],
    "size": [
-    14.78,
-    15.24
+    14.51,
+    10.52
    ],
-   "x": 24.658,
-   "y": 75.058
+   "x": 36.758,
+   "y": 69.058
   },
-  "ui": {
-   "rot": 270,
+  "watchdog": {
+   "rot": 180,
    "rules": [
     {
-     "mm": 54.93,
-     "ref": "SW1",
-     "rule": "",
-     "target": "SW2.B"
+     "mm": 1.8,
+     "ref": "R30",
+     "rule": "input networks at the input pins, short leads (p15)",
+     "target": "U1.7"
     },
     {
-     "mm": 3.65,
-     "ref": "D1",
+     "mm": 3.75,
+     "ref": "R29",
      "rule": "",
-     "target": "SW1.B"
+     "target": "U1.7"
     },
     {
-     "mm": 9.91,
-     "ref": "R4",
+     "mm": 6.46,
+     "ref": "C21",
      "rule": "",
-     "target": "D1.1"
+     "target": "U1.7"
     },
     {
-     "mm": 11.62,
-     "ref": "D2",
+     "mm": 7.9,
+     "ref": "R18",
      "rule": "",
-     "target": "D1.1"
+     "target": "U1.6"
     },
     {
-     "mm": 1.97,
-     "ref": "R3",
+     "mm": 7.62,
+     "ref": "R19",
      "rule": "",
-     "target": "D2.1"
+     "target": "U1.5"
     },
     {
-     "mm": 4.78,
-     "ref": "D3",
+     "mm": 7.24,
+     "ref": "R20",
      "rule": "",
-     "target": "D2.1"
+     "target": "U1.5"
     },
     {
-     "mm": 7.0,
-     "ref": "R80",
+     "mm": 2.63,
+     "ref": "R17",
      "rule": "",
-     "target": "D3.2"
+     "target": "U1.10"
+    },
+    {
+     "mm": 3.64,
+     "ref": "C24",
+     "rule": "",
+     "target": "U1.10"
+    },
+    {
+     "mm": 1.75,
+     "ref": "R16",
+     "rule": "",
+     "target": "R17.1"
+    },
+    {
+     "mm": 6.56,
+     "ref": "R34",
+     "rule": "",
+     "target": "U1.9"
+    },
+    {
+     "mm": 8.15,
+     "ref": "R32",
+     "rule": "",
+     "target": "U1.9"
+    },
+    {
+     "mm": 8.57,
+     "ref": "R36",
+     "rule": "",
+     "target": "U1.11"
+    },
+    {
+     "mm": 10.22,
+     "ref": "R35",
+     "rule": "",
+     "target": "U1.11"
+    },
+    {
+     "mm": 10.17,
+     "ref": "D7",
+     "rule": "",
+     "target": "U1.11"
+    },
+    {
+     "mm": 1.71,
+     "ref": "R33",
+     "rule": "",
+     "target": "D7.2"
+    },
+    {
+     "mm": 9.8,
+     "ref": "R31",
+     "rule": "",
+     "target": "U1.1"
+    },
+    {
+     "mm": 12.8,
+     "ref": "C22",
+     "rule": "",
+     "target": "U1.8"
+    },
+    {
+     "mm": 11.83,
+     "ref": "C23",
+     "rule": "",
+     "target": "U1.8"
+    },
+    {
+     "mm": 11.01,
+     "ref": "R28",
+     "rule": "",
+     "target": "U1.4"
+    },
+    {
+     "mm": 12.61,
+     "ref": "R22",
+     "rule": "",
+     "target": "R28.1"
+    },
+    {
+     "mm": 15.33,
+     "ref": "C20",
+     "rule": "",
+     "target": "R28.1"
+    },
+    {
+     "mm": 1.65,
+     "ref": "R21",
+     "rule": "",
+     "target": "C20.1"
+    },
+    {
+     "mm": 1.64,
+     "ref": "D6",
+     "rule": "",
+     "target": "R21.2"
     }
    ],
    "size": [
-    62.02,
-    26.01
+    41.05,
+    22.55
    ],
-   "x": 88.524,
-   "y": 11.774
+   "x": 16.451,
+   "y": 18.451
   }
  },
  "placed": {
   "battsense": {
    "rot": 180,
-   "x": 60.75,
-   "y": 66.0
+   "x": 64.0,
+   "y": 74.25
   },
   "buck3v3": {
    "rot": 270,
@@ -898,59 +685,74 @@
    "x": 36.0,
    "y": 24.25
   },
+  "charger": {
+   "rot": 90,
+   "x": 75.0,
+   "y": 30.75
+  },
   "coin": {
    "rot": 90,
    "x": 6.225,
    "y": 71.0
   },
-  "fswp": {
+  "deploy": {
+   "rot": 90,
+   "x": 60.25,
+   "y": 20.0
+  },
+  "fsw0": {
+   "rot": 270,
+   "x": 72.0,
+   "y": 20.5
+  },
+  "fsw2": {
    "rot": 0,
-   "x": 61.0,
-   "y": 58.75
+   "x": 26.5,
+   "y": 77.25
   },
   "fuse_n": {
-   "rot": 270,
-   "x": 39.5,
-   "y": 58.5
+   "rot": 0,
+   "x": 46.5,
+   "y": 13.5
   },
   "imu": {
    "rot": 180,
-   "x": 13.5,
-   "y": 60.25
+   "x": 11.25,
+   "y": 62.5
   },
-  "inh_batt": {
-   "rot": 90,
-   "x": 75.0,
-   "y": 71.0
+  "inh_ls": {
+   "rot": 0,
+   "x": 35.75,
+   "y": 75.0
   },
   "mag": {
    "rot": 90,
    "x": 88.0,
-   "y": 17.25
+   "y": 17.5
   },
   "mcu": {
    "rot": 270,
    "x": 56.0,
-   "y": 44.5
+   "y": 50.5
   },
   "mcu_aux": {
-   "rot": 0,
-   "x": 49.5,
-   "y": 28.75
-  },
-  "ntc_bt12": {
-   "rot": 180,
-   "x": 37.75,
+   "rot": 270,
+   "x": 48.0,
    "y": 29.75
+  },
+  "ntc_bt11": {
+   "rot": 180,
+   "x": 13.5,
+   "y": 56.75
   },
   "psram": {
    "rot": 90,
-   "x": 50.25,
-   "y": 56.5
+   "x": 58.0,
+   "y": 64.0
   },
   "qwiic": {
    "rot": 90,
-   "x": 16.75,
+   "x": 17.0,
    "y": 72.5
   },
   "radio": {
@@ -959,49 +761,49 @@
    "y": 44.295
   },
   "rtc": {
-   "rot": 0,
-   "x": 17.0,
-   "y": 64.25
+   "rot": 90,
+   "x": 16.0,
+   "y": 63.5
   },
   "sdnand": {
    "rot": 270,
    "x": 68.25,
-   "y": 47.25
+   "y": 53.25
   },
   "swd": {
    "rot": 180,
    "x": 67.0,
-   "y": 56.75
+   "y": 62.75
   },
   "tmp_bt11": {
-   "rot": 90,
-   "x": 18.25,
-   "y": 59.5
+   "rot": 180,
+   "x": 16.75,
+   "y": 57.0
   },
   "tmp_bt12": {
-   "rot": 0,
-   "x": 32.75,
-   "y": 58.75
+   "rot": 180,
+   "x": 37.0,
+   "y": 30.0
   },
   "tmp_bt13": {
    "rot": 90,
-   "x": 58.5,
-   "y": 72.0
+   "x": 55.5,
+   "y": 74.25
   },
   "tmp_bt14": {
-   "rot": 270,
-   "x": 74.5,
-   "y": 17.5
+   "rot": 0,
+   "x": 73.0,
+   "y": 43.5
+  },
+  "ui": {
+   "rot": 90,
+   "x": 13.75,
+   "y": 25.75
   },
   "usb": {
    "rot": 180,
    "x": 77.0,
    "y": 4.195
-  },
-  "watchdog": {
-   "rot": 90,
-   "x": 15.0,
-   "y": 21.75
   }
  },
  "unplaced": []

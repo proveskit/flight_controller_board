@@ -21,3 +21,7 @@ python3 $T/cradle_exclusions.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pro $D/d
 # every hand-serviced part reachable (tiles.ACCESS); a failure fails the build
 $PY $T/access_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_access.log || { grep -E "^FAIL|^access check" /tmp/hubcore_access.log; exit 1; }
 grep "^access check" /tmp/hubcore_access.log
+# every cited datasheet layout rule held on the board, and no part parked off the board
+$PY $T/tile_rule_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_rules.log || { grep -E "^FAIL|^tile rule" /tmp/hubcore_rules.log; exit 1; }
+grep "^tile rule" /tmp/hubcore_rules.log
+grep -q "^overflow 0:" /tmp/hubcore_place.log || { grep "^overflow" /tmp/hubcore_place.log; exit 1; }

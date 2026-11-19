@@ -84,7 +84,7 @@ TILES = [
     dict(name="buck3v3", subsystem="3V3 buck", anchor="U10", kind="switcher", region=ZONE["D2"], maxsize=(16.6, 16.6),
          source=[("tps54225", "TPS54225 Layout Considerations and Figure 15, p15; bootstrap p14")],
          steps=[
-             ("C1", "U10.14", dict(w=6, away=[("3v3SW", 3.6)], rule="VIN capacitor as near as possible to VIN/VCC, above the SW pins as in Figure 15 (p15 items 1, 14, 15)")),
+             ("C1", "U10.14", dict(w=6, away=[("3v3SW", 2.4)], rule="VIN capacitor as near as possible to VIN/VCC, above the SW pins as in Figure 15 (p15 items 1, 14, 15); VIN and SW pins neighbour each other on PWP-14, so 2.4 mm is the clearance that still lets C1 sit at VIN")),
              ("L4", "U10.10", dict(w=6, rule="inductor at SW, SW node small (p15 item 2)")),
              ("C27", "U10.12", dict(w=5, rule="bootstrap capacitor directly between VBST and SW (p14)")),
              ("C15", "L4.1", dict(gnd="U10.8", w=3, rule="output capacitor returns to PGND next to the input capacitor return")),
@@ -122,7 +122,7 @@ TILES = [
              ("C100", "U37.29", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the PMID 0.1 uF (p139 item 1)")),
              ("C107", "U37.25", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the SYS 0.1 uF (p139 item 1)")),
              # item 2: inductor from SW1 to SW2, small switch-node copper; bootstraps with vias on both sides
-             ("L1", "U37.28", dict(w=12, rule="inductor between SW1 and SW2, minimum switch-node copper (p139 item 2)")),
+             ("L1", "U37.28", dict(w=12, rule="inductor between SW1 and SW2, minimum switch-node copper (p139 item 2, Figure 8-21)")),
              ("C103", "U37.4", dict(w=5, rule="BTST1 47 nF between BTST1 and SW1 (Table 5-1 p4, p139 item 2)")),
              ("C104", "U37.19", dict(w=5, rule="BTST2 47 nF between BTST2 and SW2 (Table 5-1 p5, p139 item 2)")),
              # item 3: REGN cap close, two vias to ground
@@ -150,7 +150,7 @@ TILES = [
              ("U8", "R108.1", dict(w=4, rule="INA219 next to its shunt, Kelvin pair to IN+/IN- (INA219 11.1 p27)")),
              ("C29", "U8.4", dict(gnd="U8.3", rule="bypass capacitor at VS/GND (INA219 p27)")),
          ], rest=[]),
-    dict(name="protector", subsystem="Battery protector", anchor="U31", netw={"B-": 1.0}, region=ZONE["D1"],
+    dict(name="protector", subsystem="Battery protector", anchor="U31", netw={"B-": 1.0}, region=ZONE["SW"],
          source=[("r5460", "R5460 technical notes p18 (no layout figure)")],
          steps=[
              ("C81", "U31.5", dict(rule="VDD filter R1/C1 at the IC (R5460 p18)")), ("R130", "U31.5", {}),
@@ -233,6 +233,7 @@ TILES = [
          source=[("rv3032c7", "RV-3032-C7 application manual rev 1.3: pin description p10, backup switchover p58")],
          steps=[("C18", "IC3.6", dict(gnd="IC3.5", rule="100 nF at VDD/VSS")),
                 ("R64", "IC3.1", dict(rule="VBACKUP series resistor at the pin, short line to BT1 (p10)")),
+                ("C114", "IC3.1", dict(gnd="IC3.5", rule="100 nF on the VBACKUP pin side of the series resistor (application figure p141)")),
                 ("R5", "IC3.3", {}), ("R14", "IC3.4", dict(rule="EVI must not float: pull-up at the pin (p10)")),
                 ], rest=[]),
     dict(name="coin", subsystem="RTC", anchor="BT1", fixed=True,
@@ -262,7 +263,7 @@ _FACE = [("fsw0", "U19", "C38", "C44", "R46", "R67", "R44", "R62", "FE"), ("fsw1
 for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
     _steps = [(_ci, f"{_u}.1", dict(gnd=f"{_u}.2", w=5, rule="input capacitor from IN to GND as close as possible (AP22653 p2, p11)")),
               (_rl, f"{_u}.5", dict(gnd=f"{_u}.2", w=5, rule="RLIM traces as short as possible (p10)")),
-              (_co, f"{_u}.6", dict(gnd=f"{_u}.2", w=4, rule="0.1 to 4.7 uF ceramic at OUT (p11)")),
+              (_co, f"{_u}.6", dict(gnd=f"{_u}.2", w=4, tol=2.5, rule="0.1 to 4.7 uF ceramic at OUT (p11)")),  # no distance given
               (_re, f"{_u}.3", {})]
     if _p1:
         _steps += [(_p1, f"{_co}.1", dict(w=1)), (_p2, f"{_co}.1", dict(w=1))]
@@ -275,7 +276,7 @@ for _u, _c, _cell in (("U32", "C85", "BT11"), ("U33", "C86", "BT12"), ("U34", "C
                       source=[("tmp112", "TMP112 8.2.2 p28, 8.3.1 p29, Fig 8-5 p30")],
                       steps=[(_c, f"{_u}.5", dict(gnd=f"{_u}.2", rule="bypass capacitor at V+/GND; sensor over the heat source (p28-29)"))], rest=[]))
 
-TILES.append(dict(name="ntc_bt12", subsystem="Solar charger", anchor="TH1", over="BT12",
+TILES.append(dict(name="ntc_bt11", subsystem="Solar charger", anchor="TH1", over="BT11",  # BT12 lies under the 5 V buck (Review 2 L3)
                   source=[("bq25798", "TS NTC on the battery (Table 5-1 p5 TS pin, Figure 8-1 p130)")], steps=[], rest=[]))
 
 # Parts the card-edge placer fixes itself (edges, cradle, module, feeds, through-hole strips): not tile members.
@@ -299,6 +300,8 @@ ACCESS = {
     "J3": dict(ring=0.5, mouth=None, why="payload header, 2.54 mm vertical"),
     "J5": dict(ring=0.5, mouth=None, why="Qwiic payload I2C, JST SH vertical"),
     "J4": dict(ring=1.0, mouth=None, why="WDT_DISABLE shunt, removed for flight"),
+    "SW1": dict(ring=0.5, mouth=None, why="USBBOOT button, pressed by hand"),
+    "SW2": dict(ring=0.5, mouth=None, why="FC_RESET button, pressed by hand"),
     "RF1": dict(ring=0.15, mouth="any", why="sub-GHz MMCX, vertical: the plug is narrower than the jack; cable off the edge"),
     "RF2": dict(ring=0.15, mouth="any", why="2.4 GHz MMCX, vertical: the plug is narrower than the jack; cable off the edge"),
     **{r: dict(_PICO, why=w) for r, w in (
@@ -322,9 +325,7 @@ def check(refs):
             seen[r] = t["name"]
     return sorted(r for r in refs if r not in seen and r not in FIXED and not r.startswith("FID"))
 
-ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt",
-         "charger", "inh_solar", "deploy", "watchdog", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt13",
-         "tmp_bt14", "ntc_bt12", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ui"]
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "charger", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt", "inh_solar", "deploy", "ui", "watchdog", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")

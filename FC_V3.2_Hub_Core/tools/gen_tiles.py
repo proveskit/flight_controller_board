@@ -45,6 +45,7 @@ def solve_tile(t, G, NL, context=(), bounds=None):
         return W_RAIL if NL.is_rail(net) else W_LOCAL
 
     def commit(ref, x, y, deg, halo=0.0):
+        halo = max(halo, T.ACCESS.get(ref, {}).get("ring", 0.0))   # hand-serviced parts keep their clear ring
         box, pp = posed(G[ref], x, y, deg)
         placed[ref] = [round(x, 3), round(y, 3), deg % 360]
         boxes.append((box[0] - halo, box[1] - halo, box[2] + halo, box[3] + halo))
@@ -85,6 +86,9 @@ def solve_tile(t, G, NL, context=(), bounds=None):
             pulls += [(n, txy[0], txy[1], w) for n in own] or [(None, txy[0], txy[1], w)]
         if gxy:
             pulls += [(p["num"], gxy[0], gxy[1], 0.5 * w) for p in g["pads"] if short(p["net"]) == "GND"]
+        for also in opt.get("also", []):   # a second pin another pad must reach (an inductor across SW1 and SW2)
+            anet, axy = NL.pinnet.get(tuple(also.split("."))), pad_xy(also)
+            pulls += [(p["num"], axy[0], axy[1], w) for p in g["pads"] if p["net"] == anet]
         fixed_nums = {p[0] for p in pulls}
         by_net = {}
         for _, _, net, x, y in pads:
@@ -112,7 +116,8 @@ def solve_tile(t, G, NL, context=(), bounds=None):
                 # footprint origin such that the body centre lands on the grid point
                 ox, oy = -(box0[0] + box0[2]) / 2, -(box0[1] + box0[3]) / 2
                 padmap = {n: (px + ox, py + oy) for n, _, px, py, _, _ in pp0}
-                hw, hh = (box0[2] - box0[0]) / 2, (box0[3] - box0[1]) / 2
+                ring = T.ACCESS.get(ref, {}).get("ring", 0.0)
+                hw, hh = (box0[2] - box0[0]) / 2 + ring, (box0[3] - box0[1]) / 2 + ring
                 for cx, cy in seen:
                     # keep the tile compact: charge every mm the part pushes the tile outline outward
                     grow = max(0.0, tb[0] - (cx - hw)) + max(0.0, cx + hw - tb[2]) + max(0.0, tb[1] - (cy - hh)) + max(0.0, cy + hh - tb[3])

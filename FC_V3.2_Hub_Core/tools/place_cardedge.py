@@ -450,7 +450,9 @@ def _apply(ref, x, y, deg):
 _poses, _lost = tile_place.run(fps, _G, Netlist(NETLIST), obstacles, [RF_PATH, RF2_PATH], TILES_DIR, _apply)
 _tiled = {r for t in _T.TILES for r in _T.members(t)} - set(_lost)
 for _r in sorted(_tiled - fixed_refs):
-    obstacles.append(bbox(fps[_r]))
+    _m = _T.ACCESS.get(_r, {}).get("ring", 0.0)
+    _l, _t, _rr, _b = bbox(fps[_r])
+    obstacles.append((_l - _m, _t - _m, _rr + _m, _b + _m))
     remaining.discard(_r)
 print(f"tiles placed {len(_poses)}, parts left to the block filler {len(remaining)}: {' '.join(sorted(remaining))}")
 for name, (bx0, by0, bx1, by1), pred in BLOCKS:
@@ -515,12 +517,17 @@ for (xa, ya), (xb, yb) in zip(RF2_PATH, RF2_PATH[1:]):
 FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
             "1. Card-edge tongues J40-J43: hard gold fingers, about 30 uin (0.76 um), on BOTH tongue faces,\n"
             "   0.8 mm pitch, bevelled (chamfered) leading edge. ENIG alone is not enough.\n"
-            "   Face slots: Samtec HSEC8-110-01-L-DV-A-K-TR. The card seats about 0.2 mm off the slot stop, so the\n"
-            "   face-to-core gap tolerance must be held (+/-0.15 mm) or the card bottoms out under preload.\n"
+            "   Tongues 9.25 +/-0.10 mm wide, reaching 2.00 mm past the 91 mm outline; fingers 0.55 x 2.80 mm from\n"
+            "   1.00 mm behind the tip; bevel 30 deg with a 0.45 mm flat on the tongue tips only; no copper in the\n"
+            "   first 1.00 mm. Face slots: Samtec HSEC8-110-01-L-DV-A-K-TR (mating card per Samtec Fig 13).\n"
+            "   The tip seats 0.47 mm above the slot floor at the nominal 4.5 mm face gap (-0.47 / +1.16 allowed).\n"
             "2. Structure: the frame and face fasteners carry all mechanical load; the edge connectors only\n"
             "   float and conduct.\n"
             "3. U13 LoRa1121F33 underside pads A/B: keep-outs only; GND pad + thermal vias pending vendor geometry.\n"
             "4. U6 / U12 / U10 thermal vias are tented both sides (they sit over the cell cradle).\n"
+            "5. Order: stackup JLC06161H-7628 (RF feeds 0.376 mm), 4-wire Kelvin test, solvent cleaning,\n"
+            "   no JLC conformal coat. BT11-BT14 tabbed cells and J4 are not assembled by JLC.\n"
+            "6. J4 shunt removed on flight units (an installed J4 shorts WDT_DISABLE to GND); ATP confirms J4 open.\n"
             "\n"
             "LAYER PLAN (JLC06161H-7628, 1.6 mm, outer 1 oz, inner 0.5 oz)\n"
             "L1 F.Cu   parts, RF GCPW feeds (0.376 mm over L2), switch nodes and input-capacitor loops, fan-out\n"

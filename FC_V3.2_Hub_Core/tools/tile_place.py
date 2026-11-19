@@ -202,7 +202,7 @@ def solve_in_place(board, t, G, NL, ax, ay, adeg, own_box=None):
     return describe(t, solve_tile(t, G, NL, context=ctx, bounds=fx), G, NL)
 
 
-def adapt(board, name, t, G, NL, ideal, region, room=1.0):
+def adapt(board, name, t, G, NL, ideal, region, room=1.0, plan=None):
     """A tile whose floor-planned shape finds no free pose keeps its rules but gives up its shape: the anchor
     takes the free spot nearest the tile's best pose, and the steps are solved again there against the board.
     Returns (record, x, y, deg) or None."""
@@ -227,7 +227,7 @@ def adapt(board, name, t, G, NL, ideal, region, room=1.0):
         gx += 2.0
     if win:
         x0, y0 = win[1], win[2]
-    best = None
+    cands = []
     for deg in (deg0, (deg0 + 90) % 360, (deg0 + 180) % 360, (deg0 + 270) % 360):
         box0 = posed(G[t["anchor"]], 0.0, 0.0, deg)[0]
         h = t.get("halo", 0.0) + room + T.ACCESS.get(t["anchor"], {}).get("ring", 0.0)   # room for its first ring of parts
@@ -246,19 +246,33 @@ def adapt(board, name, t, G, NL, ideal, region, room=1.0):
                     hit = (math.hypot(dx, dy), deg, x0 + dx, y0 + dy)
                     break
             if hit:
-                if best is None or hit[0] < best[0] - 2.0:
-                    best = hit
+                cands.append(hit)
                 break
-    if best is None:
+    if not cands:
         print(f"adapt {name}: no free spot for the anchor (room {room}, channel {CHANNEL})")
         return None
-    _, deg, x, y = best
-    try:
-        rec = solve_in_place(board, t, G, NL, x, y, deg)
-    except SystemExit as e:
-        print(f"adapt {name}: {e}")
+    # Every rotation's nearest free anchor spot is solved; the pose that keeps the tile's cited datasheet rules
+    # closest to their floor-planned distances wins (Review 2 L1/L14: the nearest spot alone put the charger
+    # inductor on the far side of U37).
+    cited = {(s_[0], s_[1]) for s_ in t["steps"] if s_[2].get("rule")}
+    best = None
+    for dist, deg, x, y in sorted(cands)[:4]:
+        try:
+            rec = solve_in_place(board, t, G, NL, x, y, deg)
+        except SystemExit:
+            continue
+        miss = 0.0
+        for r in rec.get("rules", []):
+            fp = (plan or {}).get((r["ref"], r["target"]))
+            if fp is not None:
+                miss += (3.0 if (r["ref"], r["target"]) in cited else 1.0) * max(0.0, r["mm"] - fp - 0.5)
+        score = miss + 0.1 * dist
+        if best is None or score < best[0]:
+            best = (score, rec, x, y, deg)
+    if best is None:
+        print(f"adapt {name}: no solvable pose")
         return None
-    return rec, x, y, deg
+    return best[1], best[2], best[3], best[4]
 
 
 def commit(board, name, rec, view, deg, x, y):
@@ -337,11 +351,12 @@ def run(fps, G, NL, obstacles, feed_paths, tiles_dir, apply):
         if got is None:
             res = None
             if ideals[name]:
-                res = adapt(board, name, t, G, NL, ideals[name], reg) or adapt(board, name, t, G, NL, ideals[name], reg, room=0.0)
+                plan = {(r_["ref"], r_["target"]): r_["mm"] for r_ in rec.get("rules", [])}
+                res = adapt(board, name, t, G, NL, ideals[name], reg, plan=plan) or adapt(board, name, t, G, NL, ideals[name], reg, room=0.0, plan=plan)
                 if res is None:      # last resort: give up the routing channel around this tile's parts
                     global CHANNEL
                     keep, CHANNEL = CHANNEL, 0.05
-                    res = adapt(board, name, t, G, NL, ideals[name], reg, room=0.0)
+                    res = adapt(board, name, t, G, NL, ideals[name], reg, room=0.0, plan=plan)
                     CHANNEL = keep
                     if res:
                         print(f"TIGHT tile {name}: placed without the {keep} mm channel")
