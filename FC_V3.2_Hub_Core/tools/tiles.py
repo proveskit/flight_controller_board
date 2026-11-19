@@ -225,11 +225,11 @@ TILES = [
          source=[("lsm6dso", "LSM6DSO 7.1 p35, 4.6.2 p16")],
          steps=[("C35", "U7.8", dict(gnd="U7.7", rule="100 nF as near as possible to Vdd (p35)")),
                 ("C34", "U7.5", dict(gnd="U7.6", rule="100 nF as near as possible to Vdd_IO (p35)"))], rest=[]),
-    dict(name="mag", subsystem="IMU + magnetometer", anchor="U15", kind="sensitive", region=(85.9, 7.5, 90.6, 38.0),
-         source=[("lis2mdl", "LIS2MDL 5 p19, 5.2 p21")],
-         steps=[("C31", "U15.5", dict(gnd="U15.6", w=6, rule="C1 220 nF as close as possible to pins 5 and 6 (p19)")),
-                ("C32", "U15.9", dict(gnd="U15.8", rule="decoupling at Vdd pin 9 (p19)")),
-                ("R107", "U15.3", {})], rest=[]),
+    dict(name="mag", subsystem="IMU + magnetometer", anchor="U15", kind="sensitive", region=(80.0, 7.5, 90.6, 31.0),
+         source=[("mmc5983ma", "MMC5983MA rev A: application p10, pin descriptions p11, land pattern p20")],
+         steps=[("C31", "U15.10", dict(gnd="U15.9", w=6, rule="10 uF low-ESR capacitor in close proximity to CAP (p11)")),
+                ("C32", "U15.2", dict(gnd="U15.11", rule="1 uF at VDD (application circuit p10)")),
+                ("R107", "U15.4", {})], rest=[]),
     dict(name="rtc", subsystem="RTC", anchor="IC3", kind="sensitive", region=ZONE["RTC"],
          source=[("rv3032c7", "RV-3032-C7 application manual rev 1.3: pin description p10, backup switchover p58")],
          steps=[("C18", "IC3.6", dict(gnd="IC3.5", rule="100 nF at VDD/VSS")),
@@ -326,7 +326,7 @@ def check(refs):
             seen[r] = t["name"]
     return sorted(r for r in refs if r not in seen and r not in FIXED and not r.startswith("FID"))
 
-ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "charger", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt", "inh_solar", "deploy", "ui", "watchdog", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp"]
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "charger", "i2cmux", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt", "inh_solar", "deploy", "ui", "watchdog", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")

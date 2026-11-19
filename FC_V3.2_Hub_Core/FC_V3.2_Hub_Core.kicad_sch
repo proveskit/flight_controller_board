@@ -9137,6 +9137,330 @@
 			)
 			(embedded_fonts no)
 		)
+		(symbol "Sensor_Magnetic:MMC5983MA"
+			(exclude_from_sim no)
+			(in_bom yes)
+			(on_board yes)
+			(in_pos_files yes)
+			(duplicate_pin_numbers_are_jumpers no)
+			(property "Reference" "U"
+				(at -8.89 11.43 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Value" "MMC5983MA"
+				(at 7.62 11.43 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Footprint" "Package_LGA:LGA-16_3x3mm_P0.5mm"
+				(at 30.48 -7.62 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Datasheet" "https://www.st.com/resource/en/datasheet/lis2mdl.pdf"
+				(at 38.1 -10.16 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "Description" "Ultra-low-power, 3-axis digital output magnetometer, LGA-12"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_keywords" "digital magnetometer"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(property "ki_fp_filters" "LGA*2x2mm*P0.5mm*"
+				(at 0 0 0)
+				(show_name no)
+				(do_not_autoplace no)
+				(hide yes)
+				(effects
+					(font
+						(size 1.27 1.27)
+					)
+				)
+			)
+			(symbol "MMC5983MA_0_1"
+				(rectangle
+					(start -10.16 10.16)
+					(end 10.16 -10.16)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type background)
+					)
+				)
+			)
+			(symbol "MMC5983MA_1_1"
+				(pin no_connect line (at -10.16 -7.62 0) (length 2.54) (hide yes) (name "NC" (effects (font (size 1.27 1.27)))) (number "7" (effects (font (size 1.27 1.27)))))
+				(pin no_connect line (at -10.16 -7.62 0) (length 2.54) (hide yes) (name "NC" (effects (font (size 1.27 1.27)))) (number "8" (effects (font (size 1.27 1.27)))))
+				(pin no_connect line (at -10.16 -7.62 0) (length 2.54) (hide yes) (name "NC" (effects (font (size 1.27 1.27)))) (number "12" (effects (font (size 1.27 1.27)))))
+				(pin no_connect line (at -10.16 -7.62 0) (length 2.54) (hide yes) (name "NC" (effects (font (size 1.27 1.27)))) (number "14" (effects (font (size 1.27 1.27)))))
+				(pin input line
+					(at -12.7 2.54 0)
+					(length 2.54)
+					(name "SCL/SPI_SCK"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "1"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at -10.16 -5.08 0)
+					(length 2.54)
+					(hide yes)
+					(name "SPI_SDO"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "5"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin input line
+					(at -12.7 5.08 0)
+					(length 2.54)
+					(name "~{SPI_CS}"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "4"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin bidirectional line
+					(at -12.7 0 0)
+					(length 2.54)
+					(name "SDA/SPI_SDI"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "16"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin passive line
+					(at 12.7 -2.54 180)
+					(length 2.54)
+					(name "CAP"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "10"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 0 -12.7 90)
+					(length 2.54)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "9"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin output line
+					(at 12.7 5.08 180)
+					(length 2.54)
+					(name "INT"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "15"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(alternate "INT" output line)
+					(alternate "SDO" output line)
+				)
+				(pin passive line
+					(at 0 -12.7 90)
+					(length 2.54)
+					(hide yes)
+					(name "GND"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "11"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 0 12.7 270)
+					(length 2.54)
+					(name "VDD"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "2"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin power_in line
+					(at 2.54 12.7 270)
+					(length 2.54)
+					(name "VDDIO"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "13"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at -10.16 -7.62 0)
+					(length 2.54)
+					(hide yes)
+					(name "NC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "3"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+				(pin no_connect line
+					(at 10.16 -7.62 180)
+					(length 2.54)
+					(hide yes)
+					(name "NC"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+					(number "6"
+						(effects
+							(font
+								(size 1.27 1.27)
+							)
+						)
+					)
+				)
+			)
+			(embedded_fonts no)
+		)
 	)
 	(text "SD NAND (SDMMC1)"
 		(exclude_from_sim no)
@@ -14465,7 +14789,7 @@
 				)
 			)
 		)
-		(property "Value" "220nF"
+		(property "Value" "10uF"
 			(at 370.68 59.47 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -14475,7 +14799,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
 			(at 365.76 59.69 0)
 			(hide yes)
 			(show_name no)
@@ -16508,7 +16832,7 @@
 				)
 			)
 		)
-		(property "Value" "100nF"
+		(property "Value" "1uF"
 			(at 360.87 35.34 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -20663,7 +20987,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "RESET"
+		(property "Value" "RTC_EVI"
 			(at 150.0632 224.1042 0)
 			(hide yes)
 			(show_name no)
@@ -20975,7 +21299,7 @@
 		)
 	)
 	(symbol
-		(lib_id "Sensor_Magnetic:LIS2MDL")
+		(lib_id "Sensor_Magnetic:MMC5983MA")
 		(at 346.71 48.26 0)
 		(unit 1)
 		(body_style 1)
@@ -20997,7 +21321,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "LIS2MDL"
+		(property "Value" "MMC5983MA"
 			(at 348.8533 63.5 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -21008,7 +21332,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_LGA:LGA-12_2x2mm_P0.5mm"
+		(property "Footprint" "Package_LGA:LGA-16_3x3mm_P0.5mm"
 			(at 377.19 55.88 0)
 			(hide yes)
 			(show_name no)
@@ -21041,41 +21365,53 @@
 				)
 			)
 		)
-		(pin "4"
-			(uuid "0b11730c-4186-4f63-91bc-34b1205d8f44")
+		(pin "1"
+			(uuid "18c31444-136f-441f-9333-9d22a2cd8793")
 		)
 		(pin "2"
-			(uuid "cbc17c3e-b405-41a8-ae5d-8b2af432a703")
-		)
-		(pin "11"
-			(uuid "9429b3c4-2e0a-40d3-be38-a8eed9102adb")
-		)
-		(pin "9"
-			(uuid "1411512d-4b4d-4696-82b3-fd9ea240f828")
-		)
-		(pin "6"
-			(uuid "19b88056-a6a1-45eb-ab51-9a1d17ff7112")
-		)
-		(pin "8"
-			(uuid "2c83f696-cf4a-43cb-bcdc-16fd40ecc2d8")
-		)
-		(pin "10"
-			(uuid "d963ce37-d539-43f2-8724-c51426fd64c8")
-		)
-		(pin "12"
-			(uuid "740a214b-63ab-4347-93d8-0a4948ddd58a")
-		)
-		(pin "7"
-			(uuid "23c22c49-b836-468b-813b-35c307bfb031")
-		)
-		(pin "5"
-			(uuid "6fb7dc8b-db85-46ad-93a5-60dbc2661f38")
+			(uuid "d8c72b90-2b6b-48e1-91e6-d6a40a393c10")
 		)
 		(pin "3"
-			(uuid "80d819ae-4fd7-4292-9574-8897d378c612")
+			(uuid "ed4b6eb9-219d-4447-bd27-a87d5119ac2c")
 		)
-		(pin "1"
-			(uuid "e17184ff-85b7-4e7f-a4fe-126e27b04bf0")
+		(pin "4"
+			(uuid "0f062023-63f3-4e3e-8842-599dc1e66830")
+		)
+		(pin "5"
+			(uuid "0efd230d-b148-416d-a0ee-614c01ab91fd")
+		)
+		(pin "6"
+			(uuid "ce344ecf-c59d-4f8c-81e7-ac02fc9d4306")
+		)
+		(pin "7"
+			(uuid "22b1a7e6-7c78-4f77-a623-871e63d13dac")
+		)
+		(pin "8"
+			(uuid "5d9656f4-e1c0-4eff-bd14-20dc9a7e8138")
+		)
+		(pin "9"
+			(uuid "77b16db0-a405-45f6-8155-08f6cd642fd9")
+		)
+		(pin "10"
+			(uuid "fb128fd2-e3d4-49e8-b4f1-72d17640d720")
+		)
+		(pin "11"
+			(uuid "6cf0b846-c5ba-4ad3-805a-e03119292844")
+		)
+		(pin "12"
+			(uuid "c7c88b4c-1e1c-47ed-84fa-598125e2a356")
+		)
+		(pin "13"
+			(uuid "034a7240-664e-4130-b6fb-1f80a2625ccd")
+		)
+		(pin "14"
+			(uuid "62a8d6a9-2cac-4a94-9276-b7d84bc9078b")
+		)
+		(pin "15"
+			(uuid "916268dc-db64-443e-a05e-988cd5fa4e3c")
+		)
+		(pin "16"
+			(uuid "9147b1e9-1634-4a3b-b6f9-254a7f45cf03")
 		)
 		(instances
 			(project "FC_V3.2_Hub_Core"
@@ -24574,6 +24910,29 @@
 			(justify left)
 		)
 		(uuid "39982c45-f0a1-4305-bcd3-9c815cfe8732")
+	)
+	(global_label "+3V3"
+		(shape passive)
+		(at 373.38 27.94 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "2020dc2f-e4a9-4cc8-a47f-cf071cde3b1d")
+	)
+	(text "U15 MEMSIC MMC5983MA (C404329): AMR, 18-bit at +/-8 G, about 0.4 mG RMS, SET/RESET degaussing.\nI2C1 address 0x30. C31 10 uF low ESR at CAP (SET/RESET supply), C32 1 uF at VDD (datasheet p10-11).\nFirmware: needs an mmc5983ma driver (Zephyr upstream has mmc56x3 only); run SET/RESET before each\nmeasurement after a magnetorquer pulse. Keep U15 10 mm from inductors, D15 and high-current parts."
+		(exclude_from_sim no)
+		(at 321.31 66.04 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "7d5c0bb0-73d6-46d0-9447-d8d9bea76047")
 	)
 	(sheet_instances
 		(path "/"

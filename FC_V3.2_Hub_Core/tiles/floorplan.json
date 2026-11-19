@@ -59,99 +59,52 @@
    "x": 79.125,
    "y": 61.125
   },
-  "fsw1": {
-   "rot": 270,
-   "rules": [
-    {
-     "mm": 1.58,
-     "ref": "C47",
-     "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
-     "target": "U21.1"
-    },
-    {
-     "mm": 1.58,
-     "ref": "R51",
-     "rule": "RLIM traces as short as possible (p10)",
-     "target": "U21.5"
-    },
-    {
-     "mm": 1.82,
-     "ref": "C48",
-     "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
-     "target": "U21.6"
-    },
-    {
-     "mm": 1.8,
-     "ref": "R68",
-     "rule": "",
-     "target": "U21.3"
-    },
-    {
-     "mm": 1.01,
-     "ref": "R45",
-     "rule": "",
-     "target": "C48.1"
-    },
-    {
-     "mm": 3.03,
-     "ref": "R61",
-     "rule": "",
-     "target": "C48.1"
-    }
-   ],
-   "size": [
-    6.79,
-    6.73
-   ],
-   "x": 64.503,
-   "y": 12.103
-  },
-  "fsw2": {
-   "rot": 0,
+  "fsw0": {
+   "rot": 180,
    "rules": [
     {
      "mm": 1.3,
-     "ref": "C49",
+     "ref": "C38",
      "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
-     "target": "U22.1"
+     "target": "U19.1"
     },
     {
-     "mm": 1.55,
-     "ref": "R47",
+     "mm": 1.58,
+     "ref": "R46",
      "rule": "RLIM traces as short as possible (p10)",
-     "target": "U22.5"
+     "target": "U19.5"
     },
     {
      "mm": 1.57,
-     "ref": "C51",
+     "ref": "C44",
      "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
-     "target": "U22.6"
+     "target": "U19.6"
     },
     {
-     "mm": 1.88,
-     "ref": "R76",
+     "mm": 1.84,
+     "ref": "R67",
      "rule": "",
-     "target": "U22.3"
+     "target": "U19.3"
     },
     {
-     "mm": 1.25,
-     "ref": "R53",
+     "mm": 1.04,
+     "ref": "R44",
      "rule": "",
-     "target": "C51.1"
+     "target": "C44.1"
     },
     {
-     "mm": 2.5,
-     "ref": "R60",
+     "mm": 1.27,
+     "ref": "R62",
      "rule": "",
-     "target": "C51.1"
+     "target": "C44.1"
     }
    ],
    "size": [
-    9.04,
-    6.55
+    7.79,
+    6.54
    ],
-   "x": 13.103,
-   "y": 29.503
+   "x": 67.503,
+   "y": 35.403
   },
   "fsw3": {
    "rot": 90,
@@ -201,54 +154,54 @@
    "y": 77.503
   },
   "fsw4": {
-   "rot": 0,
+   "rot": 180,
    "rules": [
     {
-     "mm": 1.58,
+     "mm": 1.3,
      "ref": "C50",
      "rule": "input capacitor from IN to GND as close as possible (AP22653 p2, p11)",
      "target": "U23.1"
     },
     {
-     "mm": 2.75,
+     "mm": 1.58,
      "ref": "R48",
      "rule": "RLIM traces as short as possible (p10)",
      "target": "U23.5"
     },
     {
-     "mm": 1.58,
+     "mm": 1.57,
      "ref": "C52",
      "rule": "0.1 to 4.7 uF ceramic at OUT (p11)",
      "target": "U23.6"
     },
     {
-     "mm": 15.98,
+     "mm": 3.64,
      "ref": "R77",
      "rule": "",
      "target": "U23.3"
     },
     {
-     "mm": 1.26,
+     "mm": 1.04,
      "ref": "R57",
      "rule": "",
      "target": "C52.1"
     },
     {
-     "mm": 4.23,
+     "mm": 1.5,
      "ref": "R58",
      "rule": "",
      "target": "C52.1"
     }
    ],
    "size": [
-    24.5,
-    5.23
+    6.74,
+    6.54
    ],
-   "x": 25.503,
-   "y": 10.103
+   "x": 64.503,
+   "y": 11.103
   },
   "fsw5": {
-   "rot": 180,
+   "rot": 90,
    "rules": [
     {
      "mm": 1.3,
@@ -269,7 +222,7 @@
      "target": "U27.6"
     },
     {
-     "mm": 1.84,
+     "mm": 1.57,
      "ref": "R87",
      "rule": "",
      "target": "U27.3"
@@ -288,58 +241,11 @@
     }
    ],
    "size": [
-    7.79,
-    6.54
+    6.54,
+    8.55
    ],
-   "x": 67.503,
-   "y": 35.403
-  },
-  "i2cmux": {
-   "rot": 90,
-   "rules": [
-    {
-     "mm": 1.71,
-     "ref": "C43",
-     "rule": "bypass capacitor at VCC (p24)",
-     "target": "U3.24"
-    },
-    {
-     "mm": 2.98,
-     "ref": "R15",
-     "rule": "",
-     "target": "U3.3"
-    },
-    {
-     "mm": 1.64,
-     "ref": "R88",
-     "rule": "pull-ups beside their channel pair (Fig 8-8 p25)",
-     "target": "U3.13"
-    },
-    {
-     "mm": 2.34,
-     "ref": "R89",
-     "rule": "",
-     "target": "U3.14"
-    },
-    {
-     "mm": 1.76,
-     "ref": "R106",
-     "rule": "",
-     "target": "U3.19"
-    },
-    {
-     "mm": 3.13,
-     "ref": "R105",
-     "rule": "",
-     "target": "U3.20"
-    }
-   ],
-   "size": [
-    10.16,
-    10.22
-   ],
-   "x": 25.361,
-   "y": 28.611
+   "x": 64.503,
+   "y": 48.403
   },
   "inh_batt": {
    "rot": 90,
@@ -518,8 +424,61 @@
    "x": 17.258,
    "y": 74.558
   },
+  "ui": {
+   "rot": 0,
+   "rules": [
+    {
+     "mm": 4.55,
+     "ref": "SW1",
+     "rule": "",
+     "target": "SW2.B"
+    },
+    {
+     "mm": 2.24,
+     "ref": "D1",
+     "rule": "",
+     "target": "SW1.B"
+    },
+    {
+     "mm": 1.75,
+     "ref": "R4",
+     "rule": "",
+     "target": "D1.1"
+    },
+    {
+     "mm": 3.29,
+     "ref": "D2",
+     "rule": "",
+     "target": "D1.1"
+    },
+    {
+     "mm": 1.75,
+     "ref": "R3",
+     "rule": "",
+     "target": "D2.1"
+    },
+    {
+     "mm": 3.29,
+     "ref": "D3",
+     "rule": "",
+     "target": "D2.1"
+    },
+    {
+     "mm": 1.66,
+     "ref": "R80",
+     "rule": "",
+     "target": "D3.2"
+    }
+   ],
+   "size": [
+    10.02,
+    16.08
+   ],
+   "x": 81.274,
+   "y": 46.774
+  },
   "watchdog": {
-   "rot": 90,
+   "rot": 0,
    "rules": [
     {
      "mm": 1.89,
@@ -570,102 +529,102 @@
      "target": "U1.10"
     },
     {
-     "mm": 1.71,
+     "mm": 1.75,
      "ref": "R16",
      "rule": "",
      "target": "R17.1"
     },
     {
-     "mm": 3.64,
+     "mm": 4.26,
      "ref": "R34",
      "rule": "",
      "target": "U1.9"
     },
     {
-     "mm": 4.21,
+     "mm": 4.56,
      "ref": "R32",
      "rule": "",
      "target": "U1.9"
     },
     {
-     "mm": 3.68,
+     "mm": 3.75,
      "ref": "R36",
      "rule": "",
      "target": "U1.11"
     },
     {
-     "mm": 4.12,
+     "mm": 4.53,
      "ref": "R35",
      "rule": "",
      "target": "U1.11"
     },
     {
-     "mm": 5.3,
+     "mm": 6.09,
      "ref": "D7",
      "rule": "",
      "target": "U1.11"
     },
     {
-     "mm": 2.01,
+     "mm": 1.45,
      "ref": "R33",
      "rule": "",
      "target": "D7.2"
     },
     {
-     "mm": 1.77,
+     "mm": 5.4,
      "ref": "R31",
      "rule": "",
      "target": "U1.1"
     },
     {
-     "mm": 3.71,
+     "mm": 5.61,
      "ref": "C22",
      "rule": "",
      "target": "U1.8"
     },
     {
-     "mm": 3.85,
+     "mm": 6.21,
      "ref": "C23",
      "rule": "",
      "target": "U1.8"
     },
     {
-     "mm": 5.5,
+     "mm": 5.64,
      "ref": "R28",
      "rule": "",
      "target": "U1.4"
     },
     {
-     "mm": 1.75,
+     "mm": 4.35,
      "ref": "R22",
      "rule": "",
      "target": "R28.1"
     },
     {
-     "mm": 2.34,
+     "mm": 5.85,
      "ref": "C20",
      "rule": "",
      "target": "R28.1"
     },
     {
-     "mm": 1.98,
+     "mm": 1.72,
      "ref": "R21",
      "rule": "",
      "target": "C20.1"
     },
     {
-     "mm": 1.76,
+     "mm": 1.68,
      "ref": "D6",
      "rule": "",
      "target": "R21.2"
     }
    ],
    "size": [
-    16.55,
-    15.67
+    16.3,
+    21.3
    ],
-   "x": 78.951,
-   "y": 25.451
+   "x": 82.951,
+   "y": 19.451
   }
  },
  "placed": {
@@ -692,12 +651,17 @@
   "deploy": {
    "rot": 270,
    "x": 14.25,
-   "y": 20.25
+   "y": 21.0
   },
-  "fsw0": {
+  "fsw1": {
    "rot": 270,
-   "x": 82.5,
-   "y": 48.0
+   "x": 47.5,
+   "y": 18.5
+  },
+  "fsw2": {
+   "rot": 270,
+   "x": 26.25,
+   "y": 30.0
   },
   "fswp": {
    "rot": 90,
@@ -706,8 +670,13 @@
   },
   "fuse_n": {
    "rot": 0,
-   "x": 47.25,
-   "y": 27.75
+   "x": 44.0,
+   "y": 14.5
+  },
+  "i2cmux": {
+   "rot": 0,
+   "x": 50.25,
+   "y": 24.75
   },
   "imu": {
    "rot": 180,
@@ -716,13 +685,13 @@
   },
   "inh_solar": {
    "rot": 0,
-   "x": 64.75,
+   "x": 66.25,
    "y": 19.0
   },
   "mag": {
    "rot": 90,
-   "x": 88.0,
-   "y": 34.75
+   "x": 87.0,
+   "y": 27.75
   },
   "mcu": {
    "rot": 270,
@@ -735,9 +704,9 @@
    "y": 53.0
   },
   "ntc_bt11": {
-   "rot": 90,
-   "x": 18.25,
-   "y": 31.0
+   "rot": 180,
+   "x": 17.75,
+   "y": 31.5
   },
   "psram": {
    "rot": 90,
@@ -770,29 +739,24 @@
    "y": 73.5
   },
   "tmp_bt11": {
-   "rot": 180,
-   "x": 17.75,
-   "y": 26.75
+   "rot": 0,
+   "x": 18.0,
+   "y": 28.75
   },
   "tmp_bt12": {
-   "rot": 90,
-   "x": 34.75,
-   "y": 30.75
+   "rot": 180,
+   "x": 37.0,
+   "y": 30.0
   },
   "tmp_bt13": {
    "rot": 270,
-   "x": 52.75,
-   "y": 29.25
+   "x": 53.0,
+   "y": 19.0
   },
   "tmp_bt14": {
-   "rot": 180,
-   "x": 76.75,
-   "y": 43.75
-  },
-  "ui": {
    "rot": 270,
-   "x": 51.5,
-   "y": 20.5
+   "x": 72.75,
+   "y": 29.0
   },
   "usb": {
    "rot": 180,

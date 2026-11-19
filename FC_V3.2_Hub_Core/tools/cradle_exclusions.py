@@ -17,6 +17,7 @@ valley = set(sys.argv[3:])
 REASON = {"U6": "tented thermal via over the cell cradle, flush, allowed",
           "U10": "tented thermal via over the cell cradle, flush, allowed",
           "U12": "tented thermal via over the cell cradle, flush, allowed",
+          "U25": "tented thermal via over the cell cradle, flush, allowed (PowerPAD to VBB plane, TPS2HB50 p45)",
           "J12": "USB-C shield pin / peg over the cradle: cradle relief pocket at the west edge"}
 for r in valley:
     REASON[r] = f"{r} pins over the valley between two cells: cradle wall relief pocket"

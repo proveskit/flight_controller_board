@@ -19,7 +19,9 @@ if os.environ.get("HUBCORE_RADIO") == "LR1121":  # variant E: one LoRa1121F33 (4
                  "Q39": "C141567", "Q40": "C141567", "D17": "C173429", "D18": "C173429",
                  "U36": "C7519",  # U36 ST USBLC6-2SC6 USB ESD array
                  "IC3": "C5366550",  # RV-3032-C7 2.5 ppm TA QA (RV-3028-C7 stock gone, 2026-11)
-                 "C114": "C1525", "R83": "C25962", "R84": "C25962"})  # Review 2: VBACKUP cap, U25 RILIM 24.9k 0603
+                 "C114": "C1525", "R83": "C25962", "R84": "C25962",
+                 "U15": "C404329", "C31": "C15850", "C32": "C52923", "C91": "C1576", "C92": "C1576",   # MMC5983MA, LSE 6.8 pF
+                 "U25": "C1857514"})  # Review 2: VBACKUP cap, U25 RILIM 24.9k 0603
 for _f in ("charger_lcsc.json", "inhibit_bias_lcsc.json"):  # charger_bq25798.py, inhibit_bias_or.py: LCSC by ref
     _chg = os.path.join(os.path.dirname(os.path.abspath(__file__)), _f)
     if os.path.exists(_chg):

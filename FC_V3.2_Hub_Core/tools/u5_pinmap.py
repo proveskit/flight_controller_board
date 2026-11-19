@@ -40,7 +40,7 @@ MAP = {
     "PAYLOAD_PWR_ENABLE": ("PC6", "GPIO_OUT"), "PAYLOAD_BATT_ENABLE": ("PC7", "GPIO_OUT"),
     # spares on test points: FDCAN1 for a future Hamilton CAN transceiver, two flexible pins
     "FDCAN1_RX": ("PB8", "FDCAN1_RX"), "FDCAN1_TX": ("PB9", "FDCAN1_TX"),
-    "SPARE_PA4": ("PA4", "GPIO_IN"), "SPARE_PB10": ("PB10", "GPIO_IN"),
+    "SPARE_PA4": ("PA4", "GPIO_IN"), "~{CHG_INT}": ("PB10", "EXTI"),   # BQ25798 INT (charger cut-over)
 }
 FIXED = {"PH0-OSC_IN (PH0)": "HSE_IN", "PH1-OSC_OUT (PH1)": "HSE_OUT", "PC14-OSC32_IN (PC14)": "LSE_IN",
          "PC15-OSC32_OUT (PC15)": "LSE_OUT"}
