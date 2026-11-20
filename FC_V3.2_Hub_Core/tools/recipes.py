@@ -4,7 +4,7 @@ the manufacturer's layout figure and stamped at every instance.
 Each recipe returns (steps, copper, keep):
   steps   tile steps (tiles.py form) whose at= option fixes the part in the frame of the recipe's IC
   copper  ("trk", "REF.PAD", [(x, y), ...], width[, layer])   polyline, net of that pad, F.Cu unless a layer is named
-          ("via", "REF.PAD", (x, y))                           0.6 / 0.3 mm through via on that pad's net
+          ("via", "REF.PAD", (x, y)[, diameter])               0.6 / 0.3 mm through via on that pad's net (0.3 mm drill always)
           ("zone", "REF.PAD", [(x, y), ...][, layer])          filled polygon on that pad's net
           Coordinates are mm in the footprint frame of REF at rotation 0 (y down), so a recipe turns with its part.
           "REF.PAD@FRAME" takes the net from REF.PAD and the frame from the part FRAME.
@@ -242,8 +242,10 @@ def charger_bq25798(u, c_pmid, c_sys, c_vbus, c_bt1, c_bt2, r_prog, c_sdrv, r_ce
     Item 1: the PMID and SYS 0.1 uF sit straight above their pins and share GND pin 27. Every 10 uF bulk capacitor
     stands in a row beside them, PMID to the west and SYS to the east, on one pour each, and all return to one
     ground bar above the rows with a via at each capacitor.
-    Item 2: SW1 and SW2 turn inward to three vias each under the IC and run on B.Cu (0.6 mm) south to three vias at
-    each inductor pad; two GND vias between them keep the planes whole under the IC. The BTST capacitors return
+    Item 2: SW1 and SW2 turn inward to two 0.5 / 0.3 mm vias each under the IC, set 2.2 mm apart so 1.2 mm of L2/L4
+    ground stays between their antipads (review round 1 measured 0.7 mm with three 0.6 mm vias per node), and run on
+    B.Cu (0.8 mm) south to three vias at each inductor pad. At 2.2 A rms each under-IC via carries 1.1 A. Two GND
+    vias sit on the web between them. The BTST capacitors return
     to those B.Cu tracks on a via of their own.
     Item 3: REGN capacitor on a short lane, two GND vias. Item 4: VBUS 0.1 uF on the two VBUS lanes, a VBUS strip
     west to the bulk capacitors. Item 5: BAT pour east with its capacitors and three vias to the VBUSP plane.
@@ -294,26 +296,27 @@ def charger_bq25798(u, c_pmid, c_sys, c_vbus, c_bt1, c_bt2, r_prog, c_sdrv, r_ce
         ("via", P + "27", (0.0, -4.95)),
     ] + [("via", P + "27", (x + d, -6.05)) for x in pm + sy for d in (0.0, 1.05 if x > 0 else -1.05)] + [
         # item 2: switch nodes
-        ("trk", P + "28", [(-0.45, -1.7), (-0.45, -0.95)], 0.2), ("trk", P + "28", [(-0.45, -0.95), (-0.95, -0.45), (-0.95, 0.9)], 0.3),
-        ("via", P + "28", (-0.95, -0.3)), ("via", P + "28", (-0.95, 0.3)), ("via", P + "28", (-0.95, 0.9)),
-        ("trk", P + "28", [(-0.95, -0.3), (-0.95, 0.3)], 0.8, "B"),
-        ("trk", P + "28", [(-0.95, 0.3), (-0.95, 7.5), (-1.35, 7.9), (-1.35, 10.1)], 0.8, "B"),
+        ("trk", P + "28", [(-0.45, -1.7), (-0.45, -0.95)], 0.2), ("trk", P + "28", [(-0.45, -0.95), (-1.15, -0.25), (-1.15, 0.8)], 0.3),
+        ("via", P + "28", (-1.15, -0.1), 0.5), ("via", P + "28", (-1.15, 0.8), 0.5),
+        ("trk", P + "28", [(-1.15, -0.1), (-1.15, 0.8)], 0.8, "B"),
+        ("trk", P + "28", [(-1.15, 0.8), (-1.15, 7.7), (-1.35, 7.9), (-1.35, 10.1)], 0.8, "B"),
         ("zone", P + "28", [(-3.8, 7.6), (-1.0, 7.6), (-1.0, 11.0), (-3.8, 11.0)]),
         ("via", P + "28", (-1.35, 8.5)), ("via", P + "28", (-1.35, 9.3)), ("via", P + "28", (-1.35, 10.1)),
-        ("trk", P + "26", [(0.45, -1.7), (0.45, -0.95)], 0.2), ("trk", P + "26", [(0.45, -0.95), (0.95, -0.45), (0.95, 0.9)], 0.3),
-        ("via", P + "26", (0.95, -0.3)), ("via", P + "26", (0.95, 0.3)), ("via", P + "26", (0.95, 0.9)),
-        ("trk", P + "26", [(0.95, -0.3), (0.95, 0.9)], 0.8, "B"),
-        ("trk", P + "26", [(0.95, 0.9), (0.95, 7.5), (1.35, 7.9), (1.35, 10.1)], 0.8, "B"),
+        ("trk", P + "26", [(0.45, -1.7), (0.45, -0.95)], 0.2), ("trk", P + "26", [(0.45, -0.95), (1.05, -0.35), (1.05, 0.8)], 0.3),
+        # 1.05, not 1.15: the east pins reach 0.1 mm further in than the west ones
+        ("via", P + "26", (1.05, -0.1), 0.5), ("via", P + "26", (1.05, 0.8), 0.5),
+        ("trk", P + "26", [(1.05, -0.1), (1.05, 0.8)], 0.8, "B"),
+        ("trk", P + "26", [(1.05, 0.8), (1.05, 7.6), (1.35, 7.9), (1.35, 10.1)], 0.8, "B"),
         ("zone", P + "26", [(3.8, 7.6), (1.0, 7.6), (1.0, 11.0), (3.8, 11.0)]),
         ("via", P + "26", (1.35, 8.5)), ("via", P + "26", (1.35, 9.3)), ("via", P + "26", (1.35, 10.1)),
         ("trk", P + "27", [(0.0, -1.7), (0.0, 0.75)], 0.2), ("via", P + "27", (0.0, -0.15)), ("via", P + "27", (0.0, 0.75)),
         # bootstraps: lane to the capacitor, its switch-node side on a via and B.Cu to the middle via under the IC
         ("trk", P + "4", [(-1.9, -0.4), (-3.0, -0.4), (-3.23, -0.17), (-3.5, -0.17)], 0.2),
         ("trk", P + "28", [(-4.56, -0.03), (-5.3, -0.03)], 0.25), ("via", P + "28", (-5.3, -0.03)),
-        ("trk", P + "28", [(-5.3, -0.03), (-4.97, 0.3), (-0.95, 0.3)], 0.3, "B"),
+        ("trk", P + "28", [(-5.3, -0.03), (-4.47, 0.8), (-1.15, 0.8)], 0.3, "B"),
         ("trk", P + "19", [(1.8625, 0.4), (2.69, 0.4), (3.63, 1.34), (4.05, 1.34)], 0.2),
         ("trk", P + "26", [(5.11, 1.34), (5.8, 1.34)], 0.25), ("via", P + "26", (5.8, 1.34)),
-        ("trk", P + "26", [(5.8, 1.34), (2.3, 1.34), (1.86, 0.9), (0.95, 0.9)], 0.3, "B"),
+        ("trk", P + "26", [(5.8, 1.34), (2.3, 1.34), (1.76, 0.8), (1.05, 0.8)], 0.3, "B"),
         # item 4: VBUS lanes into the 0.1 uF, strip west to the bulk capacitors; STAT on a via so the strip is free
         ("trk", P + "2", [(-1.9, -1.2), (-3.45, -1.2)], 0.2), ("trk", P + "3", [(-1.9, -0.8), (-3.45, -0.8)], 0.2),
         ("zone", P + "2", [(vb_w, -1.38), (-3.3, -1.38), (-3.3, -0.72), (vb_w, -0.72)]),
@@ -326,7 +329,7 @@ def charger_bq25798(u, c_pmid, c_sys, c_vbus, c_bt1, c_bt2, r_prog, c_sdrv, r_ce
         ("trk", P + "27", [(-4.805, 1.3), (-5.75, 1.3)], 0.4), ("via", P + "27", (-5.75, 1.3)),
         # south: the two grounded ACDRV pins into the CE resistor's GND pad, CE lane
         ("trk", P + "10", [(-1.0, 1.9), (-0.6, 1.9)], 0.2), ("trk", P + "10", [(-1.0, 1.9), (-1.0, 3.3)], 0.2),
-        ("trk", P + "10", [(-1.02, 3.3), (-1.4, 3.3), (-2.0, 3.9)], 0.3), ("via", P + "10", (-2.0, 3.9)),
+        ("trk", P + "10", [(-1.02, 3.3), (-1.4, 3.3), (-2.2, 4.1)], 0.3), ("via", P + "10", (-2.2, 4.1)),
         ("trk", P + "13", [(0.2, 1.9), (0.2, 2.6), (0.0, 2.8), (0.0, 3.3)], 0.2),
         # east: SDRV, BAT pour with its capacitors and vias to the VBUSP plane, PROG
         ("trk", P + "24", [(1.8625, -1.6), (2.1125, -1.85), (3.02, -1.85)], 0.2),

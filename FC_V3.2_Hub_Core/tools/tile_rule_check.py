@@ -92,6 +92,26 @@ for t in T.TILES:
         direct = gpin and min(math.hypot(x - gpin[1], y - gpin[2]) for x, y in gp) <= LOOP_VIA
         if d > LOOP_VIA and not direct:
             fails.append(f"{t['name']}: {ref} GND pad is {d:.2f} mm from the nearest GND via (decoupling loop, limit {LOOP_VIA} mm)")
+# ground web under a switching IC (review round 1): antipads of two different non-GND nets under the anchor of a
+# "switcher" tile must leave WEB mm of L2/L4 ground between them (antipad = via land + the plane zones' 0.25 mm)
+WEB, ANTIPAD = 1.0, 0.25
+allvias = [(mm(t.GetPosition().x), mm(t.GetPosition().y), mm(t.GetWidth(pcbnew.F_Cu)) / 2, t.GetNetname())
+           for t in b.GetTracks() if t.GetClass() == "PCB_VIA" and t.GetNetname() != "GND"]
+for t in T.TILES:
+    if t.get("kind") != "switcher":
+        continue
+    f = next((f for f in b.GetFootprints() if f.GetReference() == t["anchor"]), None)
+    if f is None:
+        continue
+    bb = f.GetBoundingBox(False)
+    under = [v for v in allvias if mm(bb.GetLeft()) <= v[0] <= mm(bb.GetRight()) and mm(bb.GetTop()) <= v[1] <= mm(bb.GetBottom())]
+    worst = min((math.hypot(a[0] - c[0], a[1] - c[1]) - a[2] - c[2] - 2 * ANTIPAD for i, a in enumerate(under) for c in under[i + 1:] if a[3] != c[3]),
+                default=None)
+    if worst is not None:
+        checked += 1
+        print(f"ground web under {t['anchor']}: {worst:.2f} mm between antipads of different nets")
+        if worst < WEB:
+            fails.append(f"{t['name']}: {worst:.2f} mm of ground between antipads under {t['anchor']}, limit {WEB} mm")
 # exposed-pad thermal vias: at least ep_vias plated holes on the anchor's GND exposed pad (tiles.py ep_vias=)
 for t in T.TILES:
     if t.get("ep_vias"):

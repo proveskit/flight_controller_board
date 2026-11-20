@@ -1,6 +1,6 @@
 """Routing-debt scorecard: the same numbers after every routing stage, so complexity is tracked like debt.
 
-KiCad python: routing_debt.py <board.kicad_pcb> [--json out.json] [--nets REGEX]
+KiCad python: routing_debt.py <board.kicad_pcb> [--json out.json] [--nets REGEX] [--require NET,NET]
 Per routed net (at least one track): vias, layer changes, routed length against the minimum spanning tree of its
 pads (ratsnest), width changes (neck-downs). Board-wide:
   vias, layer changes, routed / ratsnest length, detours (nets over 1.5x their ratsnest), neck-downs,
@@ -234,7 +234,48 @@ print(f"routing debt: {card['unrouted']} unrouted, {card['nets']} nets routed, {
       f"{len(card['cross_subsystem'])} cross-subsystem nets, plane debt {card['plane_debt']}")
 if "--json" in sys.argv:
     json.dump(dict(card=card, nets=rows), open(sys.argv[sys.argv.index("--json") + 1], "w"), indent=1)
+# --require NET,NET,...: these nets must be whole (every pad in one piece of copper). route.sh passes the power
+# outputs and solar nets before the bulk-signal stage, so Freerouting never runs ahead of them (review round 1).
+open_nets = []
+if "--require" in sys.argv:
+    for want in sys.argv[sys.argv.index("--require") + 1].split(","):
+        for n_ in [k for k in padobj if k.split("/")[-1] == want]:
+            its = [("pad", p_) for p_ in padobj[n_]]
+            its += [("via", t) if t.GetClass() == "PCB_VIA" else ("trk", t) for t in b.GetTracks() if t.GetNetname() == n_]
+            its += [("zone", z) for z in b.Zones() if z.GetNetname() == n_ and z.IsFilled()]
+            par = list(range(len(its)))
+
+            def find(i):
+                while par[i] != i:
+                    par[i] = par[par[i]]
+                    i = par[i]
+                return i
+
+            def pts(kind, o):
+                if kind == "trk":
+                    return [(o.GetStart(), o.GetLayer()), (o.GetEnd(), o.GetLayer())]
+                if kind == "via":
+                    return [(o.GetPosition(), None)]
+                bb_ = o.GetBoundingBox()
+                return [(bb_.GetCenter(), None)]
+
+            def holds(kind, o, q, layer):
+                if kind == "pad":
+                    return (layer is None or o.IsOnLayer(layer)) and o.HitTest(q)
+                if kind == "via":
+                    return (o.GetPosition() - q).EuclideanNorm() <= o.GetWidth(pcbnew.F_Cu) // 2
+                if kind == "trk":
+                    return (layer is None or layer == o.GetLayer()) and o.HitTest(q)
+                return (layer is None or layer == o.GetLayer()) and o.GetFilledPolysList(o.GetLayer()).Contains(q)
+            for i, (ki, oi) in enumerate(its):
+                for j, (kj, oj) in enumerate(its):
+                    if i < j and (any(holds(kj, oj, q, l) for q, l in pts(ki, oi)) or any(holds(ki, oi, q, l) for q, l in pts(kj, oj))):
+                        par[find(i)] = find(j)
+            pieces = len({find(i) for i, (k_, _) in enumerate(its) if k_ == "pad"})
+            if pieces > 1:
+                open_nets.append(f"{want} ({pieces} pieces)")
+    print(f"required nets: {len(open_nets)} not whole" + (": " + ", ".join(open_nets) if open_nets else ""))
 print(f"angle gate: {len(bad_angle)} segments off 45-degree multiples, {len(acute)} acute or right-angle joints")
 for x in bad_angle[:20] + acute[:20]:
     print("ANGLE", x)
-sys.exit(1 if bad_angle or acute else 0)
+sys.exit(1 if bad_angle or acute or open_nets else 0)

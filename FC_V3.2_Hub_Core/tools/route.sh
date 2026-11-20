@@ -6,7 +6,14 @@ PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/C
 T=$(dirname "$0")
 B=FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 rc=0
+# entry gate of the bulk-signal stage: the high-current outputs, the battery entry and the solar nets are routed first
+# (1.9-2 A on F.Cu or 1.5 mm and wider, three or more vias at Q38), and VSOLAR has its lanes before signals take L3
+BULK_NEEDS="DEPLOY1,DEPLOY2,Heater Output,PAYLOAD_BATT,ARM_RAIL,VBUSP,VSOLAR,VSOLAR_INH,V_SOLAR_SENSE"
 for s in ${@:-power}; do
+    if [ "$s" = bulk ]; then
+        $PY $T/routing_debt.py $B --require "$BULK_NEEDS" 2>/dev/null | grep "^required nets"
+        $PY $T/routing_debt.py $B --require "$BULK_NEEDS" >/dev/null 2>&1 || { echo "bulk stage refused: power outputs and solar nets first"; exit 1; }
+    fi
     $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > /tmp/hubcore_stage_$s.log
     cat /tmp/hubcore_stage_$s.log
     grep -q " 0 failed" /tmp/hubcore_stage_$s.log || rc=1
