@@ -34,10 +34,12 @@ LAYERS = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
 LCOST = [1.0, 1.15, 2.5]
 VIA_COST = 1.6
 TURN = 0.05
-WIDE = {"VBUSP": 0.5, "VSOLAR": 0.5, "VSOLAR_INH": 0.5, "V_SOLAR_SENSE": 0.5, "RF_VCC": 0.5, "3v3SW": 0.6, "5vSW": 0.6,
-        "Heater Output": 0.4, "DEPLOY1": 0.4, "DEPLOY2": 0.4, "PAYLOAD_BATT": 0.4, "ARM_RAIL": 0.4, "+3V3": 0.4,
-        "PACK_RAW": 0.5, "CHG_SYS": 0.5, "PMID": 0.5, "SW1": 0.6, "SW2": 0.6, "PAYLOAD_PWR": 0.3,
-        "F0_PWR": 0.3, "F1_PWR": 0.3, "F2_PWR": 0.3, "F3_PWR": 0.3, "F4_PWR": 0.3, "F5_PWR": 0.3}
+WIDE = {"VBUSP": 0.8, "VSOLAR": 0.8, "VSOLAR_INH": 0.8, "V_SOLAR_SENSE": 0.8, "RF_VCC": 0.8, "3v3SW": 0.8, "5vSW": 0.8,
+        "Heater Output": 0.8, "DEPLOY1": 0.8, "DEPLOY2": 0.8, "PAYLOAD_BATT": 0.8, "ARM_RAIL": 0.8, "+3V3": 0.5,
+        "PACK_RAW": 0.8, "CHG_SYS": 0.8, "PMID": 0.8, "SW1": 0.8, "SW2": 0.8, "PAYLOAD_PWR": 0.4,
+        "F0_PWR": 0.4, "F1_PWR": 0.4, "F2_PWR": 0.4, "F3_PWR": 0.4, "F4_PWR": 0.4, "F5_PWR": 0.4}
+VIA_SEP = 1.3        # vias of two different non-GND nets: their plane antipads must not merge into a slot (review B #2, #6)
+NECK_OUT = 0.35      # a wide track leaves a narrow pad on a 0.2 mm stub this far past the pad end, then widens
 STAGES = {"power": ["buck3v3", "buck5v", "charger", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4",
                     "fsw5", "fswp"]}
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
@@ -111,8 +113,8 @@ def seg_dist(a, e, r):
     return f
 
 
-def add_hole(x, y, r):
-    holes.setdefault((int(x // 2), int(y // 2)), []).append((x, y, r))
+def add_hole(x, y, r, c=0):
+    holes.setdefault((int(x // 2), int(y // 2)), []).append((x, y, r, c))
 
 
 # --- outside the outline and within 0.5 mm of Edge.Cuts: blocked ---
@@ -153,7 +155,7 @@ for f in b.GetFootprints():
         hw, hh = mm(pb.GetWidth()) / 2, mm(pb.GetHeight()) / 2
         allpads.append((f.GetReference(), p, c, cx, cy, hw, hh))
         if p.GetDrillSize().x > 0:
-            add_hole(mm(p.GetPosition().x), mm(p.GetPosition().y), mm(p.GetDrillSize().x) / 2)
+            add_hole(mm(p.GetPosition().x), mm(p.GetPosition().y), mm(p.GetDrillSize().x) / 2, c)
         for li, L in enumerate(LAYERS):
             if p.IsOnLayer(L):
                 paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh))
@@ -191,7 +193,7 @@ def paint_via(c, x, y):
     for li in range(len(LAYERS)):
         r = VIA_D / 2
         paint(li, c, lambda px, py: math.hypot(px - x, py - y) - r, (x - r, y - r, x + r, y + r))
-    add_hole(x, y, VIA_DR / 2)
+    add_hole(x, y, VIA_DR / 2, c)
 
 
 items = {}       # net code -> [("pad", ref, pad) | ("trk", li, a, e) | ("via", x, y)]
@@ -261,6 +263,9 @@ VRING = [(0, 0)] + ring(0.1, 8) + ring(0.2, 16)
 PRING = [(0, 0)] + ring(0.15, 8) + ring(0.3, 16)
 
 
+GNDC = None
+
+
 def via_ok(x, y, c):
     for li in range(len(LAYERS)):
         for dx, dy in VRING:
@@ -274,8 +279,11 @@ def via_ok(x, y, c):
     gx, gy = int(x // 2), int(y // 2)
     for ax in (gx - 1, gx, gx + 1):
         for ay in (gy - 1, gy, gy + 1):
-            for hx, hy, hr in holes.get((ax, ay), ()):
-                if math.hypot(hx - x, hy - y) < hr + VIA_DR / 2 + HOLE_CLR:
+            for hx, hy, hr, hc in holes.get((ax, ay), ()):
+                dd = math.hypot(hx - x, hy - y)
+                if dd < hr + VIA_DR / 2 + HOLE_CLR:
+                    return False
+                if hc != c and hc > 0 and c != GNDC and hc != GNDC and dd < VIA_SEP:
                     return False
     return True
 
@@ -423,10 +431,9 @@ def goal_cells(c, tree):
             out |= {(li, k) for li in range(len(LAYERS)) for k, x, y in cells((it[1], it[2], it[1], it[2]), VIA_D / 2)
                     if math.hypot(x - it[1], y - it[2]) <= VIA_D / 2}
         else:
-            f = seg_dist(it[2], it[3], it[4] / 2)
-            a, e = it[2], it[3]
-            out |= {(it[1], k) for k, x, y in cells((min(a[0], e[0]), min(a[1], e[1]), max(a[0], e[0]), max(a[1], e[1])), it[4] / 2)
-                    if f(x, y) <= 0}
+            for q in (it[2], it[3]):      # a track is joined at its ends only: no mid-span T at 45 degrees
+                r_ = max(it[4] / 2, 0.06)
+                out |= {(it[1], k) for k, x, y in cells((q[0], q[1], q[0], q[1]), r_) if math.hypot(x - q[0], y - q[1]) <= r_}
     return out
 
 
@@ -529,6 +536,34 @@ def escape(c, ref, p):
     return None
 
 
+def neck_out(c, ref, p):
+    """A 0.2 mm stub straight out of pad p along its long axis to NECK_OUT past its end; returns the end or None."""
+    f = b.FindFootprintByReference(ref)
+    cx, cy = mm(p.GetPosition().x), mm(p.GetPosition().y)
+    pb = p.GetBoundingBox()
+    hw, hh = mm(pb.GetWidth()) / 2, mm(pb.GetHeight()) / 2
+    fx, fy = mm(f.GetPosition().x), mm(f.GetPosition().y)
+    if hw >= hh:
+        d, L = ((1.0 if cx >= fx else -1.0), 0.0), hw + NECK_OUT
+    else:
+        d, L = (0.0, (1.0 if cy >= fy else -1.0)), hh + NECK_OUT
+    e = (cx + d[0] * L, cy + d[1] * L)
+    for li in pad_layers(p)[:1]:
+        n = int(L / R) + 1
+        if all(ok_at(li, cx + (e[0] - cx) * q / n, cy + (e[1] - cy) * q / n, c, 0.2) for q in range(n + 1)):
+            tr = pcbnew.PCB_TRACK(b)
+            tr.SetStart(pcbnew.VECTOR2I(MM(cx), MM(cy)))
+            tr.SetEnd(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))
+            tr.SetWidth(MM(0.2))
+            tr.SetLayer(LAYERS[li])
+            tr.SetNet(b.FindNet(name_of[c]))
+            new_items.append(tr)
+            paint_track(li, c, (cx, cy), e, 0.2)
+            items[c].append(("trk", li, (cx, cy), e, 0.2))
+            return e
+    return None
+
+
 def connect(c, idx, tree, w, start=None):
     p = items[c][idx][2]
     ox, oy = start or (mm(p.GetPosition().x), mm(p.GetPosition().y))
@@ -550,6 +585,16 @@ def connect(c, idx, tree, w, start=None):
         if path:
             lay(c, path, ww)
             return True
+        if ww > 0.2 and start is None and not ok_at(pad_layers(p)[0], ox, oy, c, ww):
+            mark = (len(new_items), len(items[c]), len(necks))
+            e = neck_out(c, items[c][idx][1], p)          # neck only at the pad, then the full width
+            if e:
+                path = search(c, e[0], e[1], pad_layers(p)[:1], lambda li, x, y: (li, K(x, y)) in gc, h, ww,
+                              (int((min(xs) - m - e[0]) / G), int((min(ys) - m - e[1]) / G), int((max(xs) + m - e[0]) / G) + 1, int((max(ys) + m - e[1]) / G) + 1))
+                if path:
+                    lay(c, path, ww)
+                    return True
+                rollback(c, mark)
     if start is None:
         mark = (len(new_items), len(items[c]), len(necks))
         e = escape(c, items[c][idx][1], p)
@@ -577,9 +622,53 @@ if os.environ.get("MAZE_MAP"):           # debug: ASCII centreline map around RE
                       else "#" for i in range(-60, 61, 2)))
     sys.exit(0)
 # --- the stage ---
+GNDC = ncode("GND")
+STEPS = [(ref, target, opt) for t in T.TILES if t["name"] in STAGES[STAGE] for ref, target, opt in t["steps"]]
+HOT = ("input", "vin", "regn", "vbus", "pmid", "sys", "bat ", "bulk", "output capacitor", "bypass", "1 uf", "0.1 uf")
+
+
+def pad_of(ref, num):
+    return next(q for q in b.FindFootprintByReference(ref).Pads() if q.GetNumber() == num)
+
+
+def strap(ref, gnd_pin):
+    """F.Cu GND strap from a part's GND pad to the IC GND pin its rule names (TPS2595 p34, LT8610 Fig 4)."""
+    c = GNDC
+    pr, pn = gnd_pin.split(".")
+    gp = pad_of(pr, pn)
+    tgt = next((i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] == pr and it[2].GetNumber() == pn), None) \
+        if gp.GetNetname() == "GND" else None
+    src = [i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] == ref]
+    gp = items[c][tgt][2] if tgt is not None else gp
+    if tgt is None or not src:
+        return False
+    tree = tree_of(c, tgt)
+    if src[0] in tree:
+        return True
+    p = items[c][src[0]][2]
+    gc = goal_cells(c, {tgt})
+    ox, oy = mm(p.GetPosition().x), mm(p.GetPosition().y)
+    gx, gy = mm(gp.GetPosition().x), mm(gp.GetPosition().y)
+    if math.dist((ox, oy), (gx, gy)) > 4.0:
+        return False
+    m = 1.5
+    box = (int((min(ox, gx) - m - ox) / G), int((min(oy, gy) - m - oy) / G), int((max(ox, gx) + m - ox) / G) + 1, int((max(oy, gy) + m - oy) / G) + 1)
+    for ww in (0.3, 0.2):
+        path = search(c, ox, oy, [0], lambda li, x, y: (li, K(x, y)) in gc, lambda x, y: math.hypot(x - gx, y - gy), ww, box, layers=(0,), max_nodes=20000)
+        if path:
+            lay(c, path, ww)
+            return True
+    return False
+
+
 members = {r for t in T.TILES if t["name"] in STAGES[STAGE] for r in T.members(t)}
 nets = sorted({p.GetNetname() for r in members for p in b.FindFootprintByReference(r).Pads() if p.GetNetname()})
 done, failed = 0, []
+straps = 0
+for ref, target, opt in STEPS:           # GND straps first: the hot-loop return stays on the IC's layer
+    if opt.get("gnd") and any(q.GetNetname() == "GND" for q in b.FindFootprintByReference(ref).Pads()):
+        straps += strap(ref, opt["gnd"])
+hot = {ref for ref, target, opt in STEPS if opt.get("gnd") and any(k in opt.get("rule", "").lower() for k in HOT)}
 for n in nets:
     if n.startswith("unconnected") or n not in PLANES:
         continue
@@ -591,7 +680,13 @@ for n in nets:
         if not on_plane(n, mm(p.GetPosition().x), mm(p.GetPosition().y)):
             continue
         idx = next(i for i, it in enumerate(items[c]) if it[0] == "pad" and it[2] is p)
-        if any(items[c][v][0] == "via" for v in tree_of(c, idx)):
+        nv = sum(1 for v in tree_of(c, idx) if items[c][v][0] == "via")
+        want = 2 if (n == "GND" and (ref in hot or ref.startswith("U"))) else 1
+        if nv >= want:
+            continue
+        if nv == 1:                         # a second via for a hot-loop capacitor or IC ground (review B #4)
+            if drop(c, p, 0.3):
+                done += 1
             continue
         if drop(c, p, w) or (w > 0.2 and drop(c, p, 0.2)):
             done += 1
@@ -606,18 +701,15 @@ for n in nets:
             done += 1
         else:
             failed.append(f"{n} {ref}.{p.GetNumber()} (plane drop)")
-for n in nets:
-    if n == "GND" or n.startswith("unconnected"):
-        continue
-    if n not in PLANES and n.split("/")[-1] not in WIDE and any(r not in members for r, _ in pads_by_net.get(n, [])):
-        continue                   # a signal that leaves the stage is routed with its own stage
-    c = ncode(n)
-    w = WIDE.get(n.split("/")[-1], 0.2)
-    idxs = [i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] in members]
+OWNER = {r: t["name"] for t in T.TILES for r in T.members(t)}
+
+
+def route_group(n, c, w, idxs):
+    global done
     if len(idxs) < 2 and n not in PLANES:
-        continue
+        return
     # the root is the biggest pad (a passive), so fine-pitch pads are always the search start
-    idxs.sort(key=lambda i: -items[c][i][2].GetBoundingBox().GetArea())
+    idxs = sorted(idxs, key=lambda i: -items[c][i][2].GetBoundingBox().GetArea())
     root = idxs[0]
     if n in PLANES:
         vias = [i for i, it in enumerate(items[c]) if it[0] == "via" and on_plane(n, it[1], it[2])]
@@ -631,7 +723,29 @@ for n in nets:
             done += 1
         else:
             failed.append(f"{n.split('/')[-1]} {items[c][i][1]}.{items[c][i][2].GetNumber()}")
-print(f"stage {STAGE}: {done} connections routed, {len(failed)} failed, {len(necks)} neck-downs: {' '.join(necks)}")
+
+
+for n in nets:
+    if n == "GND" or n.startswith("unconnected"):
+        continue
+    # a net that leaves the stage is joined among its in-stage pads here and finished with its own stage
+    c = ncode(n)
+    w = WIDE.get(n.split("/")[-1], 0.2)
+    allidx = [i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] in members]
+    leaves = any(r not in members for r, _ in pads_by_net.get(n, []))
+    if leaves and n not in PLANES and n.split("/")[-1] not in WIDE:
+        # a signal that leaves the stage: only join pads that share a tile (EN pull-down, RILM, pull-ups)
+        groups = {}
+        for i in allidx:
+            groups.setdefault(OWNER.get(items[c][i][1]), []).append(i)
+        groups = [g for g in groups.values() if len(g) >= 2]
+    else:
+        groups = [allidx]
+    for idxs in groups:
+        route_group(n, c, w, idxs)
+
+
+print(f"stage {STAGE}: {done} connections routed, {straps} GND straps, {len(failed)} failed, {len(necks)} neck-downs: {' '.join(necks)}")
 for f_ in failed:
     print("FAIL", f_)
 if not DRY:
