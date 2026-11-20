@@ -9568,16 +9568,6 @@
 	)
 	(wire
 		(pts
-			(xy 302.26 82.55) (xy 304.8 82.55)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d64be75e-6327-4f77-8403-e7d91be0c2c4")
-	)
-	(wire
-		(pts
 			(xy 35.56 62.23) (xy 35.56 63.5)
 		)
 		(stroke
@@ -21413,5 +21403,641 @@
 			(justify left top)
 		)
 		(uuid "475e554a-ccf9-4b90-b5b1-d7a2aa2dec24")
+	)
+	(text "3V3 BUCK RF PRECAUTIONS (desense review 2026-11-20): C141 100 nF at VIN. R187 0 ohm in series with the\nbootstrap capacitor C27 (fitted; raise to a few ohms if the switch node rings near 437 MHz). R188 2.2 ohm +\nC142 470 pF switch-node snubber: DNP, fit on the bench if needed.\nBRING-UP TEST: read the LR1121 noise floor at 437 MHz and 2.44 GHz (50 ohm load, then the flight antenna) with\nthe 5 V buck U12 in burst mode and with the charger U37 running, against a linear bench supply. Pass: under\n1 dB of floor change."
+		(exclude_from_sim no)
+		(at 318 122 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "88e385a2-363f-4d62-8a38-a715e572dc81")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 373.38 111.76 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "73d4600a-4f43-4e57-b30e-f179cd4c4fba")
+		(property "Reference" "#PWR08142"
+			(at 367.03 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 368.25 111.76 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 373.38 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 373.38 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 373.38 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "178dad18-5407-4cc7-94b5-0329ebdae55f")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "#PWR08142")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 370.84 111.76) (xy 373.38 111.76)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "8dc7e761-444f-4bd7-bf72-8264d4db7295")
+	)
+	(label "SNUB_3V3"
+		(at 360.68 111.76 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "9317ff46-c34e-4216-b551-175fc0251830")
+	)
+	(wire
+		(pts
+			(xy 363.22 111.76) (xy 360.68 111.76)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cc93668f-f208-4f96-b92a-afc6eb433008")
+	)
+	(symbol
+		(lib_id "Adafruit ItsyBitsy RP2040-eagle-import:CAP_CERAMIC_0402NO")
+		(at 368.3 111.76 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp yes)
+		(uuid "abe6d006-8fe6-48e8-9785-91e5acc2ca8e")
+		(property "Reference" "C142"
+			(at 370.078 110.744 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "470pF DNP"
+			(at 367.284 108.204 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 368.3 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 368.3 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 368.3 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "60d73e4a-d6a7-4f6d-8d76-05f3464d1fe4")
+		)
+		(pin "2"
+			(uuid "9e6068a3-5a0a-46f8-93f7-726761ff0a6a")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "C142")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "SNUB_3V3"
+		(at 353.06 118.11 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "25aa47f0-d1b0-4e9d-aa72-ec3d9e1e077c")
+	)
+	(wire
+		(pts
+			(xy 353.06 115.57) (xy 353.06 118.11)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "fcd102f5-b86a-4415-a288-d791e0524d73")
+	)
+	(label "3v3SW"
+		(at 353.06 105.41 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "7bb05921-dd82-41a5-a842-ac03e6e8aad4")
+	)
+	(wire
+		(pts
+			(xy 353.06 107.95) (xy 353.06 105.41)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "cc033b0a-8fac-40a2-b1c0-a77b80b89703")
+	)
+	(symbol
+		(lib_id "Device:R_US")
+		(at 353.06 111.76 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp yes)
+		(uuid "134b99fd-7096-4398-a2e5-8350728a40af")
+		(property "Reference" "R188"
+			(at 355.6 110.49 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "2.2R DNP"
+			(at 355.6 113.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 353.06 111.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 353.06 111.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1% 0402"
+			(at 353.06 111.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "5e285040-6035-4c60-a149-b9a7781983d5")
+		)
+		(pin "2"
+			(uuid "03149824-6649-42f4-9a0d-94226e079b93")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "R188")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "U10_VBST"
+		(at 337.82 118.11 270)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ccacd408-94b2-4e29-b2b8-83033bdbd171")
+	)
+	(wire
+		(pts
+			(xy 337.82 115.57) (xy 337.82 118.11)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "0670b030-612b-4ffc-ba75-047d2507a1f1")
+	)
+	(label "BST_C27"
+		(at 337.82 105.41 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "19e405c7-8cd7-43c5-82e6-24147070765c")
+	)
+	(wire
+		(pts
+			(xy 337.82 107.95) (xy 337.82 105.41)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "e18bd421-8dcb-4acb-b1dc-dc742a2573ed")
+	)
+	(symbol
+		(lib_id "Device:R_US")
+		(at 337.82 111.76 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "e62184d7-4790-4f4b-a07f-5573fa134041")
+		(property "Reference" "R187"
+			(at 340.36 110.49 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "0R"
+			(at 340.36 113.03 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 337.82 111.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 337.82 111.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "1% 0402"
+			(at 337.82 111.76 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "039b6c65-5c70-4e5b-8a85-3be376584f98")
+		)
+		(pin "2"
+			(uuid "2ade5260-64cf-46f1-aebc-50c846e83c98")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "R187")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 327.66 111.76 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "80770965-d2c8-4ea8-8b62-5227b9cc6625")
+		(property "Reference" "#PWR08141"
+			(at 321.31 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 322.53 111.76 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 327.66 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 327.66 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 327.66 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "3760da58-de99-4582-8f94-9fbd15d23748")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "#PWR08141")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 325.12 111.76) (xy 327.66 111.76)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7034d995-0c2c-4785-b51c-b855e980c6c3")
+	)
+	(global_label "VBUSP"
+		(shape bidirectional)
+		(at 314.96 111.76 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "ac0c5589-9ec0-4af8-9615-151ea68f01e5")
+	)
+	(wire
+		(pts
+			(xy 317.5 111.76) (xy 314.96 111.76)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7fe008b4-4c22-4d75-9e34-30081d30920b")
+	)
+	(symbol
+		(lib_id "Adafruit ItsyBitsy RP2040-eagle-import:CAP_CERAMIC_0402NO")
+		(at 322.58 111.76 90)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "b6004866-6b7f-46be-9f0b-acf57115e0ff")
+		(property "Reference" "C141"
+			(at 324.358 110.744 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "100nF"
+			(at 321.564 108.204 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 322.58 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 322.58 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 322.58 111.76 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ca1f7c19-564e-4d6d-9f0b-f4b4b2f03d6b")
+		)
+		(pin "2"
+			(uuid "792683e8-3ea8-461f-bc0e-e2f862bf5af2")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471"
+					(reference "C141")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(label "U10_VBST"
+		(at 304.8 82.55 180)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right)
+		)
+		(uuid "3950f073-73b6-4220-b268-89c89f922dfe")
+	)
+	(label "BST_C27"
+		(at 302.26 82.55 0)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "dce50e81-97fa-4c8b-9547-8c5f505c5974")
 	)
 	)

@@ -99,7 +99,7 @@ TILES = [
                 ("R145", "U2.7", {}), ("R146", "U2.1", {}), ("R11", "U2.2", {})], rest=[]),
     _recipe_tile("radio", "Radio", "U13", R.radio_lora1121f33("U13", "C11", "C14", "R13", "R97", "R110", "R111"), [], fixed=True,
                  source=[("lora1121f33", "LoRa1121F33 pin table p5, mechanical p6 (no layout guidance)"), ("lr1121", "LR1121 4.8 Fig 4-2 p28")]),
-    _recipe_tile("buck3v3", "3V3 buck", "U10", R.buck_tps54225("U10", "C1", "C27", "L4", "C15", "C16", "C37", "R40", "R38", "R43"), [
+    _recipe_tile("buck3v3", "3V3 buck", "U10", R.buck_tps54225("U10", "C1", "C27", "L4", "C15", "C16", "C37", "R40", "R38", "R43", "R187", "C141", "R188", "C142"), [
         ("C36", "U10.4", dict(gnd="U10.5", away=[("3v3SW", 4.0)], rule="SS capacitor away from switching parts (p15 item 3)")),
         ("R124", "U10.7", dict(away=[("3v3SW", 3.0)], rule="EN parts away from switching parts (p15 item 3)")),
         ("C19", "C1.1", dict(w=1.5, rule="bulk input capacitor behind the ceramic")),

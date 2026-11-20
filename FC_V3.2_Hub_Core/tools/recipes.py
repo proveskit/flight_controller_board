@@ -125,7 +125,7 @@ def efuse_rpw(u, ren, rilm, cin, cout):
     return steps, copper, [(u, (-3.1, -3.3, 3.3, 2.6))]
 
 
-def buck_tps54225(u, cin, cbst, ind, cout1, cout2, c_vreg, r_fb_lo, r_fb_hi, r_pg):
+def buck_tps54225(u, cin, cbst, ind, cout1, cout2, c_vreg, r_fb_lo, r_fb_hi, r_pg, r_bst, c_vin, r_snub, c_snub):
     """TPS54225 in HTSSOP-14 (SLVSA15C Layout Considerations and Figure 15, p15). East side top to bottom: VCC 14,
     VIN 13, VBST 12, SW 11-10, PGND 9-8. VIN pour and input capacitor north-east, SW pour straight east into the
     inductor, the inductor turned so its output pad comes back under the IC, where both output capacitors return
@@ -134,12 +134,20 @@ def buck_tps54225(u, cin, cbst, ind, cout1, cout2, c_vreg, r_fb_lo, r_fb_hi, r_p
     West side top to bottom: VO 1, VFB 2, VREG5 3, SS 4, GND 5, PG 6, EN 7. The VREG5 capacitor stands straight west
     of pins 3 and 5 (item 8), so both of its pads are fed by a straight lane; SS drops to a via between the pins and
     that capacitor; the feedback divider is on a lane round the north-west corner (item 10); VO and EN take a via
-    at their pin, PG leaves south-west to its pull-up, which returns to VREG5 on a lane round the capacitor."""
+    at their pin, PG leaves south-west to its pull-up, which returns to VREG5 on a lane round the capacitor.
+    RF precautions (desense review 2026-11-20), all inside the same outline: r_bst in series with the bootstrap
+    capacitor, at VBST where the capacitor stood, the capacitor one place further along; c_vin 100 nF on the VIN
+    pour beside pins 13/14 with its own ground via; r_snub + c_snub (not fitted) from the far end of
+    the SW pour to a ground via, beside the inductor."""
     P = f"{u}."
     steps = [
         (cin, P + "14", dict(at=pad_at(u, (4.725, -2.0), "E"), w=6, max=2.0,
                              rule="VIN capacitor as near as possible to VIN/VCC, above the SW pins as in Figure 15 (p15 items 1, 14, 15)")),
-        (cbst, P + "12", dict(at=pad_at(u, (4.45, -0.65), "E"), w=8, max=1.8, rule="bootstrap capacitor directly between VBST and SW (p14)")),
+        (r_bst, P + "12", dict(at=pad_at(u, (4.45, -0.65), "E"), w=8, max=1.8, rule="bootstrap series resistor at VBST (0 ohm fitted)")),
+        (cbst, f"{r_bst}.1", dict(at=pad_at(u, (6.45, -0.65), "E"), w=8, max=1.8, rule="bootstrap capacitor between the series resistor and SW (p14)")),
+        (c_vin, P + "14", dict(at=pad_at(u, (1.95, -3.3), "W"), gnd=P + "8", w=6, max=2.5, rule="100 nF at VIN/VCC pins 13/14 (p15 item 1; RF hot-loop bypass)")),
+        (r_snub, P + "10", dict(at=pad_at(u, (8.6, -0.5), "N"), w=2, rule="snubber resistor on the SW pour (not fitted)")),
+        (c_snub, f"{r_snub}.2", dict(at=pad_at(u, (8.6, -2.5), "N"), w=2, rule="snubber capacitor to ground (not fitted)")),
         (ind, P + "10", dict(at=pad_at(u, (7.6, 1.1), "S"), w=6, rule="inductor at SW, SW node small (p15 item 2)")),
         (cout1, f"{ind}.1", dict(at=pad_at(u, (3.2, 5.15), "N"), gnd=P + "8", w=3,
                                  rule="output capacitor returns to PGND next to the input capacitor return (p15 item 9)")),
@@ -151,12 +159,17 @@ def buck_tps54225(u, cin, cbst, ind, cout1, cout2, c_vreg, r_fb_lo, r_fb_hi, r_p
         (r_pg, P + "6", dict(at=pad_at(u, (-4.2, 3.9), "W"), away=[("3v3SW", 3.0)])),
     ]
     copper = [
-        ("zone", P + "13", [(2.2, -3.75), (5.25, -3.75), (5.25, -1.2), (2.2, -1.2)]),
+        ("zone", P + "13", [(1.6, -3.75), (5.25, -3.75), (5.25, -1.2), (2.2, -1.2), (2.2, -2.85), (1.6, -2.85)]),
+        ("trk", P + "8", [(0.99, -3.3), (0.15, -3.3)], 0.3), ("via", P + "8", (0.15, -3.3)),                 # c_vin ground
+        ("trk", f"{r_bst}.1@{u}", [(5.47, -0.65), (6.45, -0.65)], 0.25),
+        ("trk", P + "10", [(8.6, -0.5), (8.6, 0.3)], 0.25),                                                # snubber: SW pour
+        ("trk", f"{r_snub}.2@{u}", [(8.6, -1.52), (8.6, -2.5)], 0.25),
+        ("trk", P + "8", [(8.6, -3.46), (9.45, -3.46)], 0.25), ("via", P + "8", (9.45, -3.46)),            # snubber: ground
         ("via", P + "13", (2.9, -3.2)), ("via", P + "13", (4.4, -3.2)),
         ("trk", P + "8", [(6.275, -2.0), (7.3, -2.0)], 0.4), ("via", P + "8", (7.3, -2.0)),
         ("trk", P + "8", [(6.275, -2.0), (6.275, -3.0)], 0.4), ("via", P + "8", (6.275, -3.0)),
         ("trk", P + "12", [(2.8625, -0.65), (4.45, -0.65)], 0.25),
-        ("zone", P + "10", [(2.2, -0.15), (5.0, -0.15), (5.0, -0.96), (5.85, -0.96), (5.85, -0.15), (9.3, -0.15), (9.3, 2.1),
+        ("zone", P + "10", [(2.2, -0.15), (7.0, -0.15), (7.0, -0.96), (7.85, -0.96), (7.85, -0.15), (9.3, -0.15), (9.3, 2.1),
                             (5.9, 2.1), (5.9, 0.9), (2.2, 0.9)]),
         ("zone", P + "8", [(2.2, 1.1), (3.9, 1.1), (3.9, 4.1), (1.0, 4.1), (1.0, 3.1), (2.2, 3.1)]),
         ("via", P + "8", (2.5, 2.65)), ("via", P + "8", (3.5, 2.65)),
@@ -177,7 +190,7 @@ def buck_tps54225(u, cin, cbst, ind, cout1, cout2, c_vreg, r_fb_lo, r_fb_hi, r_p
         ("trk", P + "6", [(-2.8625, 1.3), (-4.0, 1.3), (-4.2, 1.5), (-4.2, 3.9)], 0.2),
         ("trk", P + "3", [(-5.75, 3.9), (-6.05, 3.6), (-6.05, -0.35), (-5.7, -0.7), (-5.25, -0.7)], 0.25),   # PG pulls up to VREG5
     ]
-    return steps, copper, [(u, (-0.3, 4.5, 0.9, 7.9)), (u, (0.9, -3.85, 11.2, 7.9)), (u, (-6.25, -1.6, -3.9, 1.95)), (u, (-4.7, -7.0, -1.0, -3.2)),
+    return steps, copper, [(u, (-0.3, 4.5, 0.9, 7.9)), (u, (0.9, -3.85, 11.2, 7.9)), (u, (-0.3, -3.85, 0.9, -2.8)), (u, (-6.25, -1.6, -3.9, 1.95)), (u, (-4.7, -7.0, -1.0, -3.2)),
                            (u, (-6.6, 1.95, -2.7, 4.8))]
 
 
