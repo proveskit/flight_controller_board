@@ -531,14 +531,14 @@ FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
             "\n"
             "LAYER PLAN (JLC06161H-7628, 1.6 mm, outer 1 oz, inner 0.5 oz)\n"
             "L1 F.Cu   parts, RF GCPW feeds (0.376 mm over L2), switch nodes and input-capacitor loops, fan-out\n"
-            "L2 In1.Cu GND, unbroken (0.21 mm under L1: RF reference and return for every L1 loop)\n"
-            "L3 In2.Cu power: +3V3 plane with VBUSP, VSOLAR, RF_VCC and battery-path islands\n"
-            "L4 In3.Cu signals (I2C, SPI, SDMMC, OSPI), routed mostly north-south\n"
-            "L5 In4.Cu GND, unbroken (reference for L4 and L6, shield toward the cells)\n"
-            "L6 B.Cu   slow signals routed mostly east-west; no parts, no exposed copper over the cradle")
+            "L2 In1.Cu GND, never cut (0.2104 mm prepreg under L1: RF reference and L1 return)\n"
+            "L3 In2.Cu signals, stripline between L4 GND (0.2104 mm) and L2 GND (0.40 mm core)\n"
+            "L4 In3.Cu GND, never cut (U13 via array, every plane-to-plane via lands here)\n"
+            "L5 In4.Cu power pours by region: +3V3 background, VBUSP, RF_VCC, VSOLAR islands (0.40 mm to L4)\n"
+            "L6 B.Cu   GND pour (0.2104 mm under L5) plus short signal hops; cell-holder side, no parts")
 # layer plan in the board itself: inner-layer names and types (the outer layers keep their KiCad names)
-for _lid, _nm, _ty in ((pcbnew.In1_Cu, "L2_GND", pcbnew.LT_POWER), (pcbnew.In2_Cu, "L3_PWR", pcbnew.LT_MIXED),
-                       (pcbnew.In3_Cu, "L4_SIG", pcbnew.LT_SIGNAL), (pcbnew.In4_Cu, "L5_GND", pcbnew.LT_POWER)):
+for _lid, _nm, _ty in ((pcbnew.In1_Cu, "L2_GND", pcbnew.LT_POWER), (pcbnew.In2_Cu, "L3_SIG", pcbnew.LT_SIGNAL),
+                       (pcbnew.In3_Cu, "L4_GND", pcbnew.LT_POWER), (pcbnew.In4_Cu, "L5_PWR", pcbnew.LT_POWER)):
     b.SetLayerName(_lid, _nm)
     b.SetLayerType(_lid, _ty)
 _t = pcbnew.PCB_TEXT(b)

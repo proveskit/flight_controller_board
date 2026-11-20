@@ -14,6 +14,7 @@ grep -E "^(overflow|top|FIXED|NO |valley|tiles|refine)" /tmp/hubcore_place.log
 # critical short nets only (switch nodes, bootstrap, capacitor-to-pin stubs), 45-degree, clearance-checked
 $PY $T/route_critical.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml 2>/dev/null | tee /tmp/hubcore_route.log
 python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
+$PY $T/layer_plan.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null
 # waive only the allowed through-hole-over-cradle overlaps (thermal vias, J12 relief, valley reliefs)
 D=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K drc $D >/dev/null
 VALLEY=$(sed -n "s/^valley relief: //p" /tmp/hubcore_place.log)
