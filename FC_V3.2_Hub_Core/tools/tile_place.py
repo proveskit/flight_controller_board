@@ -150,6 +150,8 @@ def contact(board, view, x, y):
 def best_pose(board, name, rec, views, region, fixed_rot=None):
     tg = {net: board.targets(net, name) for net in {e["net"] for e in rec["exits"]}}
     cands = []
+    if fixed_rot is None:
+        fixed_rot = next((t["rot"] for t in T.TILES if t["name"] == name and "rot" in t), None)   # tiles.py rot=: the tile's only allowed rotation
     for deg, view in views.items():
         if fixed_rot is not None and deg != fixed_rot:
             continue

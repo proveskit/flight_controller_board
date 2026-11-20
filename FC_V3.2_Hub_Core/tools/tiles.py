@@ -21,6 +21,7 @@ Per tile:
   copper     locked reference copper in a part's own frame, and keep, the boxes it needs free (recipes.py).
              A step with at= is a part of that reference layout: its position is fixed, not solved.
   over       cell (BT11..BT14) the tile must sit over.
+  rot        the tile's only allowed rotation on the board (optional; tile_place.py best_pose).
   rule_area  (name, part): route_recipes.py draws a rule area of that name on the part's courtyard, for a design
              rule scoped with enclosedByArea (the fine-pitch escape under the MCU).
 """
