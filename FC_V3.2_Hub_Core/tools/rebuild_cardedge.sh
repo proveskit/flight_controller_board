@@ -28,5 +28,8 @@ grep "^access check" /tmp/hubcore_access.log
 $PY $T/tile_rule_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_rules.log || { grep -E "^FAIL|^tile rule" /tmp/hubcore_rules.log; exit 1; }
 grep "^tile rule" /tmp/hubcore_rules.log
 grep -q "^overflow 0:" /tmp/hubcore_place.log || { grep "^overflow" /tmp/hubcore_place.log; exit 1; }
+# RF feeds: coplanar gap, via fence, clear corridor, solid L2 (measured)
+$PY $T/rf_feed_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_rf.log || { cat /tmp/hubcore_rf.log; exit 1; }
+cat /tmp/hubcore_rf.log
 # every L5 net in one piece holding all of its plane vias
 [ -z "$L5_BAD" ] || { echo "L5 pours are not whole"; exit 1; }

@@ -47,7 +47,8 @@ NECK_OUT = 0.35      # a wide track leaves a narrow pad on a 0.2 mm stub this fa
 STAGES = {"power": ["buck3v3", "buck5v", "charger", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4",
                     "fsw5", "fswp"],
           "mcu": ["mcu", "mcu_aux", "psram", "sdnand"],
-          "radio": ["radio"]}
+          "radio": ["radio"],
+          "sensors": ["i2cmux", "imu", "mag", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "rtc", "coin", "qwiic", "ilmadc"]}
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
 PCB, STAGE = sys.argv[1], sys.argv[2]

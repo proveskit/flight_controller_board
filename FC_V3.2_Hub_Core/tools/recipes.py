@@ -390,6 +390,16 @@ def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
         cu += [("trk", P + pin, [(x, -9.85), (x, y_pad)], 0.25),
                ("trk", f"{r}.1@{u}", [(x, y_far), (x, y_via)], 0.25), ("via", f"{r}.1@{u}", (x, y_via))]
         keep.append((u, (x - 0.95, -15.75, x + 0.95, -11.3)))
+    # RF feeds (pins 9 and 10, 0.376 mm on F.Cu, laid by place_cardedge.py and never touched here): the grounded
+    # coplanar line the width was computed for needs its ground beside it. A top GND pour on both sides at the 0.2 mm
+    # gap (design rule "RF feed GCPW gap"), running 1.4 mm under the module edge so the pin end has ground beside it
+    # and GND pin 8 or 11 joins it, and a via fence to L2 along both sides, 0.8 mm from the centre line at
+    # 1.5 mm pitch (a twentieth of a wavelength at 2.4 GHz in FR-4 is about 3.4 mm). m = +1: RF2 (pin 9), -1: RF1.
+    for m in (1, -1):
+        cu.append(("zone", P + "2", [(11.0, 9.695 * m), (26.495, 9.695 * m), (26.495, 14.345 * m), (11.0, 14.345 * m)]))
+        for x, y in ((20.095, 12.88), (18.595, 12.88), (17.095, 12.88), (20.095, 11.28), (18.595, 11.28), (17.095, 11.28),
+                     (15.645, 12.145), (14.195, 11.395)):
+            cu.append(("via", P + "2", (x, y * m)))
     for x in (7.86, -3.93, -7.86):          # SCK 12, MOSI 15, MISO 16: the same column stays free for their escape via
         keep.append((u, (x - 0.95, -15.75, x + 0.95, -11.3)))
     return steps, cu, keep

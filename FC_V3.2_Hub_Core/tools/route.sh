@@ -21,6 +21,8 @@ done
 $PY $T/routing_debt.py $B --json /tmp/hubcore_debt.json 2>/dev/null || rc=1
 $PY $T/tile_rule_check.py $B FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_rules.log || rc=1
 grep -E "^FAIL|^tile rule" /tmp/hubcore_rules.log
+$PY $T/rf_feed_check.py $B 2>/dev/null > /tmp/hubcore_rf.log || rc=1
+grep -E "^FAIL|^rf feed" /tmp/hubcore_rf.log
 $PY $T/layer_plan.py $B --check 2>/dev/null > /tmp/hubcore_l5.log || rc=1
 grep "^L5" /tmp/hubcore_l5.log
 exit $rc
