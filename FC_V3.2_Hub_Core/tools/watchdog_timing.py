@@ -17,9 +17,16 @@ and reverse leakage against temperature; comparator offset, input bias current, 
 --corners evaluates -40, +25 and +85 C at the lowest, nominal and highest VBUSP with every tolerance pushed the way
 that shortens, then lengthens, each timing (direction found by one-at-a-time sensitivity at 85 C, nominal VBUSP).
 --swap replaces a part's LCSC number for a what-if run (a resistor size change, a leakier diode).
---check-pins fails when any watchdog part's LCSC number, value or nets differ from the pin file written by --json.
+--check-pins fails when any watchdog part's LCSC number, value or nets differ from the pin file written by --json
+(--swap applies first, so a what-if run can be shown to fail the gate).
 Not modelled (no published figure): capacitor aging, the spread of the DC-bias curve, the comparator's output leakage
-maximum, and the direction of its input bias current (taken as zero nominally, either direction at the limit)."""
+maximum, and the direction of its input bias current (taken as zero nominally, either direction at the limit).
+Not modelled at all: the comparator input clamp diodes (WDT_WDI's falling edge drives U1A- about 3 V below ground
+through R28; this changes no timing but means the model shows R28 carrying no current), and anything plugged into
+J4 or J16 pin 9, which also sit on WDT_DISABLE.
+Calibration: hardware with the V5d / V5e Rev1 part set measured 40 s and 48.4 s from STOP_WATCHDOG to reboot, where
+this model gives 80 to 104 s; see hub-core-evidence routing/watchdog/RESULTS.md. Use it for differences between part
+sets, not for absolute times."""
 import json
 import math
 import re
@@ -97,7 +104,9 @@ class Model:
             if ref[0] == "R":
                 tol = P(parts, part, "tolerance_pct") / 100.0
                 tcr = P(parts, part, "tcr_ppm_per_K") * 1e-6
-                r = ohms(val[ref]) * (1 + tol * self.k(ref, "tol")) * (1 + tcr * dT * self.k(ref, "tcr"))
+                # tcr is a +/- bound: "tcr" = +1 raises the resistance away from 25 C on both sides (abs), so the
+                # direction found at 85 C also holds at -40 C
+                r = ohms(val[ref]) * (1 + tol * self.k(ref, "tol")) * (1 + tcr * abs(dT) * self.k(ref, "tcr"))
                 self.R.append((ref, self.n(pins[(ref, "1")]), self.n(pins[(ref, "2")]), r))
             elif ref[0] == "C":
                 tol = P(parts, part, "tolerance_pct") / 100.0
@@ -327,6 +336,11 @@ def main():
     lcsc = dict(sqlite3.connect(args[1]).execute("select reference, lcsc from part_info"))
     parts = json.load(open(args[2]))
     opt = dict(zip(sys.argv, sys.argv[1:]))
+    it = iter(sys.argv[1:])
+    for a in it:
+        if a == "--swap":
+            ref, new = next(it).split("=")
+            lcsc[ref] = new
     if "--check-pins" in opt:          # the build gate: nothing on the watchdog changed since the timing run that was reviewed
         pinned = json.load(open(opt["--check-pins"]))["parts"]
         now = state(val, pins, lcsc)
@@ -336,11 +350,6 @@ def main():
             print("FAIL watchdog", line)
         print(f"watchdog parts gate: {len(WD_REFS)} parts pinned, {len(bad)} differ" + (" (run watchdog_timing.py --corners, compare, then --json the pin file)" if bad else ""))
         sys.exit(1 if bad else 0)
-    it = iter(sys.argv[1:])
-    for a in it:
-        if a == "--swap":
-            ref, new = next(it).split("=")
-            lcsc[ref] = new
     base = (val, pins, lcsc, parts)
     nominal, knobs = measure(*base, 25.0, VBUS[1])
     result = {"nominal": nominal, "parts": state(val, pins, lcsc)}

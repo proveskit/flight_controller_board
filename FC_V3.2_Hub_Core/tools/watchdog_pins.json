@@ -1,0 +1,364 @@
+{
+ "nominal": {
+  "reset_while_kicked": 0,
+  "timeout_s": 152.00361310524713,
+  "reset_s": 1.0926750987482876,
+  "period_s": 109.99744865966787,
+  "timer_floor_V": 0.18759991003534873,
+  "powerup_s": 152.37530961002932
+ },
+ "parts": {
+  "C20": {
+   "lcsc": "C96446",
+   "value": "10uF",
+   "nets": {
+    "1": "WDT_WDI",
+    "2": "Net-(C20-Pad2)"
+   }
+  },
+  "C21": {
+   "lcsc": "C96446",
+   "value": "10uF",
+   "nets": {
+    "1": "GND",
+    "2": "Net-(U1B-+)"
+   }
+  },
+  "C22": {
+   "lcsc": "C96446",
+   "value": "10uF",
+   "nets": {
+    "1": "GND",
+    "2": "WDT_DISABLE"
+   }
+  },
+  "C23": {
+   "lcsc": "C96446",
+   "value": "10uF",
+   "nets": {
+    "1": "GND",
+    "2": "WDT_DISABLE"
+   }
+  },
+  "C24": {
+   "lcsc": "C96446",
+   "value": "10uF",
+   "nets": {
+    "1": "GND",
+    "2": "Net-(U1D--)"
+   }
+  },
+  "D6": {
+   "lcsc": "C12624",
+   "value": "GREEN",
+   "nets": {
+    "1": "GND",
+    "2": "Net-(D6-A)"
+   }
+  },
+  "D7": {
+   "lcsc": "C17429783",
+   "value": "1N4151WS",
+   "nets": {
+    "1": "Net-(U1D-+)",
+    "2": "Net-(D7-Pad2)"
+   }
+  },
+  "R16": {
+   "lcsc": "C25804",
+   "value": "10k",
+   "nets": {
+    "1": "VBUSP",
+    "2": "Net-(R16-Pad2)"
+   }
+  },
+  "R17": {
+   "lcsc": "C25804",
+   "value": "10k",
+   "nets": {
+    "1": "Net-(R16-Pad2)",
+    "2": "Net-(U1D--)"
+   }
+  },
+  "R18": {
+   "lcsc": "C25804",
+   "value": "10k",
+   "nets": {
+    "1": "Net-(U1D--)",
+    "2": "Net-(U1B--)"
+   }
+  },
+  "R19": {
+   "lcsc": "C4211",
+   "value": "3.0k",
+   "nets": {
+    "1": "Net-(U1B--)",
+    "2": "WDT-VP"
+   }
+  },
+  "R20": {
+   "lcsc": "C4211",
+   "value": "3.0k",
+   "nets": {
+    "1": "WDT-VP",
+    "2": "GND"
+   }
+  },
+  "R21": {
+   "lcsc": "C4211",
+   "value": "3.0k",
+   "nets": {
+    "1": "WDT_WDI",
+    "2": "Net-(D6-A)"
+   }
+  },
+  "R22": {
+   "lcsc": "C25804",
+   "value": "10k",
+   "nets": {
+    "1": "Net-(C20-Pad2)",
+    "2": "GND"
+   }
+  },
+  "R28": {
+   "lcsc": "C25804",
+   "value": "10k",
+   "nets": {
+    "1": "Net-(C20-Pad2)",
+    "2": "Net-(U1A--)"
+   }
+  },
+  "R29": {
+   "lcsc": "C21190",
+   "value": "1k",
+   "nets": {
+    "1": "Net-(R29-Pad1)",
+    "2": "Net-(U1B-+)"
+   }
+  },
+  "R30": {
+   "lcsc": "C25803",
+   "value": "100k",
+   "nets": {
+    "1": "VBUSP",
+    "2": "Net-(U1B-+)"
+   }
+  },
+  "R31": {
+   "lcsc": "C21190",
+   "value": "1k",
+   "nets": {
+    "1": "Net-(R31-Pad1)",
+    "2": "WDT_DISABLE"
+   }
+  },
+  "R32": {
+   "lcsc": "C25803",
+   "value": "100k",
+   "nets": {
+    "1": "Net-(U1C-+)",
+    "2": "Net-(R16-Pad2)"
+   }
+  },
+  "R33": {
+   "lcsc": "C25803",
+   "value": "100k",
+   "nets": {
+    "1": "Net-(D7-Pad2)",
+    "2": "WDT_DISABLE"
+   }
+  },
+  "R34": {
+   "lcsc": "C25803",
+   "value": "100k",
+   "nets": {
+    "1": "Net-(U1C-+)",
+    "2": "Net-(U1D-+)"
+   }
+  },
+  "R35": {
+   "lcsc": "C18335",
+   "value": "4.7M",
+   "nets": {
+    "1": "Net-(U1D-+)",
+    "2": "WDT_DISABLE"
+   }
+  },
+  "R36": {
+   "lcsc": "C25803",
+   "value": "100k",
+   "nets": {
+    "1": "Net-(U1D-+)",
+    "2": "VBUSP"
+   }
+  },
+  "R124": {
+   "lcsc": "C25744",
+   "value": "10k",
+   "nets": {
+    "1": "VBUSP",
+    "2": "~{3v3_RESET}"
+   }
+  },
+  "U1": {
+   "lcsc": "C181596",
+   "value": "TLV1704",
+   "nets": {
+    "1": "Net-(R31-Pad1)",
+    "10": "Net-(U1D--)",
+    "11": "Net-(U1D-+)",
+    "12": "GND",
+    "13": "~{3v3_RESET}",
+    "14": "Net-(U1D-+)",
+    "2": "Net-(R29-Pad1)",
+    "3": "VBUSP",
+    "4": "Net-(U1A--)",
+    "5": "WDT-VP",
+    "6": "Net-(U1B--)",
+    "7": "Net-(U1B-+)",
+    "8": "WDT_DISABLE",
+    "9": "Net-(U1C-+)"
+   }
+  }
+ },
+ "typical": {
+  "-40C 6.0V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 168.59175038009428,
+   "reset_s": 1.1817650191503333,
+   "period_s": 128.54737472131998,
+   "timer_floor_V": 0.1748963679466018,
+   "powerup_s": 168.95804543818105
+  },
+  "-40C 7.4V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 138.29254320476338,
+   "reset_s": 0.9943422791161822,
+   "period_s": 100.1036951813536,
+   "timer_floor_V": 0.18759992572960604,
+   "powerup_s": 138.6677418855279
+  },
+  "-40C 8.4V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 123.01204491684373,
+   "reset_s": 0.8859040515412175,
+   "period_s": 86.09046370909218,
+   "timer_floor_V": 0.19667379472107716,
+   "powerup_s": 123.39976438274148
+  },
+  "25C 6.0V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 185.29596050682503,
+   "reset_s": 1.298638803365236,
+   "period_s": 141.24045808642134,
+   "timer_floor_V": 0.17489636223193747,
+   "powerup_s": 185.64701483750946
+  },
+  "25C 7.4V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 152.00361310524713,
+   "reset_s": 1.0926750987482876,
+   "period_s": 109.99744865966787,
+   "timer_floor_V": 0.18759991003534873,
+   "powerup_s": 152.37530961002932
+  },
+  "25C 8.4V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 135.22305907845993,
+   "reset_s": 0.9735251312356468,
+   "period_s": 94.59724182263781,
+   "timer_floor_V": 0.19667377009035017,
+   "powerup_s": 135.59463644197686
+  },
+  "85C 6.0V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 85.03052582411576,
+   "reset_s": 1.0781485804644575,
+   "period_s": 55.68757093321213,
+   "timer_floor_V": 0.1751580019262139,
+   "powerup_s": 85.39590985951253
+  },
+  "85C 7.4V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 80.32456920766923,
+   "reset_s": 0.9188409085405596,
+   "period_s": 50.84332735872256,
+   "timer_floor_V": 0.18786146978731363,
+   "powerup_s": 80.7210437685388
+  },
+  "85C 8.4V": {
+   "reset_while_kicked": 0,
+   "timeout_s": 76.54978148136048,
+   "reset_s": 0.8237819801002786,
+   "period_s": 47.255279061652956,
+   "timer_floor_V": 0.1969352761719034,
+   "powerup_s": 76.93931381755264
+  }
+ },
+ "corners": {
+  "timeout_s": {
+   "min": 18.76981653725663,
+   "max": 341.9926749621965,
+   "min_at": [
+    85.0,
+    6.0
+   ],
+   "max_at": [
+    -40.0,
+    6.0
+   ],
+   "typ_min": 76.54978148136048,
+   "typ_max": 185.29596050682503
+  },
+  "reset_s": {
+   "min": 0.5807338802743658,
+   "max": 1.909168528539709,
+   "min_at": [
+    85.0,
+    8.4
+   ],
+   "max_at": [
+    -40.0,
+    6.0
+   ],
+   "typ_min": 0.8237819801002786,
+   "typ_max": 1.298638803365236
+  },
+  "period_s": {
+   "min": 10.995554860331296,
+   "max": 274.6783699871039,
+   "min_at": [
+    85.0,
+    6.0
+   ],
+   "max_at": [
+    -40.0,
+    6.0
+   ],
+   "typ_min": 47.255279061652956,
+   "typ_max": 141.24045808642134
+  },
+  "powerup_s": {
+   "min": 22.080690197920458,
+   "max": 342.32549574519834,
+   "min_at": [
+    85.0,
+    6.0
+   ],
+   "max_at": [
+    -40.0,
+    6.0
+   ],
+   "typ_min": 76.93931381755264,
+   "typ_max": 185.64701483750946
+  }
+ },
+ "insulation_minimum": {
+  "reset_while_kicked": 0,
+  "timeout_s": Infinity,
+  "reset_s": Infinity,
+  "period_s": Infinity,
+  "timer_floor_V": 0.18756038432063518,
+  "powerup_s": Infinity
+ }
+}
