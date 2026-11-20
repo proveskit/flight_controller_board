@@ -258,24 +258,27 @@ for z in b.Zones():
     items.setdefault(c, []).append(("zone", li, ps))
     zone_cells[id(ps)] = {(li, k) for k in raster(small)}
 
-# --- L5 pours for plane drops: a via reaches its net's pour where the fill, pulled back 0.1 mm, covers it ---
-L5 = {}
+# --- L5 pours for plane drops: a via reaches its net's pour where the fill, pulled back 0.25 mm, covers it ---
+L5, L5_WIDE = {}, {}
 for z in b.Zones():
     if z.GetLayer() == pcbnew.In4_Cu and z.GetZoneName().startswith("plan:") and z.IsFilled():
-        ps = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
-        ps.Deflate(MM(0.1), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
-        L5.setdefault(z.GetNetname(), []).append(ps)
+        for store, pull in ((L5, 0.1), (L5_WIDE, 0.6)):
+            ps = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
+            ps.Deflate(MM(pull), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
+            store.setdefault(z.GetNetname(), []).append(ps)
 PLANES = {"GND"} | set(L5)
 _on = {}
 
 
-def on_plane(n, x, y):
+def on_plane(n, x, y, new=False):
+    """An existing via is on its pour where the fill covers it. A new via is only dropped where 0.6 mm of pour
+    surrounds it, so it never lands on a sliver between other nets' antipads."""
     if n == "GND":
         return True
-    k = (n, round(x, 3), round(y, 3))
+    k = (n, round(x, 3), round(y, 3), new)
     if k not in _on:
         q = pcbnew.VECTOR2I(MM(x), MM(y))
-        _on[k] = any(ps.Contains(q) for ps in L5.get(n, ()))
+        _on[k] = any(ps.Contains(q) for ps in (L5_WIDE if new else L5).get(n, ()))
     return _on[k]
 
 
@@ -496,10 +499,8 @@ def goal_cells(c, tree):
         elif it[0] == "via":
             out |= {(li, k) for li in range(len(LAYERS)) for k, x, y in cells((it[1], it[2], it[1], it[2]), VIA_D / 2)
                     if math.hypot(x - it[1], y - it[2]) <= VIA_D / 2}
-        else:
-            for q in (it[2], it[3]):      # a track is joined at its ends only: no mid-span T at 45 degrees
-                r_ = max(it[4] / 2, 0.06)
-                out |= {(it[1], k) for k, x, y in cells((q[0], q[1], q[0], q[1]), r_) if math.hypot(x - q[0], y - q[1]) <= r_}
+        # a track is never a target itself: a search ends on a pad, a via or a pour, and a track is lengthened from
+        # its own free end (connect), so no joint lands partway along a track or a grid step beside its end
     return out
 
 
@@ -512,7 +513,7 @@ def drop(c, p, w, start=None):
     ox, oy = start or (mm(p.GetPosition().x), mm(p.GetPosition().y))
     n = name_of[c]
     S = int(3.0 / G)
-    path = search(c, ox, oy, [0], lambda li, x, y: via_ok(x, y, c) and on_plane(n, x, y), lambda x, y: 0.0, w,
+    path = search(c, ox, oy, [0], lambda li, x, y: via_ok(x, y, c) and on_plane(n, x, y, new=True), lambda x, y: 0.0, w,
                   (-S, -S, S, S), layers=(0,), max_nodes=40000)
     if path is None:
         return False
@@ -649,6 +650,32 @@ def connect(c, idx, tree, w, start=None):
     def h(x, y):
         return min(max(abs(x - a), abs(y - q)) + 0.41421 * min(abs(x - a), abs(y - q)) for a, q in pts)
 
+    if start is None and len(tree_of(c, idx)) == 1:
+        # a bare pad: the tree is continued toward it from the tree's own free track ends and vias, so the joint lands
+        # exactly on an end (a search arriving from the pad stops a grid step short of it)
+        pad_cells = goal_cells(c, {idx})
+        px_, py_ = mm(p.GetPosition().x), mm(p.GetPosition().y)
+        outs_t = []
+        for v in tree:
+            it = items[c][v]
+            if it[0] == "via":
+                outs_t.append((it[1], it[2], (1, 2, 0), 8))
+            elif it[0] == "trk":
+                for q, o_ in ((it[2], it[3]), (it[3], it[2])):
+                    if not any((o2[0] == "via" and math.hypot(o2[1] - q[0], o2[2] - q[1]) < 0.31) or
+                               (o2[0] == "trk" and o2 is not it and o2[1] == it[1] and min(math.dist(q, o2[2]), math.dist(q, o2[3])) < 0.02) or
+                               (o2[0] == "pad" and o2[2].HitTest(pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))))
+                               for o2 in (items[c][v2] for v2 in tree)):
+                        outs_t.append((q[0], q[1], (it[1],), round(math.atan2(q[1] - o_[1], q[0] - o_[0]) / (math.pi / 4)) % 8))
+        for sx, sy, sl, d_ in sorted(set(outs_t), key=lambda o_: math.hypot(o_[0] - px_, o_[1] - py_))[:4]:
+            if math.hypot(sx - px_, sy - py_) > 12.0:
+                break
+            vb = (int((min(sx, px_) - 3.0 - sx) / G), int((min(sy, py_) - 3.0 - sy) / G), int((max(sx, px_) + 3.0 - sx) / G) + 1, int((max(sy, py_) + 3.0 - sy) / G) + 1)
+            path = search(c, sx, sy, list(sl), lambda li, x, y: (li, K(x, y)) in pad_cells,
+                          lambda x, y: max(abs(x - px_), abs(y - py_)) + 0.41421 * min(abs(x - px_), abs(y - py_)), 0.2, vb, d0=d_, max_nodes=200000)
+            if path:
+                lay(c, path, 0.2)
+                return True
     if start is None:
         # a pad that already carries copper (reference lanes, vias) is continued from that copper's ends and vias,
         # never from the pad: leaving a lane partway along would make a mid-span joint
@@ -782,7 +809,7 @@ for n in nets:
     for ref, p in pads_by_net.get(n, []):
         if ref not in members or p.GetDrillSize().x > 0 or not p.IsOnLayer(pcbnew.F_Cu):
             continue
-        if not on_plane(n, mm(p.GetPosition().x), mm(p.GetPosition().y)):
+        if not on_plane(n, mm(p.GetPosition().x), mm(p.GetPosition().y), new=True):
             continue
         idx = next(i for i, it in enumerate(items[c]) if it[0] == "pad" and it[2] is p)
         nv = sum(1 for v in tree_of(c, idx) if items[c][v][0] == "via")
@@ -841,7 +868,10 @@ for n in sorted(nets, key=lambda n_: (n_ in PLANES, n_.split("/")[-1] in WIDE, n
     allidx = [i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] in members]
     leaves = any(r not in members for r, _ in pads_by_net.get(n, []))
     if leaves and n not in PLANES and n.split("/")[-1] not in WIDE:
-        # a signal that leaves the stage: only join pads that share a tile (EN pull-down, RILM, pull-ups)
+        # a signal that leaves the stage: only join pads that share a tile (EN pull-down, RILM, pull-ups).
+        # A bus that visits four tiles or more (the shared fault line) is left whole for the bulk-signal stage.
+        if len({OWNER.get(r) for r, _ in pads_by_net.get(n, [])}) >= 4:
+            continue
         groups = {}
         for i in allidx:
             groups.setdefault(OWNER.get(items[c][i][1]), []).append(i)

@@ -7,7 +7,8 @@ T=$(dirname "$0")
 B=FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 rc=0
 for s in ${@:-power}; do
-    $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" | tee /tmp/hubcore_stage_$s.log
+    $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > /tmp/hubcore_stage_$s.log
+    cat /tmp/hubcore_stage_$s.log
     grep -q " 0 failed" /tmp/hubcore_stage_$s.log || rc=1
 done
 $PY $T/routing_debt.py $B --json /tmp/hubcore_debt.json 2>/dev/null || rc=1

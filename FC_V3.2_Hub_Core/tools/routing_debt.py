@@ -158,11 +158,21 @@ for t in b.GetTracks():
         bad_angle.append(f"{t.GetNetname().split('/')[-1]} {t.GetLayerName()} ({a_[0]:.2f},{a_[1]:.2f})-({e_[0]:.2f},{e_[1]:.2f})")
     for p_, q_ in ((a_, e_), (e_, a_)):
         ends[(t.GetNetname(), t.GetLayerName(), round(p_[0], 3), round(p_[1], 3))].append((q_[0] - p_[0], q_[1] - p_[1]))
-via_at = {(t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3)) for t in b.GetTracks() if t.GetClass() == "PCB_VIA"}
+via_at = defaultdict(list)
+for t in b.GetTracks():
+    if t.GetClass() == "PCB_VIA":
+        via_at[t.GetNetname()].append((mm(t.GetPosition().x), mm(t.GetPosition().y), mm(t.GetWidth(pcbnew.F_Cu)) / 2))
+
+
+def on_via(n, x, y):
+    """Inside the land of a via of this net (a joint there is covered by the land)."""
+    return any(math.hypot(x - vx, y - vy) <= r - 0.1 for vx, vy, r in via_at.get(n, ()))
+
+
 for k, vs in ends.items():
     if any(p_.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(k[2]), pcbnew.FromMM(k[3]))) for p_ in padobj.get(k[0], [])):
         continue          # tracks meeting on a pad are separate connections, not a corner
-    if (k[0], k[2], k[3]) in via_at:
+    if on_via(k[0], k[2], k[3]):
         continue          # nor on a via: its round land covers the joint, so there is no inside corner
     for i in range(len(vs)):
         for j in range(i + 1, len(vs)):
@@ -181,11 +191,20 @@ for t in b.GetTracks():
 for (n_, ln), sg in segs_of.items():
     for a_, e_, _ in sg:
         for p_, q_ in ((a_, e_), (e_, a_)):
-            if any(pp.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(p_[0]), pcbnew.FromMM(p_[1]))) for pp in padobj.get(n_, [])):
+            if any(pp.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(p_[0]), pcbnew.FromMM(p_[1]))) for pp in padobj.get(n_, [])) or on_via(n_, *p_):
                 continue
             for c_, d_, w_ in sg:
-                # an end that lies inside the round end of the other track is an end-to-end joint, not a mid-span one
-                if (c_, d_) == (a_, e_) or min(math.dist(p_, c_), math.dist(p_, d_)) < w_ / 2 + 0.02:
+                if (c_, d_) == (a_, e_):
+                    continue
+                near = min(math.dist(p_, c_), math.dist(p_, d_))
+                if near < w_ / 2 + 0.02:
+                    # an end inside the round end of the other track is an end-to-end joint; when the two ends do not
+                    # coincide the corner table above never sees it, so its angle is checked here (review B10)
+                    if 0.005 < near <= 0.15:        # the router's artefact: two ends a grid step apart
+                        h0, h1 = (c_, d_) if math.dist(p_, c_) < math.dist(p_, d_) else (d_, c_)
+                        v1, v2 = (q_[0] - p_[0], q_[1] - p_[1]), (h1[0] - h0[0], h1[1] - h0[1])
+                        if (v1[0] * v2[0] + v1[1] * v2[1]) / (math.hypot(*v1) * math.hypot(*v2) + 1e-12) > math.cos(math.radians(89.5)):
+                            acute.append(f"{n_.split('/')[-1]} {ln} acute joint of near ends at ({p_[0]:.2f},{p_[1]:.2f})")
                     continue
                 L = math.dist(c_, d_)
                 if L < 1e-4:

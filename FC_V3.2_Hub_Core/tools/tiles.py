@@ -134,9 +134,9 @@ TILES = [
                                    ["C107", "C108", "C109", "C110", "C111"], "L1", "C105", ["C42", "C112"], "R160", ["C40", "C98"]), [
         ("D19", "C40.1", dict(w=2, rule="input TVS at the VBUS capacitors")),
         # item 7: BATP and TS away from SW1/SW2
-        ("R158", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="TS divider away from the switch nodes (p139 item 7)")),
-        ("R159", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)])),
-        ("R155", "U37.17", {}), ("R156", "U37.17", {}),
+        ("R158", "U37.16", dict(away=[("SW1", 4.0), ("SW2", 4.0)], rule="TS divider away from the switch nodes (p139 item 7)")),
+        ("R159", "U37.16", dict(away=[("SW1", 4.0), ("SW2", 4.0)])),
+        ("R155", "U37.17", dict(away=[("SW1", 4.0), ("SW2", 4.0)])), ("R156", "U37.17", dict(away=[("SW1", 4.0), ("SW2", 4.0)])),
         ("R153", "U37.21", {}), ("R70", "U37.1", {}),
         ("R108", "U37.2", dict(w=3, rule="solar shunt in line ahead of the charger input")),
     ], kind="switcher", region=(40.0, 24.0, 72.0, 54.0),   # north of the battery sense / inhibit zone SE
@@ -192,8 +192,9 @@ TILES = [
                 copper=[   # ARM_RAIL: U45 OUT to both FIRE input capacitors on F.Cu; the trunk walls off the FIRE EN
                            # pins on the west, so each gets its via beside the EN resistor
                     ("trk", "U45.5", [(0.95, 0.75), (1.4, 0.75), (1.65, 1.0)], 0.25),
-                    ("trk", "U45.5", [(1.65, 1.0), (3.7, 1.0), (4.16, 0.54), (5.2, 0.54)], 0.5),
-                    ("trk", "U45.5", [(3.7, 1.0), (3.7, 4.58), (4.16, 5.04), (5.2, 5.04)], 0.5),
+                    ("trk", "U45.5", [(1.65, 1.0), (3.0, 1.0)], 0.8),          # 0.8 mm, forking at 135 degrees (review B4)
+                    ("trk", "U45.5", [(3.0, 1.0), (3.46, 0.54), (5.2, 0.54)], 0.8),
+                    ("trk", "U45.5", [(3.0, 1.0), (3.55, 1.55), (3.55, 4.58), (4.01, 5.04), (5.2, 5.04)], 0.8),
                     ("trk", "U46.2", [(-2.1, -0.42), (-2.8, -0.42)], 0.2), ("via", "U46.2", (-2.8, -0.42)),
                     ("trk", "U47.2", [(-2.1, -0.42), (-2.8, -0.42)], 0.2), ("via", "U47.2", (-2.8, -0.42))],
                 keep=[("U45", (2.5, -0.9, 4.8, 5.4))]),

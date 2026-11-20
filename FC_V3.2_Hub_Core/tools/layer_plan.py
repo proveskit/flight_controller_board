@@ -6,9 +6,9 @@ KiCad python: layer_plan.py <board.kicad_pcb> [--check]
 An island is a rectangle around each cluster of a net's pads and vias (a lone test point gets none: it is reached
 by a track). For the nets in JOIN the clusters are then joined into one pour by corridors along their minimum
 spanning tree. A corridor is found on a 0.5 mm grid: it may not cross a pour of another island net, and it pays for
-every via and pad of the other L5 nets it would bury, so it runs where it strands the least. VSOLAR keeps local
-islands only (its clusters sit at the four faces; corridors that long would cut the +3V3 background apart), so its
-clusters are joined by tracks in the connector stage.
+every via and pad of the other L5 nets it would bury, so it runs where it strands the least. VSOLAR has no pour: its pads sit at the four faces, 200 mm of spanning tree, and corridors that long would
+cut the +3V3 background apart, so it is routed as tracks in the connector stage. Resistors (dividers and pull-ups
+that draw microamps) do not earn an island or a corridor either: they reach their rail by a track.
 After the fill the pieces of every L5 net are counted: a net is whole when one piece holds all of its vias and
 through-hole pads. Idempotent: zones named plan:* are replaced and refilled. --check only counts.
 """
@@ -19,8 +19,8 @@ import pcbnew
 
 # net, priority over the +3V3 background. RF_VCC goes first: its run from the 5 V buck to the radio is short, and VBUSP,
 # which reaches everywhere, then finds its way around it instead of forcing RF_VCC into a ring
-ISLANDS = [("RF_VCC", 3), ("VBUSP", 2), ("VSOLAR", 1)]
-JOIN = {"VBUSP": 3.0, "RF_VCC": 2.0}                      # corridor width, mm
+ISLANDS = [("RF_VCC", 3), ("VBUSP", 2)]
+JOIN = {"VBUSP": 4.0, "RF_VCC": 4.0}                      # corridor width, mm (review round 1: 3 A and 1.2 A on 0.5 oz)
 LINK, GROW = 6.0, 1.2                                     # pads within LINK mm form one island; island margin, mm
 P = sys.argv[1]
 CHECK = "--check" in sys.argv
@@ -62,11 +62,19 @@ for f in b.GetFootprints():
         if n in L5_NETS:
             q = (mm(p.GetPosition().x), mm(p.GetPosition().y))
             (access if p.GetDrillSize().x > 0 else smd).setdefault(n, []).append(q)
-            if f.GetReference().startswith("TP"):
+            if f.GetReference().startswith(("TP", "R")):
                 lone.add(q)
+# a via with tracks on two layers is a routing via that only passes through L5; the others are drops to the pour
+ends_at = {}
+for t in b.GetTracks():
+    if t.GetClass() != "PCB_VIA":
+        for q in (t.GetStart(), t.GetEnd()):
+            ends_at.setdefault((t.GetNetname(), round(mm(q.x), 2), round(mm(q.y), 2)), set()).add(t.GetLayer())
 for t in b.GetTracks():
     if t.GetClass() == "PCB_VIA" and short(t.GetNetname()) in L5_NETS:
-        access.setdefault(short(t.GetNetname()), []).append((mm(t.GetPosition().x), mm(t.GetPosition().y)))
+        q = (mm(t.GetPosition().x), mm(t.GetPosition().y))
+        if len(ends_at.get((t.GetNetname(), round(q[0], 2), round(q[1], 2)), ())) < 2:
+            access.setdefault(short(t.GetNetname()), []).append(q)
 
 
 def inside(q, box, m=0.0):

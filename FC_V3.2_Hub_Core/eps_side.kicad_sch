@@ -21403,7 +21403,7 @@
 			)
 		)
 	)
-	(text "Charger firmware (BQ25798 defaults after POR and every I2C watchdog expiry, SLUSDV2C p25):\n- precharge 120 mA below VBAT_LOWV (6.0 V): the board load is on BAT, so raise IPRECHG at boot.\n- VSYSMIN 7 V: below 7 V the BATFET runs as an LDO and MPPT is refused; set VSYSMIN about 6.0 V.\n- after termination the cells carry the load until VBAT falls 200 mV: choose VRECHG / keep charging.\n- kick the watchdog or disable it; ILIM_HIZ hardware cap about 1.5 A stays regardless."
+	(text "Charger firmware (BQ25798 defaults after POR and every I2C watchdog expiry, SLUSDV2C p25):\n- precharge 120 mA below VBAT_LOWV (6.0 V): the board load is on BAT, so raise IPRECHG at boot.\n- VSYSMIN 7 V: below 7 V the BATFET runs as an LDO and MPPT is refused; set VSYSMIN about 6.0 V.\n- after termination the cells carry the load until VBAT falls 200 mV: choose VRECHG / keep charging.\n- kick the watchdog or disable it; ILIM_HIZ hardware cap about 1.5 A stays regardless.\n- firmware owns charge termination: the loads share the BAT node, so the charger sees load current as\n  charge current; its termination current (ITERM) and safety timer cannot be trusted. Disable EN_TERM and\n  the safety timer, and end charge in firmware from pack voltage and the INA219 battery current."
 		(exclude_from_sim no)
 		(at 64.77 172.72 0)
 		(effects
