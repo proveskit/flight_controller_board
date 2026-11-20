@@ -35,14 +35,18 @@
 
 # STM32U575 LQFP-100 (U18), 0.5 mm pitch: pins walled in by the crystals and the decoupling capacitors escape to vias
 # under the package. Scope: the rule area "mcu_escape", drawn on U18's courtyard by tools/route_recipes.py. Only a
-# track or via that lies wholly inside it may be 0.15 mm wide or 0.45 / 0.2 mm (filled and capped, JLC 0.2 mm hole
-# class). Copper clearance stays 0.2 mm; only the planes come to 0.15 mm of those vias, so the 1.0 mm pitch antipads
-# leave a 0.25 mm web and do not merge into slots. Everywhere else the board minimums stand (0.6 / 0.3 via, 0.2 / 0.2).
+# track or via that lies wholly inside it may be 0.15 mm wide or 0.5 / 0.2 mm (0.15 mm annular ring; filled and capped;
+# JLC 0.2 mm hole class). Inside the area copper may come to 0.15 mm of copper (measured smallest: 0.175 mm, a 0.15 mm
+# stub between two via pads at 1.0 mm pitch) and the planes to 0.15 mm of those vias, so the 1.0 mm pitch antipads
+# leave a web and do not merge into slots. Everywhere else the board minimums stand (0.6 / 0.3 via, 0.2 / 0.2).
 (rule "MCU escape under U18"
 	(condition "A.enclosedByArea('mcu_escape')")
 	(constraint track_width (min 0.15mm))
-	(constraint via_diameter (min 0.45mm))
+	(constraint via_diameter (min 0.5mm))
 	(constraint hole_size (min 0.2mm)))
 (rule "MCU escape under U18: plane to via"
 	(condition "A.Type == 'Via' && A.enclosedByArea('mcu_escape') && B.Type == 'Zone'")
+	(constraint clearance (min 0.15mm)))
+(rule "MCU escape under U18: copper inside the area"
+	(condition "A.enclosedByArea('mcu_escape') && B.enclosedByArea('mcu_escape') && A.Type != 'Zone' && B.Type != 'Zone'")
 	(constraint clearance (min 0.15mm)))

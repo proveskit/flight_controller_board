@@ -34,7 +34,7 @@ KEEP_I = 10.0     # high-current part (power switch, pass FET, fuse, shunt) to t
 HIGH_I = ("U45", "U46", "U47", "U48", "U49", "U10", "U12", "U37", "Q1", "Q2", "Q3", "Q37", "Q38", "Q41", "Q4", "Q39", "Q40", "Q5", "Q6",
           "F1", "F2", "F3", "F4", "F5", "R108", "R109", "D15")   # D15: USB VBUS current, kept off the magnetometer
 W_KEEP = 6.0
-W_KEEP_T = 40.0  # a thermometer next to an e-fuse reads the wrong heat: worth a long trace
+W_KEEP_T = 120.0  # a thermometer next to an e-fuse reads the wrong heat: worth a long trace
 FULL = (X0 + 0.6, Y0 + 0.6, X0 + S - 0.6, Y0 + S - 0.6)
 
 
@@ -85,7 +85,7 @@ def tile_views(rec):
         emit = [(cen[r][0], cen[r][1], "L") for r in boxes if r.startswith("L")] + [(cen[r][0], cen[r][1], "I") for r in boxes if r in HIGH_I] \
             + [(cen[r][0], cen[r][1], "H") for r in boxes if r in T.HOT]
         vict = [("xtal", *cen[r]) for r in boxes if r.startswith("Y")] + [("mag", *cen[r]) for r in boxes if r == "U15"] \
-            + [("temp", *cen[r]) for r in boxes if r in T.TEMP]
+            + [("temp", *cen[r]) for r in boxes if r in T.TEMP] + [("adc", *cen[r]) for r in boxes if r == "U50"]
         bb = (min(b[0] for b in boxes.values()), min(b[1] for b in boxes.values()),
               max(b[2] for b in boxes.values()), max(b[3] for b in boxes.values()))
         views[deg] = dict(boxes=boxes, exits=exits, emit=emit, victim=vict, bbox=bb)
@@ -94,8 +94,10 @@ def tile_views(rec):
 
 def keep_mm(ek, kind):
     """Keep-away between an emitter (L inductor, I high-current part, H hot e-fuse) and a victim, mm."""
-    if kind == "temp":
-        return T.KEEP_T if ek == "H" else 0.0
+    if kind == "temp":       # an e-fuse, an inductor or a fuse beside a thermometer heats it (stage 4 review: TH1 at L4, U34 at F4)
+        return T.KEEP_T if ek == "H" else 8.0 if ek == "L" else 6.0 if ek == "I" else 0.0
+    if kind == "adc":        # the ADS7128 reference and inputs away from switch nodes (SBAS868A 11.1)
+        return 11.0 if ek == "L" else 0.0          # centre to centre: an inductor is 7 mm wide
     return KEEP[kind] if ek == "L" else KEEP_I if kind == "mag" and ek == "I" else 0.0
 
 
@@ -113,7 +115,7 @@ def pose_cost(board, name, view, x, y, tg):
                     keep = keep_mm(ek, kind)
                     d = math.hypot(x + ex - vx, y + ey - vy)
                     if d < keep:
-                        c += (W_KEEP_T if kind == "temp" else W_KEEP) * (keep - d)
+                        c += (W_KEEP_T if kind in ("temp", "adc") else W_KEEP) * (keep - d)
     for kind, vx, vy in view["victim"]:
         for o, es in board.emit.items():
             if o != name:
@@ -121,7 +123,7 @@ def pose_cost(board, name, view, x, y, tg):
                     keep = keep_mm(ek, kind)
                     d = math.hypot(x + vx - ex, y + vy - ey)
                     if d < keep:
-                        c += (W_KEEP_T if kind == "temp" else W_KEEP) * (keep - d)
+                        c += (W_KEEP_T if kind in ("temp", "adc") else W_KEEP) * (keep - d)
     return c
 
 

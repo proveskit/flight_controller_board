@@ -347,7 +347,7 @@ else:
             obstacles.append((min(x0, x1) - 0.5, min(y0, y1) - 0.5, max(x0, x1) + 0.5, max(y0, y1) + 0.5))
 # U18, the cell thermometers, the coin cell and the magnetometer are tile members now (tile_place.py)
 VALLEY_RELIEF = []
-for ref in ["J16", "J18", "J3", "J4", "TP2", "TP5", "TP6", "TP8"]:
+for ref in ["J16", "J18", "J4", "TP2", "TP5", "TP6", "TP8"]:      # J3 (1x6 I2C1/UART0 header) removed 2026-11-20
     for strip in STRIPS:
         fps[ref].SetOrientationDegrees(0)
         if pack_one(ref, strip, step=0.25, quiet=True, m=_T.ACCESS.get(ref, {}).get("ring", 0.0)):
@@ -525,6 +525,11 @@ FAB_NOTE = ("FAB NOTES (V3.2 hub core)\n"
             "   float and conduct.\n"
             "3. ALL vias epoxy filled and capped flat (IPC-4761 type VII): vias sit in SMD pads (U13 pads and underside\n"
             "   GND arrays, capacitor and crystal pads, under U18).\n"
+            "   Minimum hole 0.2 mm: 0.5 / 0.2 mm vias (0.15 mm ring), only under U18 (LQFP-100); every other via 0.5 mm or larger with a\n"
+            "   0.3 mm hole. Aspect ratio about 7.8 : 1 in the 1.5544 mm stackup. JLC forces the 4-wire Kelvin test and\n"
+            "   FR-4 TG155 with this hole class.\n"
+            "   TEST: thermal-cycle the first boards and measure the resistance of the single-path signal vias under U18\n"
+            "   before and after (list in the handoff notes); the deploy and radio-reset lines have two barrels each.\n"
             "4. U12 / U10 thermal vias are tented both sides (they sit over the cell cradle).\n"
             "5. Order: stackup JLC06161H-7628 (RF feeds 0.376 mm), 4-wire Kelvin test, solvent cleaning,\n"
             "   no JLC conformal coat. BT11-BT14 tabbed cells and J4 are not assembled by JLC.\n"

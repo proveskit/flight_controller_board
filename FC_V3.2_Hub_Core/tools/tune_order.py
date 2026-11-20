@@ -48,7 +48,15 @@ def evaluate(order, board, netlist, tdir, work):
         extra = max(0.0, math.sqrt(float(w) * float(h)) - math.sqrt(size[n][0] * size[n][1]))
         sprawl += (3.0 if n in CRITICAL else LIGHT.get(n, 1.0)) * (40.0 * extra + (150.0 if n in CRITICAL else 20.0))
     lost = len(re.findall(r"NO ROOM for tile", log)) + (0 if "overflow 0" in log else 1)
-    return length + cross + sprawl + 3000 * lost, f"ratsnest {length} crossings {cross} adapted {len(adapted)} ({' '.join(a[0] for a in adapted)}) unplaced {lost}"
+    # datasheet rules and the sensor distances count too: an order that places everything but breaks a rule is no result
+    rules = subprocess.run([PY, os.path.join(T, "tile_rule_check.py"), wb, wt], capture_output=True, text=True, env=env).stdout
+    nfail = len(re.findall(r"^FAIL", rules, re.M))
+    sens = subprocess.run([PY, os.path.join(T, "sensor_place_check.py"), wb], capture_output=True, text=True).stdout
+    m2 = re.search(r"penalty (\d+)", sens)
+    pen = int(m2.group(1)) if m2 else 2000
+    offzone = len(re.findall(r"OUT OF ZONE tile (tmp_|buck5v)", log))     # a thermometer off its cell, or the 5 V buck away from the radio supply pin
+    return length + cross + sprawl + 3000 * lost + 2000 * nfail + pen + 3000 * offzone, \
+        f"ratsnest {length} crossings {cross} adapted {len(adapted)} unplaced {lost} rule fails {nfail} sensor penalty {pen}"
 
 
 def main():
@@ -57,6 +65,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     rng = random.Random(1121)
     best = [t["name"] for t in tiles.TILES]
+
     score, note = evaluate(best, board, netlist, tdir, work)
     print(f"start {score:.0f}: {note}", flush=True)
     for k in range(n):

@@ -190,7 +190,7 @@ def buck_tps54225(u, cin, cbst, ind, cout1, cout2, c_vreg, r_fb_lo, r_fb_hi, r_p
         ("trk", P + "6", [(-2.8625, 1.3), (-4.0, 1.3), (-4.2, 1.5), (-4.2, 3.9)], 0.2),
         ("trk", P + "3", [(-5.75, 3.9), (-6.05, 3.6), (-6.05, -0.35), (-5.7, -0.7), (-5.25, -0.7)], 0.25),   # PG pulls up to VREG5
     ]
-    return steps, copper, [(u, (-0.3, 4.5, 0.9, 7.9)), (u, (0.9, -3.85, 11.2, 7.9)), (u, (-0.3, -3.85, 0.9, -2.8)), (u, (-6.25, -1.6, -3.9, 1.95)), (u, (-4.7, -7.0, -1.0, -3.2)),
+    return steps, copper, [(u, (-0.3, 4.5, 0.9, 7.9)), (u, (0.9, -3.85, 11.2, 7.9)), (u, (-0.3, -3.85, 0.9, -2.8)), (u, (-4.7, -3.2, -3.75, -1.6)), (u, (-6.25, -1.6, -3.9, 1.95)), (u, (-4.7, -7.0, -1.0, -3.2)),
                            (u, (-6.6, 1.95, -2.7, 4.8))]
 
 
@@ -379,8 +379,8 @@ def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
                                rule="bulk capacitor at VCC pin 1, TX up to 1.2 A (LoRa1121F33 p4-5)")),
         (c_hf, P + "1", dict(at=pad_at(u, (-15.025, 12.255), "E"), gnd=P + "2", w=8, max=3.5,
                              rule="10 uF at VCC pin 1, return into GND pin 2")),
-        (r_cs, P + "13", dict(at=pad_at(u, (3.93, -12.605), "N"), rule="CS pull-up on the pin")),
-        (r_rst, P + "17", dict(at=pad_at(u, (-11.79, -12.605), "N"), rule="RST pull-up on the pin")),
+        (r_cs, P + "13", dict(at=pad_at(u, (3.93, -12.105), "N"), rule="CS pull-up on the pin")),
+        (r_rst, P + "17", dict(at=pad_at(u, (-11.79, -12.105), "N"), rule="RST pull-up on the pin")),
         (r_io0, P + "14", dict(at=pad_at(u, (0.0, -12.105), "N"), rule="IO0 pull-down on the pin")),
         (r_io1, P + "18", dict(at=pad_at(u, (-15.72, -12.105), "N"), rule="IO1 pull-down on the pin")),
     ]
@@ -397,7 +397,7 @@ def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
         ("trk", P + "2", [(-13.475, 12.255), (-13.475, 11.495), (-12.505, 10.525)], 0.4),
     ]
     keep = [(u, (-19.005, 11.295, -14.405, 12.995))]
-    for r, pin, x, y_far, y_via in ((r_cs, "13", 3.93, -14.255, -15.3), (r_rst, "17", -11.79, -14.255, -15.3),
+    for r, pin, x, y_far, y_via in ((r_cs, "13", 3.93, -13.125, -14.05), (r_rst, "17", -11.79, -13.125, -14.05),     # all four are 0402 since 2026-11-20
                                     (r_io0, "14", 0.0, -13.125, -14.05), (r_io1, "18", -15.72, -13.125, -14.05)):
         y_pad = -12.605 if y_far < -14 else -12.105
         cu += [("trk", P + pin, [(x, -9.85), (x, y_pad)], 0.25),
@@ -445,19 +445,35 @@ def adc_ads7128(u, c_avdd, c_dvdd, c_decap):
     return steps, cu, [(u, (-0.4, 1.9, 2.3, 4.3)), (u, (1.9, -1.2, 4.3, 1.4))]
 
 
-def rtc_rv3032(u, r_int, r_evi):
+def rtc_rv3032(u, r_int, r_evi, c_vdd):
     """RV-3032-C7 (application manual rev 1.3, pin description p10): the INT pull-up and the EVI pull-up (EVI must
     not float) sit on their pins. Frame: pins 1-4 along the south side from west to east at y 0.6, 0.9 mm pitch,
     INT 3 at x 0.45, EVI 4 at x 1.35."""
     P = f"{u}."
-    steps = [(r_evi, P + "4", dict(at=pad_at(u, (3.0, 0.6), "N"), rule="EVI must not float: pull-up at the pin (p10)")),
+    steps = [(c_vdd, P + "6", dict(at=pad_at(u, (0.45, -1.95), "E"), gnd=P + "5", max=1.6, rule="100 nF at VDD/VSS, straight out from pins 6 and 5")),
+             (r_evi, P + "4", dict(at=pad_at(u, (3.0, 0.6), "N"), rule="EVI must not float: pull-up at the pin (p10)")),
              (r_int, P + "3", dict(at=pad_at(u, (1.5, 2.4), "S"), rule="INT pull-up at the pin"))]
-    cu = [("trk", P + "4", [(1.35, 0.6), (3.0, 0.6)], 0.2),
+    cu = [("trk", P + "6", [(0.45, -0.6), (0.45, -1.95)], 0.25), ("via", P + "6", (0.45, -1.95)),
+          ("trk", P + "5", [(1.35, -0.6), (1.35, -1.95)], 0.25), ("via", P + "5", (1.41, -1.95)),
+          ("trk", P + "4", [(1.35, 0.6), (3.0, 0.6)], 0.2),
           ("trk", P + "3", [(0.45, 0.6), (0.45, 1.35), (1.5, 2.4)], 0.2)]
     return steps, cu, []
 
 
-MCU_VIA = (0.45, 0.2)     # under-package via of the MCU (diameter, drill): the one number the fan-out is drawn from
+def tmp112_sot563(u, c):
+    """TMP112 in SOT-563 (SBOS473L 8.3.1 p29: bypass capacitor as close as possible to the supply and ground
+    pins). Frame: pins 1-3 down the west side (SCL 1, GND 2, ALERT 3), 4-6 up the east side (ADD0 4, V+ 5, SDA 6),
+    0.5 mm pitch, pad ends at x 1.05. V+ and GND are the middle pin of each side, walled in by their neighbours, so
+    the capacitor lies straight out east of V+ on a direct track, with the supply via and the ground via in its
+    pads, and GND pin 2 takes a via straight out west: the same ground plane 0.21 mm below joins them."""
+    P = f"{u}."
+    steps = [(c, P + "5", dict(at=pad_at(u, (1.8, 0.0), "E"), gnd=P + "2", max=1.5, rule="bypass capacitor as close as possible to the supply pin (p29)"))]
+    cu = [("trk", P + "5", [(0.71, 0.0), (1.8, 0.0)], 0.2), ("via", P + "5", (1.8, 0.0)), ("via", P + "2", (2.76, 0.0)),
+          ("trk", P + "2", [(-0.71, 0.0), (-1.7, 0.0)], 0.2), ("via", P + "2", (-1.7, 0.0))]
+    return steps, cu, [(u, (1.35, -0.6, 3.3, 0.6)), (u, (-2.1, -0.4, -1.1, 0.4))]
+
+
+MCU_VIA = (0.5, 0.2)      # under-package via of the MCU (pad, hole): 0.15 mm annular ring; the one number the fan-out is drawn from
 
 
 def lqfp100_geo(k):
@@ -539,6 +555,15 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
     # every pin that drops under the package: (first, last, row of the first, supply pins)
     inward([(2, 7, 0, {6}), (10, 11, 0, {10, 11}), (15, 22, 1, {19, 20, 21, 22}), (26, 29, 0, {27, 28}),
             (47, 47, 1, ()), (49, 50, 1, {49, 50}), (73, 75, 1, {73, 74, 75})])     # 99 and 100: their capacitor's vias; an inward via would crowd pin 2's
+
+    # a second barrel in parallel for the lines that must not fail on one cracked via: the three deploy lines (pins 3-5)
+    # and the radio reset (pin 2). The lane runs on from the pin's first via to a second one deeper under the package,
+    # on F.Cu and again on L3, so top layer and L3 are joined by two barrels. (RF_CE, pin 26, has no room for one:
+    # the spot is 0.4 mm from the via of pin 22.)
+    first = {2: -1.3, 3: -2.3, 4: -1.3, 5: -2.3}
+    for k, d2 in ((2, -4.3), (3, -3.3), (4, -4.3), (5, -3.3)):
+        cu += [("trk", f"{P_}{k}", [P(k, first[k]), P(k, d2)], 0.15), ("via", f"{P_}{k}", P(k, d2), vd, vdr),
+               ("trk", f"{P_}{k}", [P(k, first[k]), P(k, d2)], 0.15, "L3")]
 
     # --- crystal corner, west side -------------------------------------------------------------------------------
     steps.append((c_1011, P_ + "11", dict(at=pad_at(u, (-9.85, -1.1), "N"), gnd=P_ + "10", w=6, max=2.5,

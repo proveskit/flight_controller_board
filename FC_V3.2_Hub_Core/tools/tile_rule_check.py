@@ -67,6 +67,30 @@ for t in T.TILES:
                 near = min(math.hypot(a - c, bb - dd) for a, bb in mine for c, dd in pts)
                 if near < dmin - 0.5:
                     fails.append(f"{t['name']}: {ref} is {near:.2f} mm from {net}, rule keeps it {dmin} mm away")
+# a tile with over= sits over its cell: the anchor's centre lies inside the cell holder's courtyard box (the placer's
+# whole-board fallback for a full zone would otherwise move a cell thermometer off its cell without a word)
+for t in T.TILES:
+    if t.get("over"):
+        checked += 1
+        fa, fc = b.FindFootprintByReference(t["anchor"]), b.FindFootprintByReference(t["over"])
+        bb = fc.GetCourtyard(pcbnew.B_CrtYd if fc.GetLayer() == pcbnew.B_Cu else pcbnew.F_CrtYd).BBox()
+        if not bb.Contains(fa.GetPosition()):
+            fails.append(f"{t['name']}: {t['anchor']} at ({mm(fa.GetPosition().x):.1f}, {mm(fa.GetPosition().y):.1f}) is not over {t['over']}")
+# small vias (0.5 / 0.2 mm) exist only inside the MCU's courtyard: anywhere else a via is at least 0.5 mm with a
+# 0.3 mm hole (0.6 / 0.3 is the board default; the charger's switch-node vias are 0.5 / 0.3)
+_u18 = b.FindFootprintByReference("U18")
+if _u18:
+    _cy = _u18.GetCourtyard(pcbnew.F_CrtYd).BBox()
+    checked += 1
+    _small = [t for t in b.GetTracks() if t.GetClass() == "PCB_VIA" and mm(t.GetDrill()) < 0.3 - 1e-6]
+    _out = 0
+    for t in _small:
+        q = t.GetPosition()
+        r = int(t.GetWidth(pcbnew.F_Cu) / 2)
+        if not (_cy.GetLeft() + r <= q.x <= _cy.GetRight() - r and _cy.GetTop() + r <= q.y <= _cy.GetBottom() - r):
+            _out += 1
+            fails.append(f"small via {mm(t.GetWidth(pcbnew.F_Cu)):.2f} / {mm(t.GetDrill()):.2f} mm on {t.GetNetname()} at ({mm(q.x):.2f}, {mm(q.y):.2f}) is outside U18's courtyard")
+    print(f"small vias: {len(_small)}, {_out} outside U18's courtyard")
 # decoupling loop after routing (Michael rule 4): a capacitor step with gnd= must reach the GND plane within LOOP_VIA
 # of its GND pad (a GND via, or a track to the IC's GND pin), once any track touches that capacitor
 LOOP_VIA = 1.5

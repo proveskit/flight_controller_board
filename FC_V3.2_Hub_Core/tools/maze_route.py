@@ -785,12 +785,13 @@ def pad_of(ref, num):
 
 
 def strap(ref, gnd_pin):
-    """F.Cu GND strap from a part's GND pad to the IC GND pin its rule names (TPS2595 p34, LT8610 Fig 4)."""
-    c = GNDC
+    """F.Cu strap from a part's pad to the IC pin its rule names, on that pin's net: the GND return of a capacitor
+    (TPS2595 p34, LT8610 Fig 4) and, for a decoupling capacitor, its supply pad to the supply pin, so pin and
+    capacitor are joined by copper and share one plane via instead of meeting only through the planes."""
     pr, pn = gnd_pin.split(".")
     gp = pad_of(pr, pn)
-    tgt = next((i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] == pr and it[2].GetNumber() == pn), None) \
-        if gp.GetNetname() == "GND" else None
+    c = ncode(gp.GetNetname())
+    tgt = next((i for i, it in enumerate(items.get(c, ())) if it[0] == "pad" and it[1] == pr and it[2].GetNumber() == pn), None)
     src = [i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] == ref]
     gp = items[c][tgt][2] if tgt is not None else gp
     if tgt is None or not src:
@@ -803,6 +804,8 @@ def strap(ref, gnd_pin):
     ox, oy = mm(p.GetPosition().x), mm(p.GetPosition().y)
     gx, gy = mm(gp.GetPosition().x), mm(gp.GetPosition().y)
     if math.dist((ox, oy), (gx, gy)) > 4.0:
+        if os.environ.get("MAZE_STRAP"):
+            print(f"  strap {ref} to {gnd_pin}: {math.dist((ox, oy), (gx, gy)):.2f} mm apart, over the 4 mm limit")
         return False
     m = 1.5
     box = (int((min(ox, gx) - m - ox) / G), int((min(oy, gy) - m - oy) / G), int((max(ox, gx) + m - ox) / G) + 1, int((max(oy, gy) + m - oy) / G) + 1)
@@ -811,6 +814,8 @@ def strap(ref, gnd_pin):
         if path:
             lay(c, path, ww)
             return True
+    if os.environ.get("MAZE_STRAP"):
+        print(f"  strap {ref} to {gnd_pin}: no F.Cu path ({math.dist((ox, oy), (gx, gy)):.2f} mm apart)")
     return False
 
 
@@ -822,13 +827,15 @@ RECIPE = {r for t in T.TILES if t.get("copper") for r in T.members(t)}
 for ref, target, opt in STEPS:           # GND straps first, where no reference layout (recipes.py) already drew them
     if ref not in RECIPE and opt.get("gnd") and any(q.GetNetname() == "GND" for q in b.FindFootprintByReference(ref).Pads()):
         straps += strap(ref, opt["gnd"])
+    if ref not in RECIPE and ref[0] == "C" and opt.get("gnd") and target and "." in target:     # decoupling: supply pad to the supply pin
+        straps += strap(ref, target)
 hot = {ref for ref, target, opt in STEPS if opt.get("gnd") and any(k in opt.get("rule", "").lower() for k in HOT)}
 for n in nets:
     if n.startswith("unconnected") or n not in PLANES:
         continue
     c = ncode(n)
     w = 0.4 if n == "GND" else WIDE.get(n, 0.3)
-    for ref, p in pads_by_net.get(n, []):
+    for ref, p in sorted(pads_by_net.get(n, []), key=lambda rp: rp[0][0] != "C"):     # capacitors first: the shared plane via lands at the capacitor
         if ref not in members or p.GetDrillSize().x > 0 or not p.IsOnLayer(pcbnew.F_Cu):
             continue
         if not on_plane(n, mm(p.GetPosition().x), mm(p.GetPosition().y), new=True):
