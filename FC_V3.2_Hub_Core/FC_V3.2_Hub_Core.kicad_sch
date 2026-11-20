@@ -24551,6 +24551,17 @@
 		)
 		(uuid "7d5c0bb0-73d6-46d0-9447-d8d9bea76047")
 	)
+	(text "U15 IS A COARSE MAGNETOMETER (decision 2026-11-20). It sits within about 10 mm of a steel 18650 cell, which\nits datasheet warns against (MMC5983MA rev A p12), so it is a backup sensor: it needs hard- and soft-iron\ncalibration with the cells fitted, and correction against cell current and solar current.\nFor a clean reading an external magnetometer may be fitted. An external MMC5983MA has the same fixed I2C\naddress as U15 (0x30): on J5 (Qwiic, I2C1) it would clash with U15, so it goes on a face connector behind the\nTCA9548A mux (I2C0, one channel per face), or on J5 only if U15 is not fitted, or a part with another address\nis used on J5. Firmware must support both the on-board and an external sensor."
+		(exclude_from_sim no)
+		(at 326.71 86.26 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "3a998fbd-0ce0-4ca3-97f2-5857692b39cc")
+	)
 	(sheet_instances
 		(path "/"
 			(page "1")
