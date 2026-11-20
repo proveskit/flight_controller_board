@@ -89,7 +89,12 @@ for t in T.TILES:
         checked += 1
         loops += 1
         d = min((math.hypot(x - vx, y - vy) for x, y in gp for vx, vy in vias), default=99.0)
-        direct = gpin and min(math.hypot(x - gpin[1], y - gpin[2]) for x, y in gp) <= LOOP_VIA
+        direct = False
+        if gpin:        # distance to the copper of the IC's ground pin (its pad box), not to the pad centre: an LQFP pad is 1.6 mm long
+            gf = b.FindFootprintByReference(g.split(".")[0])
+            bb = next(p for p in gf.Pads() if p.GetNumber() == g.split(".")[1]).GetBoundingBox()
+            x0, y0, x1, y1 = mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())
+            direct = min(math.hypot(max(x0 - x, 0, x - x1), max(y0 - y, 0, y - y1)) for x, y in gp) <= LOOP_VIA
         if d > LOOP_VIA and not direct:
             fails.append(f"{t['name']}: {ref} GND pad is {d:.2f} mm from the nearest GND via (decoupling loop, limit {LOOP_VIA} mm)")
 # ground web under a switching IC (review round 1): antipads of two different non-GND nets under the anchor of a

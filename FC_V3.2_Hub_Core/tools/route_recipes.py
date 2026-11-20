@@ -55,7 +55,7 @@ for t in T.TILES:
             v = pcbnew.PCB_VIA(b)
             v.SetPosition(V(to_board(it[2])))
             v.SetWidth(MM(it[3] if len(it) > 3 else VIA_D))
-            v.SetDrill(MM(VIA_DR))
+            v.SetDrill(MM(it[4] if len(it) > 4 else VIA_DR))
             v.SetNet(net)
             v.SetLocked(True)
             b.Add(v)

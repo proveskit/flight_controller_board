@@ -73,37 +73,15 @@ def _efuse_tile(name, units, copper=(), keep=()):
 
 
 TILES = [
-    dict(name="mcu", subsystem="MCU", anchor="U18", halo=0.4, region=ZONE["C"],
-         source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")],
-         steps=[
-             # the two decoupling capacitors that share the crystal corner go down first, end-on to their pins,
-             # so the crystals close up beside them instead of pushing them out
-             ("C71", "U18.11", dict(gnd="U18.10", rule="100 nF per VDD/VSS pair at the pins (DS13737 p151)")),
-             ("C2", "U18.6", dict(gnd="U18.10", rule="VBAT 100 nF at the pin")),
-             ("Y2", "U18.12", dict(w=6, rule="HSE crystal as close as possible to OSC_IN/OSC_OUT (DS13737 p213)")),
-             ("C89", "Y2.1", dict(w=6, rule="load capacitor at the crystal, short return to VSS (AN2867 text)")),
-             ("C90", "Y2.3", dict(w=6, rule="load capacitor at the crystal")),
-             ("Y3", "U18.8", dict(w=6, rule="LSE crystal as close as possible to OSC32 pins (DS13737 p214)")),
-             ("C91", "Y3.1", dict(w=6, rule="LSE load capacitor at the crystal")),
-             ("C92", "Y3.2", dict(w=6, rule="LSE load capacitor at the crystal")),
-             ("C93", "U18.48", dict(gnd="U18.49", rule="VCAP capacitor at the pin (DS13737 p152)")),
-             ("C72", "U18.28", dict(gnd="U18.27", rule="100 nF per VDD/VSS pair")),
-             ("C73", "U18.50", dict(gnd="U18.49", rule="100 nF per VDD/VSS pair")),
-             ("C74", "U18.75", dict(gnd="U18.74", rule="100 nF per VDD/VSS pair")),
-             ("C76", "U18.100", dict(gnd="U18.99", rule="100 nF per VDD/VSS pair")),
-             ("C77", "U18.22", dict(gnd="U18.19", rule="VDDA 100 nF at the pin (DS13737 p245)")),
-             ("C95", "U18.21", dict(gnd="U18.20", rule="VDDA/VREF+ 1 uF beside the 100 nF (AN5373 text)")),
-             ("C78", "U18.73", dict(gnd="U18.74", rule="VDDUSB 100 nF at the pin")),
-             ("C94", "U18.14", dict(rule="NRST capacitor at the pin (DS13737 p239)")),
-             ("R1", "U18.14", {}),
-             ("C65", "U18.50", dict(w=1, rule="bulk capacitor on the VDD ring")),
-             ("C75", "U18.100", dict(w=1, rule="bulk capacitor on the VDD ring")),
-         ],
-         rest=[],
-         # supply pins: VBAT 6; VSS/VDD 10/11, 27/28, 49/50, 74/75 (+ VDDUSB 73), 99/100; VSSA/VREF- 19-20, VREF+/VDDA 21-22
-         copper=R.lqfp100_supply("U18", [(6, 0), (10, -1), (11, 1), ("19-20", -1), ("21-22", 1), (27, -1), (28, 1), (49, -1), (50, 0),
-                                         (74, -1), (75, 0), (99, -1), (100, 0)])[1]),   # the last pin of a side goes straight in:
-         # a step toward the corner would meet the next side's pins; VDDUSB 73 is fed at its capacitor
+    _recipe_tile("mcu", "MCU", "U18",
+                 R.mcu_stm32u575("U18", y_lse="Y3", c_lse_in="C91", c_lse_out="C92", y_hse="Y2", c_hse_in="C89", c_hse_out="C90",
+                                 c_1011="C71", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
+                                 c_usb="C78", c_75="C74", c_100="C76", c_100b="C75"),
+                 [("C2", "U18.6", dict(rule="VBAT 100 nF near the pin; VBAT is tied to +3V3 and fed from the plane under the package")),
+                  ("C94", "U18.14", dict(rule="NRST capacitor near the pin (DS13737 p239); NRST leaves through its via under the package")),
+                  ("R1", "U18.14", {})],
+                 halo=0.4, region=ZONE["C"],
+                 source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
          steps=[("R141", "Q12.1", {}), ("R142", "Q12.3", {})],

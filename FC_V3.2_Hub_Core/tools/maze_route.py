@@ -265,6 +265,7 @@ for z in b.Zones():
     if z.GetLayer() == pcbnew.In4_Cu and z.GetZoneName().startswith("plan:") and z.IsFilled():
         for store, pull in ((L5, 0.1), (L5_WIDE, 0.6)):
             ps = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
+            ps.Unfracture()      # a filled polygon carries zero-width slits to its holes; deflating one cuts false gaps through vias in a row
             ps.Deflate(MM(pull), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
             store.setdefault(z.GetNetname(), []).append(ps)
 PLANES = {"GND"} | set(L5)
