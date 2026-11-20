@@ -295,8 +295,9 @@ sh.append_top(text_note(
     "PAYLOAD_BATT   TPS259470A  1.65k   1.80 / 2.03 / 2.20 A  (ds)  PC3  ADC1_IN4, 0.300 V/A\n"
     "(ds) = datasheet table row (SLVSE57C p6, SLVSFC9C p8). (est) = I = 2014 / RILM + 0.034 A, the fit to the\n"
     "487, 1780 and 4420 ohm rows, +/-7 % (the spread at 487 ohm). VBUSP channels stay under the 2.4 A rule.\n"
-    "Burn wires and heater keep today's 2 A setting (U6 R102): the load must draw less, or the e-fuse limits,\n"
-    "heats and latches off.", 182.88, 228.6))
+    "Burn wires and heater keep today's 2 A setting (U6 R102). RULE: each burn wire and the heater must draw\n"
+    "under 1.9 A (the low end of the limit) at VBUSP 8.4 V, so 4.5 ohm or more including harness. A heavier load\n"
+    "makes the e-fuse limit, heat and latch off mid-burn.", 182.88, 228.6))
 sh.append_top(text_note(
     "~{EFUSE_FLT}: all 12 FLT pins wired-OR, R186 10k to +3V3, MCU PD3 (EXTI3, falling edge).\n"
     "TPS259570 pulls FLT low on thermal shutdown (latched until EN toggles) and an ILM short above 3 A.\n"

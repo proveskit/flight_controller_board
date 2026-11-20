@@ -61,6 +61,15 @@ for t in T.TILES:
                 near = min(math.hypot(a - c, bb - dd) for a, bb in mine for c, dd in pts)
                 if near < dmin - 0.5:
                     fails.append(f"{t['name']}: {ref} is {near:.2f} mm from {net}, rule keeps it {dmin} mm away")
+# cell thermometers keep KEEP_T from the VBUSP e-fuses (tiles.py)
+cen = {r: (sum(p[2] for p in pl) / len(pl), sum(p[3] for p in pl) / len(pl)) for r, pl in pads.items()}
+for t_ in T.TEMP:
+    for h in T.HOT:
+        if t_ in cen and h in cen:
+            checked += 1
+            d = math.hypot(cen[t_][0] - cen[h][0], cen[t_][1] - cen[h][1])
+            if d < T.KEEP_T - 0.5:
+                fails.append(f"{t_} is {d:.1f} mm from e-fuse {h}, cell thermometers keep {T.KEEP_T} mm (tiles.py)")
 for line in fails:
     print("FAIL rule", line)
 print(f"tile rule check: {checked} rules, {len(fails)} failures")

@@ -296,6 +296,13 @@ for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
     TILES.append(dict(name=_n, subsystem="Load switches", anchor=_u, steps=_steps, rest=[], **(dict(region=ZONE[_z]) if _z else {}),
                       source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35")]))
 
+# Cell thermometers read the cell, not a neighbour's heat: each stays KEEP_T mm (centre to centre) from the VBUSP
+# e-fuses, which carry up to about 2.2 A (0.15 W at 34 mOhm) for burns, the heater and the payload. tile_place.py
+# scores it, tile_rule_check.py fails the build below it.
+TEMP = ("U32", "U33", "U34", "U35")
+HOT = ("U45", "U46", "U47", "U48", "U49")
+KEEP_T = 15.0
+
 # One tile per cell thermometer, each over its own cell (battery sheet note).
 for _u, _c, _cell in (("U32", "C85", "BT11"), ("U33", "C86", "BT12"), ("U34", "C87", "BT13"), ("U35", "C88", "BT14")):
     TILES.append(dict(name=f"tmp_{_cell.lower()}", subsystem="Cell thermometers", anchor=_u, over=_cell,
