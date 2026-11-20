@@ -81,7 +81,7 @@ TILES = [
                                  c_1011="C71", c_vbat="C2", c_nrst="C94", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
                                  c_usb="C78", c_75="C74", c_100="C76", c_100b="C75"),
                  [("R1", "U18.14", {})],
-                 halo=0.4, region=ZONE["C"], rot=270, rule_area=("mcu_escape", "U18"),
+                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"),
                  source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
@@ -320,7 +320,7 @@ def check(refs):
 # The big tiles and the battery chain take their zones first. The load switches carry reference copper and keep their
 # shape, so they go down before the small tiles the placer may re-solve on the board; the cell thermometers go before
 # the hot e-fuses, which then keep their distance.
-ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "tmp_bt13", "mag", "mcu", "psram", "sdnand", "swd", "protector", "inh_ls", "buck5v", "buck3v3", "charger", "battsense", "inh_batt", "inh_solar", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt14", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ilmadc", "watchdog", "mcu_aux", "ui", "fuse_n", "imu", "ntc_bt11"]
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "tmp_bt13", "mag", "mcu", "psram", "sdnand", "swd", "protector", "inh_ls", "buck5v", "buck3v3", "charger", "paybatt", "heater", "battsense", "inh_batt", "inh_solar", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt14", "deploy", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ilmadc", "watchdog", "mcu_aux", "ui", "fuse_n", "imu", "ntc_bt11"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")
