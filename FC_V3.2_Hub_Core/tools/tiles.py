@@ -108,12 +108,12 @@ TILES = [
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
          steps=[("R141", "Q12.1", {}), ("R142", "Q12.3", {})],
          rest=["R6", "R25", "R39", "R41", "R110", "R111", "TP44", "TP45", "TP46", "TP47"]),
-    dict(name="psram", subsystem="Memory", anchor="U5",
+    dict(name="psram", subsystem="Memory", anchor="U5", region=ZONE["C"],   # beside the MCU: OSPI lines stay short
          source=[("aps6404l", "APS6404L 14.3 p21 (text only, no layout figure)")],
          steps=[("C96", "U5.8", dict(gnd="U5.4", rule="1 uF low-ESR as close to VDD as possible (p21)")),
                 ("C10", "U5.8", dict(gnd="U5.4", rule="optional 100 nF beside it (p21)")),
                 ("R37", "U5.1", {})], rest=[]),
-    dict(name="sdnand", subsystem="Memory", anchor="U2",
+    dict(name="sdnand", subsystem="Memory", anchor="U2", region=ZONE["C"],   # beside the MCU: SDMMC lines stay short
          source=[("zdsd02g", "ZDSD02G pin table p4, land pattern p16 (no layout text)")],
          steps=[("C28", "U2.8", dict(gnd="U2.4", rule="decoupling at VDD/GND (generic SD NAND practice)")),
                 ("R143", "U2.5", dict(rule="CMD/DAT pull-ups at the card")), ("R144", "U2.6", {}),
@@ -341,7 +341,7 @@ def check(refs):
 # The big tiles and the battery chain take their zones first. The load switches carry reference copper and keep their
 # shape, so they go down before the small tiles the placer may re-solve on the board; the cell thermometers go before
 # the hot e-fuses, which then keep their distance.
-ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "tmp_bt13", "mag", "mcu", "swd", "protector", "inh_ls", "buck5v", "buck3v3", "charger", "battsense", "inh_batt", "inh_solar", "tmp_bt11", "tmp_bt12", "tmp_bt14", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ilmadc", "i2cmux", "psram", "sdnand", "watchdog", "mcu_aux", "ui", "fuse_n", "imu", "ntc_bt11"]
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "tmp_bt13", "mag", "mcu", "psram", "sdnand", "swd", "protector", "inh_ls", "buck5v", "buck3v3", "charger", "battsense", "inh_batt", "inh_solar", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt14", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ilmadc", "watchdog", "mcu_aux", "ui", "fuse_n", "imu", "ntc_bt11"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")

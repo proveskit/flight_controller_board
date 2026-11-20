@@ -16,7 +16,7 @@ $PY $T/route_critical.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.
 # locked reference copper of the power tiles (recipes.py): laid before anything else is routed
 $PY $T/route_recipes.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null | tee /tmp/hubcore_recipes.log
 python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
-$PY $T/layer_plan.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null
+$PY $T/layer_plan.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null || L5_BAD=1
 # waive only the allowed through-hole-over-cradle overlaps (thermal vias, J12 relief, valley reliefs)
 D=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K drc $D >/dev/null
 VALLEY=$(sed -n "s/^valley relief: //p" /tmp/hubcore_place.log)
@@ -28,3 +28,5 @@ grep "^access check" /tmp/hubcore_access.log
 $PY $T/tile_rule_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_rules.log || { grep -E "^FAIL|^tile rule" /tmp/hubcore_rules.log; exit 1; }
 grep "^tile rule" /tmp/hubcore_rules.log
 grep -q "^overflow 0:" /tmp/hubcore_place.log || { grep "^overflow" /tmp/hubcore_place.log; exit 1; }
+# every L5 net in one piece holding all of its plane vias
+[ -z "$L5_BAD" ] || { echo "L5 pours are not whole"; exit 1; }

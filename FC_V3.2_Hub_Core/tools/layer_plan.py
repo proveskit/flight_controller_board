@@ -105,6 +105,14 @@ def corridor(net, hw, a, c):
             for j in range(max(0, int((bx[1] - hw - 0.5 - Y0) / CELL)), min(NYC, int((bx[3] + hw + 0.5 - Y0) / CELL) + 2)):
                 cost[j * NXC + i] = 1e9
 
+    # the two islands themselves stay open even where they stand inside another pour's margin: a corridor has to be
+    # able to leave and enter them
+    for bx in (a, c):
+        for i in range(max(0, int((bx[0] - X0) / CELL)), min(NXC, int((bx[2] - X0) / CELL) + 1)):
+            for j in range(max(0, int((bx[1] - Y0) / CELL)), min(NYC, int((bx[3] - Y0) / CELL) + 1)):
+                if cost[j * NXC + i] >= 1e9 and not any(t[0] <= X0 + i * CELL <= t[2] and t[1] <= Y0 + j * CELL <= t[3] for t in taken):
+                    cost[j * NXC + i] = 40.0
+
     def cells(bx):
         return {(i, j) for i in range(int((bx[0] + hw - X0) / CELL) + 1, int((bx[2] - hw - X0) / CELL) + 1)
                 for j in range(int((bx[1] + hw - Y0) / CELL) + 1, int((bx[3] - hw - Y0) / CELL) + 1)} or \
@@ -230,4 +238,4 @@ for net in L5_NETS:
           f"{stray} in other pieces, {len(out)} outside the pour" + (": " + " ".join(f"({x:.1f},{y:.1f})" for x, y in out[:8]) if out else ""))
 if not CHECK:
     print(f"layer plan F zones: {sum(1 for z in b.Zones() if z.GetZoneName().startswith('plan:'))} (GND L2/L4/L6, L5 power)")
-sys.exit(1 if CHECK and bad else 0)
+sys.exit(1 if bad else 0)     # a split pour fails the rebuild as well as the check
