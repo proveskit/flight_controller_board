@@ -1,0 +1,506 @@
+{
+ "_note": "figures read 2026-11-20 from the documents listed in _sources; the full extraction with page references is ~/hub-core-evidence/routing/watchdog/parts.json",
+ "_sources": {
+  "UR": "UNI-ROYAL Thick Film Chip Resistors data sheet V.3 (2019-02-12)",
+  "SEM": "Samsung product pages CL10A106MA8NRN / CL10A106KP8NNN, embedded typical characteristic data",
+  "SPEC-MA": "Samsung spec sheet CL10A106MA8NRNC (2024-05-09)",
+  "V-51": "Vishay 1N4151WS doc 86456 Rev 1.2 (2026-03-03)",
+  "V-48": "Vishay 1N4148WS doc 86455 Rev 1.2",
+  "V-54": "Vishay BAT54WS doc 86465 Rev 1.1",
+  "KENTO": "Hubei KENTO KT-0603G spec A.0",
+  "TI-C": "TI TLV1701/2/4 SBOS589D",
+  "ON-NSR": "onsemi NSR0320MW2T1/D Rev 4 (2011-11), via the LCSC page for C48192, read 2026-11-20",
+  "JSCJ": "JSCJ BAV16WS/1N4148WS sheet A, May 2011, via the LCSC page for C2128, read 2026-11-20"
+ },
+ "C25804": {
+  "mpn": "0603WAF1002T5E",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.1,
+  "max_working_V": 75,
+  "size": "0603",
+  "source": "UR p4-7"
+ },
+ "C4211": {
+  "mpn": "0603WAF3001T5E",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.1,
+  "max_working_V": 75,
+  "size": "0603",
+  "source": "UR p4-7"
+ },
+ "C21190": {
+  "mpn": "0603WAF1001T5E",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.1,
+  "max_working_V": 75,
+  "size": "0603",
+  "source": "UR p4-7"
+ },
+ "C25803": {
+  "mpn": "0603WAF1003T5E",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.1,
+  "max_working_V": 75,
+  "size": "0603",
+  "source": "UR p4-7"
+ },
+ "C18335": {
+  "mpn": "0603WAJ0475T5E",
+  "kind": "resistor",
+  "tolerance_pct": 5,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.1,
+  "max_working_V": 75,
+  "size": "0603",
+  "source": "UR p4-7"
+ },
+ "C25744": {
+  "mpn": "0402WGF1002TCE",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.0625,
+  "max_working_V": 50,
+  "size": "0402",
+  "source": "UR p4-7"
+ },
+ "C25784": {
+  "mpn": "0402WGF3001TCE",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.0625,
+  "max_working_V": 50,
+  "size": "0402",
+  "source": "UR p4-7"
+ },
+ "C25741": {
+  "mpn": "0402WGF1003TCE",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.0625,
+  "max_working_V": 50,
+  "size": "0402",
+  "source": "UR p4-7"
+ },
+ "C474132": {
+  "mpn": "0402WGF4704TCE",
+  "kind": "resistor",
+  "tolerance_pct": 1,
+  "tcr_ppm_per_K": 100,
+  "rated_power_W": 0.0625,
+  "max_working_V": 50,
+  "size": "0402",
+  "source": "UR p4-7"
+ },
+ "C96446": {
+  "mpn": "CL10A106MA8NRNC",
+  "kind": "capacitor",
+  "tolerance_pct": 20,
+  "rated_V": 25,
+  "cap_change_vs_dc_bias_pct": [
+   [
+    0,
+    0.0
+   ],
+   [
+    1,
+    -3.6
+   ],
+   [
+    2,
+    -15.5
+   ],
+   [
+    3.3,
+    -34.0
+   ],
+   [
+    4,
+    -42.6
+   ],
+   [
+    5,
+    -52.8
+   ],
+   [
+    6,
+    -60.7
+   ],
+   [
+    7,
+    -66.7
+   ],
+   [
+    8,
+    -71.5
+   ],
+   [
+    8.4,
+    -73.4
+   ],
+   [
+    10,
+    -78.3
+   ]
+  ],
+  "cap_change_vs_temp_pct": [
+   [
+    -40,
+    -9.0
+   ],
+   [
+    -20,
+    -5.3
+   ],
+   [
+    0,
+    -2.0
+   ],
+   [
+    25,
+    0.0
+   ],
+   [
+    40,
+    -1.1
+   ],
+   [
+    60,
+    -5.5
+   ],
+   [
+    85,
+    -11.9
+   ]
+  ],
+  "temp_char_limit_pct": 15,
+  "insulation_megohm_uF_min": 100,
+  "insulation_typ": "not published",
+  "aging": "not published",
+  "source": "SEM (typical, 25 C, 1 kHz, 1 Vrms), SPEC-MA p2"
+ },
+ "C19702": {
+  "mpn": "CL10A106KP8NNNC",
+  "kind": "capacitor",
+  "tolerance_pct": 10,
+  "rated_V": 10,
+  "cap_change_vs_dc_bias_pct": [
+   [
+    0,
+    0.0
+   ],
+   [
+    1,
+    -10.9
+   ],
+   [
+    2,
+    -33.0
+   ],
+   [
+    3.3,
+    -55.7
+   ],
+   [
+    4,
+    -63.5
+   ],
+   [
+    5,
+    -71.7
+   ],
+   [
+    6,
+    -77.5
+   ],
+   [
+    7,
+    -81.6
+   ],
+   [
+    8,
+    -84.7
+   ],
+   [
+    8.4,
+    -85.7
+   ],
+   [
+    10,
+    -88.8
+   ]
+  ],
+  "cap_change_vs_temp_pct": [
+   [
+    -40,
+    2.0
+   ],
+   [
+    -20,
+    2.0
+   ],
+   [
+    0,
+    1.7
+   ],
+   [
+    25,
+    0.0
+   ],
+   [
+    40,
+    -2.5
+   ],
+   [
+    60,
+    -7.7
+   ],
+   [
+    85,
+    -14.7
+   ]
+  ],
+  "temp_char_limit_pct": 15,
+  "insulation_megohm_uF_min": 100,
+  "insulation_typ": "not published",
+  "aging": "not published",
+  "source": "SEM, Samsung MLCC catalog 2025-12 p18"
+ },
+ "C17429783": {
+  "mpn": "Vishay 1N4151WS-E3-18",
+  "kind": "diode",
+  "leak_typ_nA_vs_temp_at_5V": [
+   [
+    25,
+    4.4
+   ],
+   [
+    100,
+    710
+   ],
+   [
+    150,
+    8600
+   ]
+  ],
+  "leak_max_over_typ": 6.25,
+  "leak_max_basis": "guaranteed 50 nA against typical 8.0 nA, both at 50 V and 25 C; no maximum is published at 5 V or 8 V",
+  "vf_typ_V_at_1mA_vs_temp": [
+   [
+    25,
+    0.61
+   ],
+   [
+    100,
+    0.47
+   ],
+   [
+    150,
+    0.37
+   ]
+  ],
+  "source": "V-51 p2 table, Fig 1, Fig 4 (curves read to about 5 %)"
+ },
+ "1N4148WS": {
+  "mpn": "Vishay 1N4148WS (what-if substitute, not on the board)",
+  "kind": "diode",
+  "leak_typ_nA_vs_temp_at_5V": [
+   [
+    25,
+    6.8
+   ],
+   [
+    100,
+    1120
+   ],
+   [
+    150,
+    14300
+   ]
+  ],
+  "leak_max_over_typ": 2.94,
+  "leak_max_basis": "guaranteed 25 nA against typical 8.5 nA at 20 V and 25 C",
+  "vf_typ_V_at_1mA_vs_temp": [
+   [
+    25,
+    0.61
+   ],
+   [
+    100,
+    0.47
+   ],
+   [
+    150,
+    0.37
+   ]
+  ],
+  "source": "V-48 p2"
+ },
+ "BAT54WS": {
+  "mpn": "Vishay BAT54WS Schottky (what-if substitute, not on the board)",
+  "kind": "diode",
+  "leak_typ_nA_vs_temp_at_5V": [
+   [
+    25,
+    74
+   ],
+   [
+    75,
+    3600
+   ],
+   [
+    125,
+    74000
+   ]
+  ],
+  "leak_max_over_typ": 13.5,
+  "leak_max_basis": "guaranteed 2 uA at 25 V against typical 148 nA at 20 V, 25 C",
+  "vf_typ_V_at_1mA_vs_temp": [
+   [
+    25,
+    0.27
+   ],
+   [
+    125,
+    0.1
+   ]
+  ],
+  "vf_basis": "0.27 V typical at 1 mA, 25 C (Fig 1); the 125 C point is this model's assumption of -1.7 mV/K, not a datasheet figure",
+  "source": "V-54 p3"
+ },
+ "C12624": {
+  "mpn": "Hubei KENTO KT-0603G",
+  "kind": "diode",
+  "leak_typ_nA_vs_temp_at_5V": [
+   [
+    25,
+    5000
+   ],
+   [
+    85,
+    5000
+   ]
+  ],
+  "leak_max_over_typ": 1.0,
+  "leak_max_basis": "5 uA maximum at 5 V; no typical published, the maximum is used",
+  "vf_typ_V_at_1mA_vs_temp": [
+   [
+    25,
+    2.4
+   ],
+   [
+    85,
+    2.4
+   ]
+  ],
+  "source": "KENTO p3, p5 (curve reading, +/-0.05 V)"
+ },
+ "C181596": {
+  "mpn": "TI TLV1704AIPWR",
+  "kind": "comparator",
+  "vos_mV_max_over_temp": 5.5,
+  "ibias_nA_typ": 5,
+  "ibias_nA_max_over_temp": 20,
+  "ibias_sign": "not stated",
+  "out_leak_nA_typ": 70,
+  "out_leak_max": "not published",
+  "vol_V_at_0mA_typ_vs_supply": [
+   [
+    2.2,
+    0.14
+   ],
+   [
+    36,
+    0.44
+   ]
+  ],
+  "vol_V_at_4mA_typ_vs_supply": [
+   [
+    2.2,
+    0.35
+   ],
+   [
+    36,
+    0.61
+   ]
+  ],
+  "vol_V_at_0mA_max": 0.6,
+  "vol_V_at_4mA_max": 0.9,
+  "vol_max_condition": "VS = 36 V",
+  "source": "TI-C 7.6-7.7, Fig 4 (curve read to about 0.1 V)"
+ },
+ "C48192": {
+  "mpn": "onsemi NSR0320MW2T1G 1 A Schottky (D7 in FC_V4c project.db; what-if, not on this board)",
+  "kind": "diode",
+  "leak_typ_nA_vs_temp_at_5V": [
+   [
+    25,
+    10000
+   ],
+   [
+    85,
+    450000
+   ]
+  ],
+  "leak_max_over_typ": 5.0,
+  "leak_max_basis": "typical 10 uA, maximum 50 uA at 15 V and 25 C; 450 uA typical at 15 V and 85 C. The 15 V figures are used unscaled at this circuit's 0.6 to 6.5 V (the sheet gives 200 uA typical at 2 V, 85 C, so the real leakage here is lower by up to about half)",
+  "vf_typ_V_at_1mA_vs_temp": [
+   [
+    25,
+    0.24
+   ],
+   [
+    85,
+    0.14
+   ]
+  ],
+  "vf_ref_mA": 10,
+  "vf_basis": "0.24 V typical at 10 mA, 25 C; the 85 C point is this model's assumption of -1.7 mV/K",
+  "source": "ON-NSR p2"
+ },
+ "C2128": {
+  "mpn": "JSCJ 1N4148WS (D7 in the V5b to V5e Rev1 project.db files; not on this board)",
+  "kind": "diode",
+  "leak_typ_nA_vs_temp_at_5V": [
+   [
+    25,
+    6.8
+   ],
+   [
+    100,
+    1120
+   ],
+   [
+    150,
+    14300
+   ]
+  ],
+  "leak_max_over_typ": 3.6764705882352944,
+  "leak_max_basis": "JSCJ guarantees 25 nA at 20 V and 25 C and publishes no typical figure; the typical curve here is Vishay's 1N4148WS, a stand-in",
+  "vf_typ_V_at_1mA_vs_temp": [
+   [
+    25,
+    0.61
+   ],
+   [
+    100,
+    0.47
+   ],
+   [
+    150,
+    0.37
+   ]
+  ],
+  "source": "JSCJ p1; V-48 p2 for the typical curve"
+ }
+}
