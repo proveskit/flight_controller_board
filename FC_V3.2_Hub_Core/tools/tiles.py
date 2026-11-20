@@ -86,7 +86,7 @@ TILES = [
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
          steps=[("R141", "Q12.1", {}), ("R142", "Q12.3", {})],
-         rest=["R6", "R25", "R39", "R41", "R110", "R111", "TP44", "TP45", "TP46", "TP47"]),
+         rest=["R6", "R25", "R39", "R41", "TP44", "TP45", "TP46", "TP47"]),
     dict(name="psram", subsystem="Memory", anchor="U5", region=ZONE["C"],   # beside the MCU: OSPI lines stay short
          source=[("aps6404l", "APS6404L 14.3 p21 (text only, no layout figure)")],
          steps=[("C96", "U5.8", dict(gnd="U5.4", rule="1 uF low-ESR as close to VDD as possible (p21)")),
@@ -97,11 +97,8 @@ TILES = [
          steps=[("C28", "U2.8", dict(gnd="U2.4", rule="decoupling at VDD/GND (generic SD NAND practice)")),
                 ("R143", "U2.5", dict(rule="CMD/DAT pull-ups at the card")), ("R144", "U2.6", {}),
                 ("R145", "U2.7", {}), ("R146", "U2.1", {}), ("R11", "U2.2", {})], rest=[]),
-    dict(name="radio", subsystem="Radio", anchor="U13", fixed=True,
-         source=[("lora1121f33", "LoRa1121F33 pin table p5, mechanical p6 (no layout guidance)"), ("lr1121", "LR1121 4.8 Fig 4-2 p28")],
-         steps=[("C14", "U13.1", dict(gnd="U13.2", rule="bulk decoupling at VCC pin 1, TX up to 1.2 A (p4-5)")),
-                ("C11", "U13.1", dict(gnd="U13.2", rule="bulk decoupling at VCC pin 1")),
-                ("R13", "U13.13", {}), ("R97", "U13.17", {})], rest=[]),
+    _recipe_tile("radio", "Radio", "U13", R.radio_lora1121f33("U13", "C11", "C14", "R13", "R97", "R110", "R111"), [], fixed=True,
+                 source=[("lora1121f33", "LoRa1121F33 pin table p5, mechanical p6 (no layout guidance)"), ("lr1121", "LR1121 4.8 Fig 4-2 p28")]),
     _recipe_tile("buck3v3", "3V3 buck", "U10", R.buck_tps54225("U10", "C1", "C27", "L4", "C15", "C16", "C37", "R40", "R38", "R43"), [
         ("C36", "U10.4", dict(gnd="U10.5", away=[("3v3SW", 4.0)], rule="SS capacitor away from switching parts (p15 item 3)")),
         ("R124", "U10.7", dict(away=[("3v3SW", 3.0)], rule="EN parts away from switching parts (p15 item 3)")),

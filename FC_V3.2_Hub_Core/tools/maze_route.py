@@ -46,7 +46,8 @@ VIA_SEP = 1.3        # vias of two different non-GND nets: their plane antipads 
 NECK_OUT = 0.35      # a wide track leaves a narrow pad on a 0.2 mm stub this far past the pad end, then widens
 STAGES = {"power": ["buck3v3", "buck5v", "charger", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4",
                     "fsw5", "fswp"],
-          "mcu": ["mcu", "mcu_aux", "psram", "sdnand"]}
+          "mcu": ["mcu", "mcu_aux", "psram", "sdnand"],
+          "radio": ["radio"]}
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
 PCB, STAGE = sys.argv[1], sys.argv[2]

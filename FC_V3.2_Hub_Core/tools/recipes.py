@@ -350,6 +350,47 @@ def charger_bq25798(u, c_pmid, c_sys, c_vbus, c_bt1, c_bt2, r_prog, c_sdrv, r_ce
     return steps, copper, [(u, (west - 0.1, -6.6, east + 0.1, -2.5)), (u, (-6.6, -2.5, bat_e + 0.1, 4.7)), (u, (-4.1, 4.7, 4.1, 13.0)), (u, (vb_w - 0.2, -1.9, -6.6, 2.95))]
 
 
+def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
+    """NiceRF LoRa1121F33 module (pin table p5; LR1121 4.8 Fig 4-2 p28: no layout figure for the module itself).
+    Frame: the module at rotation 0, VCC pin 1 at (-15.72, 9.85) with GND pin 2 beside it at (-11.79, 9.85); the
+    signal row 12-18 on the opposite edge at y -9.85. TX draws up to 1.2 A from RF_VCC:
+      - the 100 uF bulk and the 10 uF sit just outside the module beside pin 1, on one RF_VCC pour that runs
+        into the pin; three vias to the L5 RF_VCC pour and the bulk capacitor's two ground vias are in the pads
+        (the strip between the module and the 5 V buck is 4 mm tall and has no room for a via field)
+      - the 10 uF returns on a top link into GND pin 2 and a via in its pad
+      - the CS and RST pull-ups and the IO0 / IO1 pull-downs sit on their pins, 1.6 mm outside the module, each with
+        its own via to its plane, so no stub hangs on those lines."""
+    P = f"{u}."
+    steps = [
+        (c_bulk, P + "1", dict(at=pad_at(u, (-17.505, 12.275), "S"), gnd=P + "2", w=8, max=3.5,
+                               rule="bulk capacitor at VCC pin 1, TX up to 1.2 A (LoRa1121F33 p4-5)")),
+        (c_hf, P + "1", dict(at=pad_at(u, (-15.025, 12.255), "E"), gnd=P + "2", w=8, max=3.5,
+                             rule="10 uF at VCC pin 1, return into GND pin 2")),
+        (r_cs, P + "13", dict(at=pad_at(u, (3.93, -12.605), "N"), rule="CS pull-up on the pin")),
+        (r_rst, P + "17", dict(at=pad_at(u, (-11.79, -12.605), "N"), rule="RST pull-up on the pin")),
+        (r_io0, P + "14", dict(at=pad_at(u, (0.0, -12.105), "N"), rule="IO0 pull-down on the pin")),
+        (r_io1, P + "18", dict(at=pad_at(u, (-15.72, -12.105), "N"), rule="IO1 pull-down on the pin")),
+    ]
+    cu = [
+        ("zone", P + "1", [(-14.505, 12.895), (-18.905, 12.895), (-18.905, 11.595), (-16.505, 11.595), (-16.505, 8.995), (-14.905, 8.995),
+                           (-14.905, 11.595), (-14.505, 11.595)]),
+        # plane vias inside the capacitor pads and between them (filled and capped): the block takes no room of its own
+        ("via", P + "1", (-17.105, 12.275)), ("via", P + "1", (-18.205, 12.275)), ("via", P + "1", (-15.805, 12.245)),
+        ("via", P + "2", (-16.905, 15.225)), ("via", P + "2", (-18.105, 15.225)),
+        # 10 uF ground: a via in its pad and a top link into GND pin 2
+        ("via", P + "2", (-13.475, 12.255)),
+        ("trk", P + "2", [(-13.475, 12.255), (-13.475, 11.495), (-12.505, 10.525)], 0.4),
+    ]
+    keep = [(u, (-19.005, 11.295, -14.405, 12.995))]
+    for r, pin, x, y_far, y_via in ((r_cs, "13", 3.93, -14.255, -15.3), (r_rst, "17", -11.79, -14.255, -15.3),
+                                    (r_io0, "14", 0.0, -13.125, -14.05), (r_io1, "18", -15.72, -13.125, -14.05)):
+        y_pad = -12.605 if y_far < -14 else -12.105
+        cu += [("trk", P + pin, [(x, -9.85), (x, y_pad)], 0.25),
+               ("trk", f"{r}.1@{u}", [(x, y_far), (x, y_via)], 0.25), ("via", f"{r}.1@{u}", (x, y_via))]
+        keep.append((u, (x - 0.95, -15.75, x + 0.95, -11.3)))
+    return steps, cu, keep
+
+
 MCU_VIA = (0.45, 0.2)     # under-package via of the MCU (diameter, drill): the one number the fan-out is drawn from
 
 
