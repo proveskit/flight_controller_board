@@ -388,7 +388,9 @@ def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=15000
             if not ok_at(li, nx_, ny_, c, w):
                 continue
             ng = g + (1.41421 if k % 2 else 1.0) * G * LCOST[li] + (TURN if d not in (8, k) else 0.0)
-            if tk[li][K(nx_, ny_)] == c:        # beside or on a track of its own net: join it at an end, do not shadow it
+            # beside or on a track of its own net: join it at an end, do not shadow it (not counted in the first 0.8 mm,
+            # where two tracks leave one via or pad side by side and the cost would only buy a dogleg)
+            if tk[li][K(nx_, ny_)] == c and (nx_ - ox) ** 2 + (ny_ - oy) ** 2 > 0.64:
                 ng += SHADOW
             t = (li, ii, jj, k)
             if ng < best.get(t, 1e18):

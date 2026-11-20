@@ -445,18 +445,19 @@ def adc_ads7128(u, c_avdd, c_dvdd, c_decap):
     return steps, cu, [(u, (-0.4, 1.9, 2.3, 4.3)), (u, (1.9, -1.2, 4.3, 1.4))]
 
 
-def rtc_rv3032(u, r_int, r_evi, c_vdd):
+def rtc_rv3032(u, r_int, r_evi, c_vdd=None):
     """RV-3032-C7 (application manual rev 1.3, pin description p10): the INT pull-up and the EVI pull-up (EVI must
     not float) sit on their pins. Frame: pins 1-4 along the south side from west to east at y 0.6, 0.9 mm pitch,
     INT 3 at x 0.45, EVI 4 at x 1.35."""
     P = f"{u}."
-    steps = [(c_vdd, P + "6", dict(at=pad_at(u, (0.45, -1.95), "E"), gnd=P + "5", max=1.6, rule="100 nF at VDD/VSS, straight out from pins 6 and 5")),
-             (r_evi, P + "4", dict(at=pad_at(u, (3.0, 0.6), "N"), rule="EVI must not float: pull-up at the pin (p10)")),
+    steps = [(r_evi, P + "4", dict(at=pad_at(u, (3.0, 0.6), "N"), rule="EVI must not float: pull-up at the pin (p10)")),
              (r_int, P + "3", dict(at=pad_at(u, (1.5, 2.4), "S"), rule="INT pull-up at the pin"))]
-    cu = [("trk", P + "6", [(0.45, -0.6), (0.45, -1.95)], 0.25), ("via", P + "6", (0.45, -1.95)),
-          ("trk", P + "5", [(1.35, -0.6), (1.35, -1.95)], 0.25), ("via", P + "5", (1.41, -1.95)),
-          ("trk", P + "4", [(1.35, 0.6), (3.0, 0.6)], 0.2),
+    cu = [("trk", P + "4", [(1.35, 0.6), (3.0, 0.6)], 0.2),
           ("trk", P + "3", [(0.45, 0.6), (0.45, 1.35), (1.5, 2.4)], 0.2)]
+    if c_vdd:       # the VDD capacitor straight out from pins 6 and 5 (not used yet: see the stage 4 notes)
+        steps.insert(0, (c_vdd, P + "6", dict(at=pad_at(u, (0.45, -1.95), "E"), gnd=P + "5", max=1.6, rule="100 nF at VDD/VSS, straight out from pins 6 and 5")))
+        cu += [("trk", P + "6", [(0.45, -0.6), (0.45, -1.95)], 0.25), ("via", P + "6", (0.45, -1.95)),
+               ("trk", P + "5", [(1.35, -0.6), (1.35, -1.95)], 0.25), ("via", P + "5", (1.41, -1.95))]
     return steps, cu, []
 
 

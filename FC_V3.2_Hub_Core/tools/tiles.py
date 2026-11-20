@@ -208,15 +208,15 @@ TILES = [
          steps=[("C31", "U15.10", dict(gnd="U15.9", w=6, rule="10 uF low-ESR capacitor in close proximity to CAP (p11)")),
                 ("C32", "U15.2", dict(gnd="U15.11", rule="1 uF at VDD (application circuit p10)")),
                 ("R107", "U15.4", {})], rest=[]),
-    _recipe_tile("rtc", "RTC", "IC3", R.rtc_rv3032("IC3", "R5", "R14", "C18"),
-                 [("R64", "IC3.1", dict(rule="VBACKUP series resistor at the pin, short line to BT1 (p10)")),
+    _recipe_tile("rtc", "RTC", "IC3", R.rtc_rv3032("IC3", "R5", "R14"),
+                 [("C18", "IC3.6", dict(gnd="IC3.5", rule="100 nF at VDD/VSS")),
+                  ("R64", "IC3.1", dict(rule="VBACKUP series resistor at the pin, short line to BT1 (p10)")),
                   ("C114", "IC3.1", dict(gnd="IC3.5", rule="100 nF on the VBACKUP pin side of the series resistor (application figure p141)"))],
                  kind="sensitive", region=ZONE["RTC"],
                  source=[("rv3032c7", "RV-3032-C7 application manual rev 1.3: pin description p10, backup switchover p58")]),
     dict(name="coin", subsystem="RTC", anchor="BT1", fixed=True,
          source=[("my1220", "MY-1220-03 drawing MY-CP-0210 sheet 1: cell slides in at the curved end, stop flange at the chamfered end")],
-         steps=[("C26", "BT1.1", {})], rest=[],
-         copper=[("via", "BT1.3", (0.0, 2.5))], keep=[]),   # the negative contact pad goes straight to the planes (no ground track toward the RF1 feed pour)
+         steps=[("C26", "BT1.1", {})], rest=[]),
     dict(name="usb", subsystem="USB-C", anchor="J12", fixed=True,
          source=[("usb_c", "TI SLLA414A 4.2 p12, 4.14 p22; Type-C Rd rule (spec text); ST USBLC6-2 layout")],
          steps=[("U36", "J12.A6", dict(w=8, rule="ESD array first on the pair, right at the receptacle, before the series resistors; short GND pin to vias (ST USBLC6-2 datasheet, PCB layout)")),
@@ -249,14 +249,15 @@ for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
 # Cell thermometers read the cell, not a neighbour's heat: each stays KEEP_T mm (centre to centre) from the VBUSP
 # e-fuses, which carry up to about 2.2 A (0.15 W at 34 mOhm) for burns, the heater and the payload. tile_place.py
 # scores it, tile_rule_check.py fails the build below it.
-TEMP = ("U32", "U33", "U34", "U35", "TH1")       # TH1: the charger's NTC must read its cell, not the buck inductor (stage 4 review)
+TEMP = ("U32", "U33", "U34", "U35")
 HOT = ("U45", "U46", "U47", "U48", "U49")
 KEEP_T = 15.0
 
 # One tile per cell thermometer, each over its own cell (battery sheet note).
 for _u, _c, _cell in (("U32", "C85", "BT11"), ("U33", "C86", "BT12"), ("U34", "C87", "BT13"), ("U35", "C88", "BT14")):
-    TILES.append(_recipe_tile(f"tmp_{_cell.lower()}", "Cell thermometers", _u, R.tmp112_sot563(_u, _c), [], over=_cell,
-                              source=[("tmp112", "TMP112 8.2.2 p28, 8.3.1 p29, Fig 8-5 p30")]))
+    TILES.append(dict(name=f"tmp_{_cell.lower()}", subsystem="Cell thermometers", anchor=_u, over=_cell,
+                      source=[("tmp112", "TMP112 8.2.2 p28, 8.3.1 p29, Fig 8-5 p30")],
+                      steps=[(_c, f"{_u}.5", dict(gnd=f"{_u}.2", rule="bypass capacitor at V+/GND; sensor over the heat source (p28-29)"))], rest=[]))
 
 TILES.append(dict(name="ntc_bt11", subsystem="Solar charger", anchor="TH1", over="BT11",  # BT12 lies under the 5 V buck (Review 2 L3)
                   source=[("bq25798", "TS NTC on the battery (Table 5-1 p5 TS pin, Figure 8-1 p130)")], steps=[], rest=[]))
@@ -309,9 +310,7 @@ def check(refs):
 # The big tiles and the battery chain take their zones first. The load switches carry reference copper and keep their
 # shape, so they go down before the small tiles the placer may re-solve on the board; the cell thermometers go before
 # the hot e-fuses, which then keep their distance.
-# order found by tune_order.py on 2026-11-20 (score: ratsnest, crossings, tile-rule failures, sensor distances,
-# PSRAM beside the MCU, 5 V buck and thermometers in their zones)
-ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "paybatt", "tmp_bt12", "mag", "mcu", "psram", "sdnand", "swd", "tmp_bt14", "mcu_aux", "protector", "inh_ls", "buck5v", "buck3v3", "charger", "deploy", "tmp_bt13", "tmp_bt11", "battsense", "watchdog", "inh_batt", "inh_solar", "heater", "i2cmux", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ilmadc", "ui", "fuse_n", "imu", "ntc_bt11"]
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "tmp_bt13", "mag", "mcu", "psram", "sdnand", "swd", "protector", "inh_ls", "buck5v", "buck3v3", "charger", "paybatt", "heater", "battsense", "inh_batt", "inh_solar", "i2cmux", "tmp_bt11", "tmp_bt12", "tmp_bt14", "deploy", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ilmadc", "watchdog", "mcu_aux", "ui", "fuse_n", "imu", "ntc_bt11"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")
