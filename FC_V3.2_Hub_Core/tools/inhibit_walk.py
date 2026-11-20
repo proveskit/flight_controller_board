@@ -199,5 +199,47 @@ for name, closed, prot, sources, want, *fault in cases + faults:
     print(f"{name:34s} {prot:8s} {'+'.join(sources):11s} " + " ".join(
         f"{'PATH' if got[p] else 'blocked':>{w}s}" for p, w in zip(PATHS, (9, 7, 7, 10)))
         + f" {show(s2c):>14s} {show(c2s):>14s}  {'ok' if good else 'FAIL'}")
+
+
+# --- load switches (option A): the burn path needs ARM and FIREx, the heater stands alone, PAYLOAD_BATT blocks ---
+# TPS259570 (SLVSE57C): one N-FET, IN -> OUT when EN is high; off, its body diode still conducts OUT -> IN.
+# TPS259470A (SLVSFC9C p1): back-to-back FETs, IN -> OUT when EN is high, nothing back.
+EFUSE = {"TPS259570": ("3", "5", "2", True), "TPS259470A": ("5", "6", "1", False)}   # IN, OUT, EN, body diode
+EN = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ENABLE_Heater", "PAYLOAD_BATT_ENABLE")
+
+
+def efuse_edges(on):
+    e = []
+    for ref, v in val.items():
+        k = next((k for k in EFUSE if v.startswith(k)), None)
+        if k:
+            i, o, en, diode = EFUSE[k]
+            a, b = pinnet[(ref, i)], pinnet[(ref, o)]
+            if pinnet[(ref, en)] in on:
+                e.append((a, b, ref, 0.0, "active"))
+            elif diode:
+                e.append((b, a, ref + " body diode", 0.0, "active"))
+    return e
+
+
+print(f"\n{'inhibits':12s} {'enables high':52s} {'DEPLOY1':>8s} {'DEPLOY2':>8s} {'heater':>7s} {'pay->bus':>9s}  result")
+for sw, closed in (("all closed", ALL), ("J8 open", ALL - {"J8"})):
+    base = settle(closed, ("battery",), "normal")
+    for mask in range(1 << len(EN)):
+        on = {n for k, n in enumerate(EN) if mask >> k & 1}
+        e = base + efuse_edges(on)
+        bus = reach(e, SOURCE["battery"][0], "VBUSP") and reach(e, "GND", SOURCE["battery"][1])
+        got = (bus and reach(e, "VBUSP", "DEPLOY1"), bus and reach(e, "VBUSP", "DEPLOY2"),
+               bus and reach(e, "VBUSP", "Heater Output"), reach(base + efuse_edges(on), "PAYLOAD_BATT", "VBUSP")
+               and "PAYLOAD_BATT_ENABLE" not in on)
+        arm = "FIRE_DEPLOY1_A" in on
+        want = (bus and arm and "FIRE_DEPLOY1_B" in on, bus and arm and "FIRE_DEPLOY2_B" in on,
+                bus and "ENABLE_Heater" in on, False)
+        good = got == want
+        ok &= good
+        if not good or mask in (0, 1, 2, 3, 5, 7, 8, 16, (1 << len(EN)) - 1):
+            print(f"{sw:12s} {' '.join(n for n in EN if n in on) or '-':52s} " + " ".join(
+                f"{'PATH' if g else 'blocked':>{w}s}" for g, w in zip(got, (8, 8, 7, 9))) + f"  {'ok' if good else 'FAIL'}")
+print(f"burn walk: 2 inhibit states x {1 << len(EN)} enable states checked")
 print("INHIBITS OK" if ok else "INHIBITS FAIL")
 sys.exit(0 if ok else 1)

@@ -41,6 +41,9 @@ MAP = {
     # spares on test points: FDCAN1 for a future Hamilton CAN transceiver, two flexible pins
     "FDCAN1_RX": ("PB8", "FDCAN1_RX"), "FDCAN1_TX": ("PB9", "FDCAN1_TX"),
     "SPARE_PA4": ("PA4", "GPIO_IN"), "~{CHG_INT}": ("PB10", "EXTI"),   # BQ25798 INT (charger cut-over)
+    # load switch option A: e-fuse current monitors on ADC1 and the wired-OR e-fuse fault line
+    "ILM_ARM": ("PA2", "ADC1_IN7"), "ILM_HEATER": ("PC2", "ADC1_IN3"), "ILM_PAYBATT": ("PC3", "ADC1_IN4"),
+    "~{EFUSE_FLT}": ("PD3", "EXTI"),
 }
 FIXED = {"PH0-OSC_IN (PH0)": "HSE_IN", "PH1-OSC_OUT (PH1)": "HSE_OUT", "PC14-OSC32_IN (PC14)": "LSE_IN",
          "PC15-OSC32_OUT (PC15)": "LSE_OUT"}
