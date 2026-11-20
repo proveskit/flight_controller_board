@@ -130,6 +130,18 @@ for net in ("/RF1_ANT", "/RF2_ANT"):
         fails.append(f"{net}: foreign copper in the corridor: {sorted(foreign)[:6]}")
     if void:
         fails.append(f"{net}: L2 ground missing under {void * 0.1:.1f} mm of the feed")
+# the feed ground pours (recipe:radio, GND, F.Cu) stay whole: no pad of another net may reach into a pour's outline,
+# where the fill would be notched around it (stage 4 round 2: L4's pad took 0.11 mm2 out of the RF2 pour)
+for z in b.Zones():
+    if z.GetZoneName() == "recipe:radio" and z.GetNetname() == "GND" and z.IsOnLayer(pcbnew.F_Cu):
+        zb = z.GetBoundingBox()
+        for f in b.GetFootprints():
+            for p in f.Pads():
+                if p.GetNetname() in ("GND", "/RF1_ANT", "/RF2_ANT") or not p.IsOnLayer(pcbnew.F_Cu) or not p.GetNetname():
+                    continue
+                pb = p.GetBoundingBox()
+                if pb.GetLeft() < zb.GetRight() and pb.GetRight() > zb.GetLeft() and pb.GetTop() < zb.GetBottom() and pb.GetBottom() > zb.GetTop():
+                    fails.append(f"feed ground pour at ({mm(zb.GetCenter().x):.1f}, {mm(zb.GetCenter().y):.1f}): pad {f.GetReference()}.{p.GetNumber()} ({p.GetNetname()}) reaches into it")
 for x in fails:
     print("FAIL", x)
 print(f"rf feed check: {len(fails)} failures")

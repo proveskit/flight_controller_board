@@ -409,7 +409,7 @@ def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
     # and GND pin 8 or 11 joins it, and a via fence to L2 along both sides, 0.8 mm from the centre line at
     # 1.5 mm pitch (a twentieth of a wavelength at 2.4 GHz in FR-4 is about 3.4 mm). m = +1: RF2 (pin 9), -1: RF1.
     for m in (1, -1):
-        cu.append(("zone", P + "2", [(11.0, 9.695 * m), (26.495, 9.695 * m), (26.495, 14.345 * m), (11.0, 14.345 * m)]))
+        cu.append(("zone", P + "2", [(11.6, 9.695 * m), (26.495, 9.695 * m), (26.495, 14.345 * m), (11.6, 14.345 * m)]))
         for x, y in ((20.095, 12.88), (18.595, 12.88), (17.095, 12.88), (20.095, 11.28), (18.595, 11.28), (17.095, 11.28),
                      (15.645, 12.145), (14.195, 11.395)):
             cu.append(("via", P + "2", (x, y * m)))

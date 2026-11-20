@@ -30,7 +30,7 @@ def evaluate(order, board, netlist, tdir, work):
     wt = os.path.join(work, "tiles")
     shutil.rmtree(wt, ignore_errors=True)
     shutil.copytree(tdir, wt)
-    env = dict(os.environ, TILE_ORDER=",".join(order), CARDEDGE="1", CARD_SLOT=os.environ.get("CARD_SLOT", "HSEC8"))
+    env = dict(os.environ, PYTHONHASHSEED="0", TILE_ORDER=",".join(order), CARDEDGE="1", CARD_SLOT=os.environ.get("CARD_SLOT", "HSEC8"))
     log = subprocess.run([PY, os.path.join(T, "place_cardedge.py"), wb, netlist], env=env, capture_output=True, text=True).stdout
     rats = subprocess.run([PY, os.path.join(T, "ratsnest.py"), wb], capture_output=True, text=True).stdout
     m = re.search(r"ratsnest (\d+) mm.*crossings (\d+)", rats)

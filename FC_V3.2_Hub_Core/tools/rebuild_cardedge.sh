@@ -1,6 +1,7 @@
 #!/bin/sh
 # rebuild_cardedge.sh <heritage.kicad_pcb>: netlist -> board with notched tongues -> card-edge placement
 set -e
+export PYTHONHASHSEED=0      # set and dict-of-set iteration order is otherwise random per run: same inputs, different board
 K=${KV:-$HOME/hub-core-evidence/tools/scripts/kv.py}
 PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 T=$(dirname "$0")
