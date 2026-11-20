@@ -29,7 +29,9 @@ def gap(A, B):
 
 
 sw = [p.GetBoundingBox() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] in ("SW1", "SW2", "3v3SW", "5vSW")]
-rows = [("U15 to solar FETs", min(gap(boxes("U15"), boxes(q)) for q in ("Q4", "Q39", "Q40")), 10.0, 400),
+# U15 is the coarse backup magnetometer (decision 2026-11-20; a clean one goes on a face board): its distance to the
+# solar FETs is a preference with a small weight, not something that should decide the placement
+rows = [("U15 to solar FETs", min(gap(boxes("U15"), boxes(q)) for q in ("Q4", "Q39", "Q40")), 10.0, 60),
         ("TH1 to inductors", min(gap(boxes("TH1"), boxes(q)) for q in ("L1", "L4", "L5")), 8.0, 300),
         ("thermometers to fuses", min(gap(boxes(u), boxes(f)) for u in ("U32", "U33", "U34", "U35") for f in ("F1", "F2", "F3", "F4", "F5")), 6.0, 300),
         ("C138 to switch nodes", gap(boxes("C138"), sw), 5.0, 300),

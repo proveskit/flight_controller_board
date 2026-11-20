@@ -54,9 +54,16 @@ def evaluate(order, board, netlist, tdir, work):
     sens = subprocess.run([PY, os.path.join(T, "sensor_place_check.py"), wb], capture_output=True, text=True).stdout
     m2 = re.search(r"penalty (\d+)", sens)
     pen = int(m2.group(1)) if m2 else 2000
-    offzone = len(re.findall(r"OUT OF ZONE tile (tmp_|buck5v)", log))     # a thermometer off its cell, or the 5 V buck away from the radio supply pin
+    # the L5 pours have to come out whole on this placement: lay the reference copper and plan the pours as the build does
+    subprocess.run([PY, os.path.join(T, "route_recipes.py"), wb], capture_output=True, text=True, env=env)
+    l5 = subprocess.run([PY, os.path.join(T, "layer_plan.py"), wb], capture_output=True, text=True, env=env).stdout
+    split = sum(int(n) - 1 for n in re.findall(r"^L5 [^:]+: (\d+) pieces", l5, re.M)) + len(re.findall(r"no corridor", l5))
+    if not re.search(r"^L5 ", l5, re.M):
+        split = 3
+    reshaped = len(re.findall(r"ADAPTED tile (charger|buck5v|buck3v3|deploy|heater|paybatt|fsw\w+|radio|mcu)\b", log))   # a drawn layout must keep its shape
+    offzone = len(re.findall(r"OUT OF ZONE tile (tmp_|buck5v)", log)) + split + reshaped     # a thermometer off its cell, or the 5 V buck away from the radio supply pin
     return length + cross + sprawl + 3000 * lost + 2000 * nfail + pen + 3000 * offzone, \
-        f"ratsnest {length} crossings {cross} adapted {len(adapted)} unplaced {lost} rule fails {nfail} sensor penalty {pen}"
+        f"ratsnest {length} crossings {cross} adapted {len(adapted)} unplaced {lost} rule fails {nfail} sensor penalty {pen} L5 extra pieces {split} reshaped {reshaped}"
 
 
 def main():
