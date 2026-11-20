@@ -49,6 +49,13 @@ STAGES = {"power": ["buck3v3", "buck5v", "charger", "deploy", "heater", "paybatt
           "mcu": ["mcu", "mcu_aux", "psram", "sdnand"],
           "radio": ["radio"],
           "sensors": ["i2cmux", "imu", "mag", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "rtc", "coin", "qwiic", "ilmadc"]}
+# Stages that route named nets across the whole board (connector stage): net short name -> track width, mm. The 2 A
+# outputs and the battery path run at 1.5 mm (stage 1 review: F.Cu or 1.5 mm and wider) and change layer on three
+# vias (MULTI_VIA); face power and USB at 0.5 mm; VSOLAR collects six faces at 0.8 mm.
+STAGE_NETS = {"outputs": {"VSOLAR": 0.8, "VSOLAR_INH": 1.5, "DEPLOY1": 1.5, "DEPLOY2": 1.5, "Heater Output": 1.5, "PAYLOAD_BATT": 1.5,
+                          "PACK_RAW": 1.5, "B-": 1.5, "PACK-": 1.5, "Dir_Chrg_In": 1.0, "PAYLOAD_PWR": 0.5, "VBUS": 0.5,
+                          "F0_PWR": 0.5, "F1_PWR": 0.5, "F2_PWR": 0.5, "F3_PWR": 0.5, "F4_PWR": 0.5, "F5_PWR": 0.5}}
+MULTI_VIA = {"VSOLAR_INH", "DEPLOY1", "DEPLOY2", "Heater Output", "PAYLOAD_BATT", "PACK_RAW", "B-", "PACK-"}
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
 PCB, STAGE = sys.argv[1], sys.argv[2]
@@ -427,6 +434,18 @@ def lay(c, path, w):
         li, x, y = path[k]
         if path[k + 1][0] != li:
             add_via(c, x, y)
+            if STAGE in STAGE_NETS and name_of[c].split("/")[-1] in MULTI_VIA:      # only in a net stage: earlier stages stay as they were
+                # a 2 A net changes layer on three vias: two more along the run it continues on, 0.9 and 1.8 mm on,
+                # with the track of the layer it leaves carried over them
+                lj, extra = path[k + 1][0], []
+                for step in (9, 18):
+                    m2 = k + 1 + step
+                    if m2 < len(path) and all(q[0] == lj for q in path[k + 1:m2 + 1]) and via_ok(path[m2][1], path[m2][2], c):
+                        extra.append(m2)
+                for m2 in extra:
+                    add_via(c, path[m2][1], path[m2][2])
+                if extra:
+                    lay(c, [(li, q[1], q[2]) for q in path[k + 1:extra[-1] + 1]], w)
             k += 1
             continue
         m = k + 1
@@ -778,7 +797,7 @@ if os.environ.get("MAZE_MAP"):           # debug: ASCII centreline map around RE
     sys.exit(0)
 # --- the stage ---
 GNDC = ncode("GND")
-STEPS = [(ref, target, opt) for t in T.TILES if t["name"] in STAGES[STAGE] for ref, target, opt in t["steps"]]
+STEPS = [(ref, target, opt) for t in T.TILES if t["name"] in STAGES.get(STAGE, ()) for ref, target, opt in t["steps"]]
 HOT = ("input", "vin", "regn", "vbus", "pmid", "sys", "bat ", "bulk", "output capacitor", "bypass", "1 uf", "0.1 uf")
 
 
@@ -821,8 +840,13 @@ def strap(ref, gnd_pin):
     return False
 
 
-members = {r for t in T.TILES if t["name"] in STAGES[STAGE] for r in T.members(t)}
-nets = sorted({p.GetNetname() for r in members for p in b.FindFootprintByReference(r).Pads() if p.GetNetname()})
+if STAGE in STAGE_NETS:      # a net stage: every part that carries one of its nets, wherever it stands
+    nets = sorted({p.GetNetname() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] in STAGE_NETS[STAGE]})
+    members = {f.GetReference() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname() in nets}
+    WIDE.update(STAGE_NETS[STAGE])
+else:
+    members = {r for t in T.TILES if t["name"] in STAGES[STAGE] for r in T.members(t)}
+    nets = sorted({p.GetNetname() for r in members for p in b.FindFootprintByReference(r).Pads() if p.GetNetname()})
 done, failed = 0, []
 straps = 0
 RECIPE = {r for t in T.TILES if t.get("copper") for r in T.members(t)}
