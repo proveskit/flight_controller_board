@@ -181,14 +181,9 @@ TILES = [
     _efuse_tile("heater", [("U48", "R184", "R172", "C125", "C137", dict(hi=True))]),
     _recipe_tile("paybatt", "Load switches", "U49", R.efuse_rpw("U49", "R185", "R173", "C126", "C136"), [],
                  source=[("tps25947", "TPS25947 SLVSFC9C 8.4.1-8.4.2 p62-63, Figure 8-22, land pattern p73")]),
-    dict(name="ilmadc", subsystem="Load switches", anchor="U50", kind="sensitive",
-         source=[("ads7128", "ADS7128 SBAS868A 11.1-11.2 p78")],
-         steps=[
-             ("C138", "U50.7", dict(gnd="U50.9", w=5, rule="1 uF in close proximity to AVDD, the reference, no via between (p78)")),
-             ("C139", "U50.10", dict(gnd="U50.9", w=5, rule="1 uF in close proximity to DVDD (p78)")),
-             ("C140", "U50.8", dict(gnd="U50.9", w=4, tol=2.5, rule="1 uF at DECAP (pin table p4)")),   # no distance given
-             ("R186", "U50.10", dict(w=1)),   # ~{EFUSE_FLT} pull-up, +3V3 side
-         ], rest=[]),
+    _recipe_tile("ilmadc", "Load switches", "U50", R.adc_ads7128("U50", "C138", "C139", "C140"),
+                 [("R186", "U50.10", dict(w=1))],   # ~{EFUSE_FLT} pull-up, +3V3 side
+                 kind="sensitive", source=[("ads7128", "ADS7128 SBAS868A 11.1-11.2 p78")]),
     dict(name="watchdog", subsystem="Watchdog", anchor="U1",
          source=[("tlv1704", "TLV170x 11.1-11.2 Fig 22 p15")],
          steps=[
@@ -213,13 +208,12 @@ TILES = [
          steps=[("C31", "U15.10", dict(gnd="U15.9", w=6, rule="10 uF low-ESR capacitor in close proximity to CAP (p11)")),
                 ("C32", "U15.2", dict(gnd="U15.11", rule="1 uF at VDD (application circuit p10)")),
                 ("R107", "U15.4", {})], rest=[]),
-    dict(name="rtc", subsystem="RTC", anchor="IC3", kind="sensitive", region=ZONE["RTC"],
-         source=[("rv3032c7", "RV-3032-C7 application manual rev 1.3: pin description p10, backup switchover p58")],
-         steps=[("C18", "IC3.6", dict(gnd="IC3.5", rule="100 nF at VDD/VSS")),
-                ("R64", "IC3.1", dict(rule="VBACKUP series resistor at the pin, short line to BT1 (p10)")),
-                ("C114", "IC3.1", dict(gnd="IC3.5", rule="100 nF on the VBACKUP pin side of the series resistor (application figure p141)")),
-                ("R5", "IC3.3", {}), ("R14", "IC3.4", dict(rule="EVI must not float: pull-up at the pin (p10)")),
-                ], rest=[]),
+    _recipe_tile("rtc", "RTC", "IC3", R.rtc_rv3032("IC3", "R5", "R14"),
+                 [("C18", "IC3.6", dict(gnd="IC3.5", rule="100 nF at VDD/VSS")),
+                  ("R64", "IC3.1", dict(rule="VBACKUP series resistor at the pin, short line to BT1 (p10)")),
+                  ("C114", "IC3.1", dict(gnd="IC3.5", rule="100 nF on the VBACKUP pin side of the series resistor (application figure p141)"))],
+                 kind="sensitive", region=ZONE["RTC"],
+                 source=[("rv3032c7", "RV-3032-C7 application manual rev 1.3: pin description p10, backup switchover p58")]),
     dict(name="coin", subsystem="RTC", anchor="BT1", fixed=True,
          source=[("my1220", "MY-1220-03 drawing MY-CP-0210 sheet 1: cell slides in at the curved end, stop flange at the chamfered end")],
          steps=[("C26", "BT1.1", {})], rest=[]),

@@ -418,6 +418,45 @@ def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
     return steps, cu, keep
 
 
+def adc_ads7128(u, c_avdd, c_dvdd, c_decap):
+    """ADS7128 in WQFN-16 3 x 3 (SBAS868A 11.1-11.2 p78; pin table p4). Frame, rotation 0: AIN on the west side
+    and pins 5-6 of the south side, AVDD 7 and DECAP 8 on the south, GND 9, DVDD 10, ADDR 11, ALERT 12 down the
+    east side from south to north, SCL 13 and SDA 14 on the north. AVDD and DECAP capacitors stand straight out
+    south of their pins and the DVDD capacitor straight out east of its pin, each on a direct track with no via
+    between pin and capacitor (p78); supply and ground vias are in the capacitor pads. GND pin 9 runs round the
+    DVDD capacitor into its ground pad. ADDR is strapped to DECAP in the schematic: a static level, so it takes a via beside the pin and
+    an L3 link under the package edge to the via in the DECAP capacitor's pad."""
+    P = f"{u}."
+    steps = [
+        (c_avdd, P + "7", dict(at=pad_at(u, (0.25, 2.7), "S"), gnd=P + "9", w=5, max=1.5, rule="1 uF in close proximity to AVDD, the reference, no via between (p78)")),
+        (c_decap, P + "8", dict(at=pad_at(u, (1.65, 2.7), "S"), gnd=P + "9", w=4, max=2.0, rule="1 uF at DECAP (pin table p4)")),
+        (c_dvdd, P + "10", dict(at=pad_at(u, (2.7, 0.25), "E"), gnd=P + "9", w=5, max=1.5, rule="1 uF in close proximity to DVDD (p78)")),
+    ]
+    cu = [
+        ("trk", P + "7", [(0.25, 1.46), (0.25, 2.7)], 0.25), ("via", P + "7", (0.25, 2.7)), ("via", P + "9", (0.25, 3.66)),
+        ("trk", P + "8", [(0.75, 1.46), (0.75, 1.8), (1.65, 2.7)], 0.2), ("via", P + "8", (1.65, 2.7)), ("via", P + "9", (1.65, 3.66)),
+        ("trk", P + "10", [(1.46, 0.25), (2.7, 0.25)], 0.25), ("via", P + "10", (2.7, 0.25)), ("via", P + "9", (3.66, 0.25)),
+        # GND pin 9 round the DVDD capacitor into that capacitor's ground pad (the gap to the exposed pad is too narrow for a track)
+        ("trk", P + "9", [(1.46, 0.75), (1.95, 0.75), (2.3, 1.1), (3.31, 1.1), (3.66, 0.75), (3.66, 0.5)], 0.25),
+        ("via", P + "17", (0.0, 0.0)),
+        ("trk", P + "11", [(1.46, -0.25), (1.9, -0.25), (2.4, -0.75)], 0.2), ("via", P + "11", (2.4, -0.75)),
+        ("trk", P + "11", [(2.4, -0.75), (1.65, 0.0), (1.65, 2.7)], 0.2, "L3"),
+    ]
+    return steps, cu, [(u, (-0.4, 1.9, 2.3, 4.3)), (u, (1.9, -1.2, 4.3, 1.4))]
+
+
+def rtc_rv3032(u, r_int, r_evi):
+    """RV-3032-C7 (application manual rev 1.3, pin description p10): the INT pull-up and the EVI pull-up (EVI must
+    not float) sit on their pins. Frame: pins 1-4 along the south side from west to east at y 0.6, 0.9 mm pitch,
+    INT 3 at x 0.45, EVI 4 at x 1.35."""
+    P = f"{u}."
+    steps = [(r_evi, P + "4", dict(at=pad_at(u, (3.0, 0.6), "N"), rule="EVI must not float: pull-up at the pin (p10)")),
+             (r_int, P + "3", dict(at=pad_at(u, (1.5, 2.4), "S"), rule="INT pull-up at the pin"))]
+    cu = [("trk", P + "4", [(1.35, 0.6), (3.0, 0.6)], 0.2),
+          ("trk", P + "3", [(0.45, 0.6), (0.45, 1.35), (1.5, 2.4)], 0.2)]
+    return steps, cu, []
+
+
 MCU_VIA = (0.45, 0.2)     # under-package via of the MCU (diameter, drill): the one number the fan-out is drawn from
 
 

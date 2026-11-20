@@ -31,5 +31,8 @@ grep -q "^overflow 0:" /tmp/hubcore_place.log || { grep "^overflow" /tmp/hubcore
 # RF feeds: coplanar gap, via fence, clear corridor, solid L2 (measured)
 $PY $T/rf_feed_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_rf.log || { cat /tmp/hubcore_rf.log; exit 1; }
 cat /tmp/hubcore_rf.log
+# BOM: every capacitor rated at 1.5 x its node voltage or more (ratings read from the JLC part pages)
+$PY $T/bom_cap_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb FC_V3.2_Hub_Core/jlcpcb/project.db 2>/dev/null > /tmp/hubcore_bom.log || { cat /tmp/hubcore_bom.log; exit 1; }
+tail -1 /tmp/hubcore_bom.log
 # every L5 net in one piece holding all of its plane vias
 [ -z "$L5_BAD" ] || { echo "L5 pours are not whole"; exit 1; }
