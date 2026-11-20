@@ -375,8 +375,10 @@ def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
         ("zone", P + "1", [(-14.505, 12.895), (-18.905, 12.895), (-18.905, 11.595), (-16.505, 11.595), (-16.505, 8.995), (-14.905, 8.995),
                            (-14.905, 11.595), (-14.505, 11.595)]),
         # plane vias inside the capacitor pads and between them (filled and capped): the block takes no room of its own
-        ("via", P + "1", (-17.105, 12.275)), ("via", P + "1", (-18.205, 12.275)), ("via", P + "1", (-15.805, 12.245)),
-        ("via", P + "2", (-16.905, 15.225)), ("via", P + "2", (-18.105, 15.225)),
+        # vias of one group stand 1.4 mm apart, so their antipads stay separate holes in the planes they pass
+        ("via", P + "1", (-16.805, 12.275)), ("via", P + "1", (-18.205, 12.275)), ("via", P + "1", (-15.72, 9.85)),     # the third in the pin 1 pad
+        ("via", P + "2", (-16.805, 15.225)), ("via", P + "2", (-18.205, 15.225)),
+        ("via", P + "2", (-11.79, 9.85)),                                # GND pin 2 straight into the planes
         # 10 uF ground: a via in its pad and a top link into GND pin 2
         ("via", P + "2", (-13.475, 12.255)),
         ("trk", P + "2", [(-13.475, 12.255), (-13.475, 11.495), (-12.505, 10.525)], 0.4),
@@ -387,6 +389,8 @@ def radio_lora1121f33(u, c_bulk, c_hf, r_cs, r_rst, r_io0, r_io1):
         y_pad = -12.605 if y_far < -14 else -12.105
         cu += [("trk", P + pin, [(x, -9.85), (x, y_pad)], 0.25),
                ("trk", f"{r}.1@{u}", [(x, y_far), (x, y_via)], 0.25), ("via", f"{r}.1@{u}", (x, y_via))]
+        keep.append((u, (x - 0.95, -15.75, x + 0.95, -11.3)))
+    for x in (7.86, -3.93, -7.86):          # SCK 12, MOSI 15, MISO 16: the same column stays free for their escape via
         keep.append((u, (x - 0.95, -15.75, x + 0.95, -11.3)))
     return steps, cu, keep
 

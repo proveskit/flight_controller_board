@@ -832,6 +832,8 @@ for n in nets:
             continue
         if not on_plane(n, mm(p.GetPosition().x), mm(p.GetPosition().y), new=True):
             continue
+        if any(q.GetDrillSize().x > 0 and q.GetNetname() == n and p.HitTest(q.GetPosition()) for q in p.GetParentFootprint().Pads()):
+            continue                        # the footprint's own via-in-pad holes already tie this pad to the plane
         idx = next(i for i, it in enumerate(items[c]) if it[0] == "pad" and it[2] is p)
         nv = sum(1 for v in tree_of(c, idx) if items[c][v][0] == "via")
         want = 2 if (n == "GND" and (ref in hot or ref.startswith("U"))) else 1
