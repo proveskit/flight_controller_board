@@ -99,7 +99,11 @@ TILES = [
              ("C65", "U18.50", dict(w=1, rule="bulk capacitor on the VDD ring")),
              ("C75", "U18.100", dict(w=1, rule="bulk capacitor on the VDD ring")),
          ],
-         rest=[]),
+         rest=[],
+         # supply pins: VBAT 6; VSS/VDD 10/11, 27/28, 49/50, 74/75 (+ VDDUSB 73), 99/100; VSSA/VREF- 19-20, VREF+/VDDA 21-22
+         copper=R.lqfp100_supply("U18", [(6, 0), (10, -1), (11, 1), ("19-20", -1), ("21-22", 1), (27, -1), (28, 1), (49, -1), (50, 0),
+                                         (74, -1), (75, 0), (99, -1), (100, 0)])[1]),   # the last pin of a side goes straight in:
+         # a step toward the corner would meet the next side's pins; VDDUSB 73 is fed at its capacitor
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
          steps=[("R141", "Q12.1", {}), ("R142", "Q12.3", {})],

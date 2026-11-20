@@ -348,3 +348,38 @@ def charger_bq25798(u, c_pmid, c_sys, c_vbus, c_bt1, c_bt2, r_prog, c_sdrv, r_ce
     ] + [it for x in ba for it in (("trk", P + "27", [(x, 0.9), (x, 2.55)], 0.4), ("via", P + "27", (x, 1.75)), ("via", P + "27", (x, 2.55)))] \
       + [it for x in vb for it in (("trk", P + "27", [(x, 0.85), (x, 2.5)], 0.4), ("via", P + "27", (x, 1.7)), ("via", P + "27", (x, 2.5)))]
     return steps, copper, [(u, (west - 0.1, -6.6, east + 0.1, -2.5)), (u, (-6.6, -2.5, bat_e + 0.1, 4.7)), (u, (-4.1, 4.7, 4.1, 13.0)), (u, (vb_w - 0.2, -1.9, -6.6, 2.95))]
+
+
+def lqfp100_supply(u, plan):
+    """STM32U575 in LQFP-100 (DS13737 5.1.6 p151, AN5373): every supply pin drops to its plane on a via of its own under
+    the package, 1.75 to 1.85 mm inside the pad row, so the planes feed the pins directly and the outside of the row
+    stays free for the decoupling capacitors, the crystals and the signal lanes.
+    plan: (pin, shift) with shift -1, 0 or +1: the via steps 0.45 mm along the row toward lower or higher pin numbers,
+    which keeps two neighbouring supply pins' vias 0.95 mm apart; ("a-b", shift) joins two neighbouring pins of one
+    net on one via. Frame: pin 1 top-left, pins 1-25 down the west side, 26-50 along the south, 51-75 up the east,
+    76-100 along the north; pad row 7.675 mm from the centre, 0.5 mm pitch."""
+    def geo(k):
+        if k <= 25:
+            return (-7.675, -6.0 + 0.5 * (k - 1)), (-1, 0), (0, 1)
+        if k <= 50:
+            return (-6.0 + 0.5 * (k - 26), 7.675), (0, 1), (1, 0)
+        if k <= 75:
+            return (7.675, 6.0 - 0.5 * (k - 51)), (1, 0), (0, -1)
+        return (6.0 - 0.5 * (k - 76), -7.675), (0, -1), (-1, 0)
+    copper = []
+    for pins, shift in plan:
+        ks = [int(x) for x in str(pins).split("-")]
+        if len(ks) == 2:
+            (pa, _, _), (pb, _, _) = geo(ks[0]), geo(ks[1])
+            copper.append(("trk", f"{u}.{ks[0]}", [pa, pb], 0.25))
+        k = ks[-1] if shift > 0 else ks[0]
+        (px, py), n, a = geo(k)
+
+        def at(depth, lat):
+            return (round(px - n[0] * depth + a[0] * lat, 4), round(py - n[1] * depth + a[1] * lat, 4))
+        if shift:
+            pts = [at(0, 0), at(1.0, 0), at(1.45, 0.45 * shift), at(1.85, 0.45 * shift)]
+        else:
+            pts = [at(0, 0), at(1.75, 0)]
+        copper += [("trk", f"{u}.{k}", pts, 0.25), ("via", f"{u}.{k}", pts[-1])]
+    return [], copper, []

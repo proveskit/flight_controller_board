@@ -44,7 +44,8 @@ WIDE = {"VBUSP": 0.8, "VSOLAR": 0.8, "VSOLAR_INH": 0.8, "V_SOLAR_SENSE": 0.8, "R
 VIA_SEP = 1.3        # vias of two different non-GND nets: their plane antipads must not merge into a slot (review B #2, #6)
 NECK_OUT = 0.35      # a wide track leaves a narrow pad on a 0.2 mm stub this far past the pad end, then widens
 STAGES = {"power": ["buck3v3", "buck5v", "charger", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4",
-                    "fsw5", "fswp"]}
+                    "fsw5", "fswp"],
+          "mcu": ["mcu", "mcu_aux", "psram", "sdnand"]}
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
 PCB, STAGE = sys.argv[1], sys.argv[2]
@@ -867,9 +868,10 @@ for n in sorted(nets, key=lambda n_: (n_ in PLANES, n_.split("/")[-1] in WIDE, n
     w = WIDE.get(n.split("/")[-1], 0.2)
     allidx = [i for i, it in enumerate(items[c]) if it[0] == "pad" and it[1] in members]
     leaves = any(r not in members for r, _ in pads_by_net.get(n, []))
-    if leaves and n not in PLANES and n.split("/")[-1] not in WIDE:
-        # a signal that leaves the stage: only join pads that share a tile (EN pull-down, RILM, pull-ups).
-        # A bus that visits four tiles or more (the shared fault line) is left whole for the bulk-signal stage.
+    if n not in PLANES and n.split("/")[-1] not in WIDE:
+        # a signal is only joined among pads that share a tile (EN pull-down, RILM, pull-ups, crystal and its
+        # capacitors); what runs from tile to tile is bulk routing. A bus that visits four tiles or more (the shared
+        # fault line, I2C) is left whole for the bulk-signal stage.
         if len({OWNER.get(r) for r, _ in pads_by_net.get(n, [])}) >= 4:
             continue
         groups = {}
