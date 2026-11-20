@@ -366,7 +366,7 @@ def lqfp100_geo(k):
     return (6.0 - 0.5 * (k - 76), -7.675), (0, -1), (-1, 0)
 
 
-def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1011, c_vdda, c_vref,
+def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1011, c_vbat, c_nrst, c_vdda, c_vref,
                   c_28, c_28b, c_vcap, c_50, c_usb, c_75, c_100, c_100b, via=MCU_VIA):
     """STM32U575 in LQFP-100 (DS13737 5.1.6 p151, 5.3.8 p213-214; AN2867; AN5373). U18 frame, rotation 0.
 
@@ -378,12 +378,13 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
     pin stepping 0.23 mm sideways into its pad; at the two triples (VCAP 48 / VSS 49 / VDD 50 and VDDUSB 73 / VSS
     74 / VDD 75) the first capacitor sits at the pins and the second right behind it. A capacitor beside the row
     blocks the straight lane of its neighbours, and so do the crystal lanes, so those pins and every supply pin
-    drop inward to a via under the package, in two staggered rows 1.3 and 2.3 mm inside the pad row.
+    drop inward to a via under the package (NRST 14 instead leaves outward to its capacitor), in two staggered rows 1.3 and 2.3 mm inside the pad row.
     via: (diameter, drill) of those vias. 0.45 / 0.2 lets any run of neighbours escape; with 0.6 / 0.3 a track no
     longer passes between two vias of the outer row."""
     vd, vdr = via
     P_ = f"{u}."
 
+    # leads start 0.1 mm inside the pad end, not on its edge: a track end exactly on the edge is not reliably "on the pad"
     def P(k, d, t=0.0):          # d mm outward from the pad row centre (negative: under the package), t along the row
         (x, y), n, a = lqfp100_geo(k)
         return (round(x + n[0] * d + a[0] * t, 4), round(y + n[1] * d + a[1] * t, 4))
@@ -398,7 +399,7 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
         for first, last, row0, supply in runs:
             for k in range(first, last + 1):
                 d = -1.3 if (k - first + row0) % 2 == 0 else -2.3
-                cu.append(("trk", f"{P_}{k}", [P(k, -0.8), P(k, d)], 0.2 if k in supply else w_sig))
+                cu.append(("trk", f"{P_}{k}", [P(k, -0.7), P(k, d)], w_sig))
                 cu.append(("via", f"{P_}{k}", P(k, d), vd, vdr))
 
     def pair(k_g, k_v, cap, d=1.625):
@@ -407,8 +408,8 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
         g, v = P(k_g, d, -0.23 * s), P(k_v, d, 0.23 * s)
         steps.append((cap, f"{P_}{k_v}", dict(at=pad_at(u, v, toward(v, g)), gnd=f"{P_}{k_g}", w=6, max=2.0,
                                                rule="100 nF across the VDD/VSS pair, at the pins (DS13737 5.1.6 p151)")))
-        cu.append(("trk", f"{P_}{k_g}", [P(k_g, 0.8), P(k_g, 1.0), P(k_g, 1.23, -0.23 * s), g], 0.25))
-        cu.append(("trk", f"{P_}{k_v}", [P(k_v, 0.8), P(k_v, 1.0), P(k_v, 1.23, 0.23 * s), v], 0.25))
+        cu.append(("trk", f"{P_}{k_g}", [P(k_g, 0.7), P(k_g, 1.0), P(k_g, 1.23, -0.23 * s), g], 0.25))
+        cu.append(("trk", f"{P_}{k_v}", [P(k_v, 0.7), P(k_v, 1.0), P(k_v, 1.23, 0.23 * s), v], 0.25))
         return g, v
 
     def triple(k_o, k_g, k_v, cap1, cap2, rule1):
@@ -417,33 +418,33 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
         s = 1 if k_v > k_g else -1
         o, g = P(k_o, 1.625, -0.46 * s), P(k_g, 1.625)
         steps.append((cap1, f"{P_}{k_o}", dict(at=pad_at(u, o, toward(o, g)), gnd=f"{P_}{k_g}", w=8, max=2.0, rule=rule1)))
-        cu.append(("trk", f"{P_}{k_o}", [P(k_o, 0.8), P(k_o, 0.925), P(k_o, 1.385, -0.46 * s), o], 0.25))
-        cu.append(("trk", f"{P_}{k_g}", [P(k_g, 0.8), g], 0.25))
+        cu.append(("trk", f"{P_}{k_o}", [P(k_o, 0.7), P(k_o, 0.925), P(k_o, 1.385, -0.46 * s), o], 0.25))
+        cu.append(("trk", f"{P_}{k_g}", [P(k_g, 0.7), g], 0.25))
         v, g2 = P(k_v, 2.775, 0.3 * s), P(k_g, 2.775)
         steps.append((cap2, f"{P_}{k_v}", dict(at=pad_at(u, v, toward(v, g2)), gnd=f"{P_}{k_g}", w=6, max=3.2,
                                                 rule="100 nF across the VDD/VSS pair, behind the first capacitor (DS13737 5.1.6 p151)")))
-        cu.append(("trk", f"{P_}{k_v}", [P(k_v, 0.8), P(k_v, 0.925), P(k_v, 1.225, 0.3 * s), v], 0.2))
+        cu.append(("trk", f"{P_}{k_v}", [P(k_v, 0.7), P(k_v, 0.925), P(k_v, 1.225, 0.3 * s), v], 0.25))
         cu.append(("trk", f"{P_}{k_g}", [g, P(k_g, 3.6)], 0.25))
         cu.append(("via", f"{P_}{k_g}", P(k_g, 3.6)))
         cu.append(("trk", f"{P_}{k_v}", [v, P(k_v, 3.3, 0.3 * s), P(k_v, 3.6, 0.6 * s)], 0.25))
         cu.append(("via", f"{P_}{k_v}", P(k_v, 3.6, 0.6 * s)))
 
     # every pin that drops under the package: (first, last, row of the first, supply pins)
-    inward([(1, 7, 0, {6}), (10, 11, 0, {10, 11}), (14, 22, 0, {19, 20, 21, 22}), (26, 29, 0, {27, 28}),
-            (47, 47, 1, ()), (49, 50, 1, {49, 50}), (73, 75, 1, {73, 74, 75}), (99, 99, 0, {99})])
+    inward([(2, 7, 0, {6}), (10, 11, 0, {10, 11}), (15, 22, 1, {19, 20, 21, 22}), (26, 29, 0, {27, 28}),
+            (47, 47, 1, ()), (49, 50, 1, {49, 50}), (73, 75, 1, {73, 74, 75})])     # 99 and 100: their capacitor's vias; an inward via would crowd pin 2's
 
     # --- crystal corner, west side -------------------------------------------------------------------------------
     steps.append((c_1011, P_ + "11", dict(at=pad_at(u, (-9.85, -1.1), "N"), gnd=P_ + "10", w=6, max=2.5,
                                            rule="100 nF across VDD 11 / VSS 10 at the pins, between the two crystal lane pairs (DS13737 5.1.6 p151)")))
-    cu += [("trk", P_ + "11", [(-8.475, -1.0), (-9.85, -1.0), (-9.85, -1.1)], 0.25),
-           ("trk", P_ + "10", [(-8.475, -1.5), (-9.0, -1.5), (-9.56, -2.06), (-9.85, -2.06)], 0.25)]
+    cu += [("trk", P_ + "11", [(-8.375, -1.0), (-9.85, -1.0), (-9.85, -1.1)], 0.25), ("via", P_ + "11", (-9.85, -1.1)),     # in the pad (filled and capped)
+           ("trk", P_ + "10", [(-8.375, -1.5), (-9.0, -1.5), (-9.56, -2.06), (-9.85, -2.06)], 0.25)]
     # LSE: Y3 3215 upright, LSE_OUT pad near (south), LSE_IN pad far (north)
     steps += [(y_lse, P_ + "8", dict(at=pad_at(u, (-11.55, -5.25), "S"), w=6, max=5.0,
                                      rule="LSE crystal as close as possible to OSC32_IN/OUT, top layer, no via (DS13737 p214, AN2867)")),
               (c_lse_out, P_ + "9", dict(at=pad_at(u, (-13.25, -2.75), "W"), w=6, rule="load capacitor at the crystal pad, short return to ground (AN2867)")),
               (c_lse_in, P_ + "8", dict(at=pad_at(u, (-13.25, -5.25), "W"), w=6, rule="load capacitor at the crystal pad"))]
-    cu += [("trk", P_ + "9", [(-8.475, -2.0), (-8.75, -2.0), (-9.5, -2.75), (-11.55, -2.75), (-13.25, -2.75)], 0.2),
-           ("trk", P_ + "8", [(-8.475, -2.5), (-8.6, -2.5), (-11.1, -5.0), (-11.3, -5.0), (-11.55, -5.25), (-13.25, -5.25)], 0.2),
+    cu += [("trk", P_ + "9", [(-8.375, -2.0), (-8.75, -2.0), (-9.5, -2.75), (-11.55, -2.75), (-13.25, -2.75)], 0.2),
+           ("trk", P_ + "8", [(-8.375, -2.5), (-8.6, -2.5), (-11.1, -5.0), (-11.3, -5.0), (-11.55, -5.25), (-13.25, -5.25)], 0.2),
            ("trk", P_ + "10", [(-14.21, -5.25), (-14.21, -2.75)], 0.25),
            ("trk", P_ + "10", [(-14.21, -5.25), (-15.0, -5.25)], 0.25), ("via", P_ + "10", (-15.0, -5.25)),
            ("trk", P_ + "10", [(-14.21, -2.75), (-15.0, -2.75)], 0.25), ("via", P_ + "10", (-15.0, -2.75))]
@@ -452,20 +453,32 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
                                       rule="HSE crystal as close as possible to OSC_IN/OUT, top layer, no via (DS13737 p213, AN2867)")),
               (c_hse_in, P_ + "12", dict(at=pad_at(u, (-14.45, -0.9), "W"), w=6, rule="load capacitor at the crystal pad, short return to ground (AN2867)")),
               (c_hse_out, P_ + "13", dict(at=pad_at(u, (-11.55, 2.9), "W"), w=6, rule="load capacitor at the crystal pad"))]
-    cu += [("trk", P_ + "12", [(-8.475, -0.5), (-8.75, -0.5), (-9.45, 0.2), (-12.6, 0.2), (-13.0, -0.2), (-13.0, -0.9), (-14.45, -0.9)], 0.2),
-           ("trk", P_ + "13", [(-8.475, 0.0), (-8.6, 0.0), (-9.5, 0.9), (-11.3, 0.9), (-11.3, 1.3)], 0.2),
+    cu += [("trk", P_ + "12", [(-8.375, -0.5), (-8.85, -0.5), (-9.55, 0.2), (-12.6, 0.2), (-13.0, -0.2), (-13.0, -0.9), (-14.45, -0.9)], 0.2),
+           ("trk", P_ + "13", [(-8.375, 0.0), (-8.7, 0.0), (-9.6, 0.9), (-11.3, 0.9), (-11.3, 1.3)], 0.2),
            ("trk", P_ + "13", [(-11.55, 2.9), (-11.55, 1.3), (-11.3, 1.3)], 0.2),
            ("trk", P_ + "10", [(-12.51, 2.9), (-12.51, 2.3), (-12.8, 2.01), (-12.8, 1.3), (-13.0, 1.3)], 0.25),
            ("via", P_ + "10", (-13.0, 1.3)), ("via", P_ + "10", (-11.3, -0.9)),      # in the case pads (filled and capped)
            ("trk", P_ + "10", [(-15.41, -0.9), (-16.2, -0.9)], 0.25), ("via", P_ + "10", (-16.2, -0.9))]
     # VSSA/VREF- 19-20, VREF+/VDDA 21-22: 100 nF at the pins, 1 uF beside it
-    steps += [(c_vdda, P_ + "22", dict(at=pad_at(u, (-9.3, 4.23), "N"), gnd=P_ + "19", w=6, max=2.0, rule="VDDA 100 nF at the pins (DS13737 p245)")),
-              (c_vref, P_ + "21", dict(at=pad_at(u, (-10.4, 4.23), "N"), gnd=P_ + "20", w=5, max=3.2, rule="VDDA/VREF+ 1 uF beside the 100 nF (AN5373)"))]
-    cu += [("trk", P_ + "20", [(-8.475, 3.5), (-8.7, 3.5), (-8.93, 3.27), (-9.3, 3.27), (-9.85, 3.27), (-10.4, 3.27)], 0.25),
-           ("trk", P_ + "21", [(-8.475, 4.0), (-8.7, 4.0), (-8.93, 4.23), (-9.3, 4.23), (-10.4, 4.23)], 0.25),
-           ("trk", P_ + "20", [(-9.85, 3.27), (-9.85, 2.55)], 0.25), ("via", P_ + "20", (-9.85, 2.55)),
-           ("trk", P_ + "19", [(-7.675, 3.0), (-7.675, 3.5)], 0.25), ("trk", P_ + "21", [(-7.675, 4.0), (-7.675, 4.5)], 0.25)]
-    keep = [(u, (-16.7, -6.2, -8.6, 4.85))]
+    steps += [(c_vdda, P_ + "22", dict(at=pad_at(u, (-9.3, 4.33), "N"), gnd=P_ + "20", w=6, max=2.0, rule="VDDA 100 nF at the pins (DS13737 p245)")),
+              (c_vref, P_ + "21", dict(at=pad_at(u, (-10.4, 4.33), "N"), gnd=P_ + "20", w=5, max=3.2, rule="VDDA/VREF+ 1 uF beside the 100 nF (AN5373)"))]
+    cu += [("trk", P_ + "20", [(-8.375, 3.5), (-8.7, 3.5), (-8.83, 3.37), (-9.3, 3.37), (-9.85, 3.37), (-10.4, 3.37)], 0.25),
+           ("trk", P_ + "21", [(-8.375, 4.0), (-8.7, 4.0), (-9.03, 4.33), (-9.3, 4.33), (-10.4, 4.33)], 0.25),
+           ("trk", P_ + "20", [(-9.85, 3.37), (-9.85, 2.48)], 0.25), ("via", P_ + "20", (-9.85, 2.48)),
+           ("via", P_ + "21", (-9.3, 4.33))]                    # in the pad: a via beside it would close pin 23's lane
+    # NRST 14: its 100 nF right outside the pin, between the HSE_OUT lane and the VDDA capacitors, ground on their via
+    steps.append((c_nrst, P_ + "14", dict(at=pad_at(u, (-9.3, 1.52), "S"), gnd=P_ + "20", w=6, max=2.5,
+                                          rule="NRST 100 nF capacitor as close as possible to the pin (DS13737 Figure 38 p239)")))
+    cu += [("trk", P_ + "14", [(-8.375, 0.5), (-8.55, 0.5), (-9.05, 1.0), (-9.05, 1.52)], 0.2),
+           ("trk", P_ + "20", [(-9.3, 2.48), (-9.85, 2.48)], 0.25)]
+    # VBAT 6 (tied to +3V3): its 100 nF outside the pin, east of the LSE_IN diagonal
+    steps.append((c_vbat, P_ + "6", dict(at=pad_at(u, (-9.3, -4.25), "N"), gnd=P_ + "10", w=6, max=2.5,
+                                         rule="VBAT 100 nF capacitor at the pin (owner rule; AN5373)")))
+    cu += [("trk", P_ + "6", [(-8.375, -3.5), (-8.6, -3.5), (-9.3, -4.2)], 0.2),
+           ("trk", P_ + "10", [(-9.3, -5.21), (-9.3, -5.95)], 0.25), ("via", P_ + "10", (-9.3, -5.95))]
+    keep = [(u, (-16.7, -6.2, -8.6, 4.85)),
+            # escape lanes of the east pins (51-72 leave outward): 1.6 mm outside the pad row stays free of other tiles
+            (u, (8.6, -4.1, 10.2, 6.2))]
 
     # --- the other supply pins -----------------------------------------------------------------------------------
     g, v = pair(27, 28, c_28)                                   # south-west: 100 nF, then the small bulk capacitor

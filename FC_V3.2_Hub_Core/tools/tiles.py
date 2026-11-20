@@ -21,6 +21,8 @@ Per tile:
   copper     locked reference copper in a part's own frame, and keep, the boxes it needs free (recipes.py).
              A step with at= is a part of that reference layout: its position is fixed, not solved.
   over       cell (BT11..BT14) the tile must sit over.
+  rule_area  (name, part): route_recipes.py draws a rule area of that name on the part's courtyard, for a design
+             rule scoped with enclosedByArea (the fine-pitch escape under the MCU).
 """
 
 # The rules cite datasheets/rules.json. "text" marks a datasheet that could not be downloaded: the rule is
@@ -75,12 +77,10 @@ def _efuse_tile(name, units, copper=(), keep=()):
 TILES = [
     _recipe_tile("mcu", "MCU", "U18",
                  R.mcu_stm32u575("U18", y_lse="Y3", c_lse_in="C91", c_lse_out="C92", y_hse="Y2", c_hse_in="C89", c_hse_out="C90",
-                                 c_1011="C71", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
+                                 c_1011="C71", c_vbat="C2", c_nrst="C94", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
                                  c_usb="C78", c_75="C74", c_100="C76", c_100b="C75"),
-                 [("C2", "U18.6", dict(rule="VBAT 100 nF near the pin; VBAT is tied to +3V3 and fed from the plane under the package")),
-                  ("C94", "U18.14", dict(rule="NRST capacitor near the pin (DS13737 p239); NRST leaves through its via under the package")),
-                  ("R1", "U18.14", {})],
-                 halo=0.4, region=ZONE["C"],
+                 [("R1", "U18.14", {})],
+                 halo=0.4, region=ZONE["C"], rule_area=("mcu_escape", "U18"),
                  source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],

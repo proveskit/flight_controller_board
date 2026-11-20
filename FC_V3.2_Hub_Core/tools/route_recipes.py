@@ -23,7 +23,8 @@ VIA_D, VIA_DR = 0.6, 0.3
 removed_t = [t for t in b.GetTracks() if t.IsLocked()]      # kept referenced, like the zones below
 for t in removed_t:
     b.Remove(t)
-removed = [z for z in b.Zones() if z.GetZoneName().startswith("recipe:")]   # kept referenced: see layer_plan.py
+AREAS = {t["rule_area"][0]: t["rule_area"][1] for t in T.TILES if t.get("rule_area")}
+removed = [z for z in b.Zones() if z.GetZoneName().startswith("recipe:") or z.GetZoneName() in AREAS]   # kept referenced: see layer_plan.py
 for z in removed:
     b.Remove(z)
 fps = {f.GetReference(): f for f in b.GetFootprints()}
@@ -93,6 +94,22 @@ for t in T.TILES:
                 o.Append(MM(x), MM(y))
             b.Add(z)
             n_zone += 1
+for name, ref in AREAS.items():      # a rule area on the part's courtyard: the scope of a design rule (enclosedByArea)
+    bb = fps[ref].GetCourtyard(pcbnew.F_CrtYd).BBox()
+    z = pcbnew.ZONE(b)
+    z.SetIsRuleArea(True)
+    z.SetZoneName(name)
+    ls = pcbnew.LSET()
+    for layer in (pcbnew.F_Cu, pcbnew.In1_Cu, pcbnew.In2_Cu, pcbnew.In3_Cu, pcbnew.In4_Cu, pcbnew.B_Cu):
+        ls.AddLayer(layer)
+    z.SetLayerSet(ls)
+    for f in ("SetDoNotAllowTracks", "SetDoNotAllowVias", "SetDoNotAllowPads", "SetDoNotAllowFootprints", "SetDoNotAllowZoneFills"):
+        getattr(z, f)(False)
+    o = z.Outline()
+    o.NewOutline()
+    for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()), (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom())):
+        o.Append(x, y)
+    b.Add(z)
 # a scripted track end or via that lands on a pad of another net is a drawing error (KiCad would quietly rename it)
 allpads = [(p, p.GetNetname()) for f in b.GetFootprints() for p in f.Pads() if p.GetNumber()]   # paste-only apertures have no number
 for t in b.GetTracks():
@@ -103,7 +120,7 @@ for t in b.GetTracks():
         for p, pn in allpads:
             if pn != t.GetNetname() and (t.GetClass() == "PCB_VIA" or p.IsOnLayer(t.GetLayer())) and p.HitTest(q):
                 bad.append(f"{t.GetNetname()} copper at ({mm(q.x):.2f}, {mm(q.y):.2f}) lands on {p.GetParentFootprint().GetReference()}.{p.GetNumber()} ({pn})")
-pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+pcbnew.ZONE_FILLER(b).Fill([z for z in b.Zones() if not z.GetIsRuleArea()])
 b.Save(PCB)
 print(f"reference copper: {n_trk} segments, {n_via} vias, {n_zone} zones, all locked; {len(bad)} drawing errors")
 for x in bad:

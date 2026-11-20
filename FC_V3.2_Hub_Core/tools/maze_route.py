@@ -421,6 +421,10 @@ def lay(c, path, w):
         while m + 1 < len(path) and path[m + 1][0] == li and (round((path[m + 1][1] - path[m][1]) / G), round((path[m + 1][2] - path[m][2]) / G)) == d:
             m += 1
         a, e = (x, y), (path[m][1], path[m][2])
+        qa, qe = pcbnew.VECTOR2I(MM(a[0]), MM(a[1])), pcbnew.VECTOR2I(MM(e[0]), MM(e[1]))
+        if any(it[0] == "pad" and it[2].IsOnLayer(LAYERS[li]) and it[2].HitTest(qa) and it[2].HitTest(qe) for it in items[c]):
+            k = m           # both ends in one pad: the segment adds nothing but a stub that can stick out of the pad
+            continue
         tr = pcbnew.PCB_TRACK(b)
         tr.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1])))
         tr.SetEnd(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))

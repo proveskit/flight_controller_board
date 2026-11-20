@@ -81,6 +81,22 @@ def inside(q, box, m=0.0):
     return box[0] - m <= q[0] <= box[2] + m and box[1] - m <= q[1] <= box[3] + m
 
 
+HOLES = [(mm(p.GetPosition().x), mm(p.GetPosition().y), short(p.GetNetname())) for f in b.GetFootprints() for p in f.Pads() if p.GetDrillSize().x > 0] + \
+    [(mm(t.GetPosition().x), mm(t.GetPosition().y), short(t.GetNetname())) for t in b.GetTracks() if t.GetClass() == "PCB_VIA"]
+
+
+def walled(net, q, r):
+    """Two pads do not share an island across a row of other nets' drilled pads or vias: the fill between them would be cut."""
+    (ax, ay), (cx, cy) = q, r
+    L2 = (cx - ax) ** 2 + (cy - ay) ** 2 or 1e-9
+    n = 0
+    for x, y, hn in HOLES:
+        if hn != net:
+            t = max(0.0, min(1.0, ((x - ax) * (cx - ax) + (y - ay) * (cy - ay)) / L2))
+            n += math.hypot(x - ax - t * (cx - ax), y - ay - t * (cy - ay)) < 0.9
+    return n >= 2
+
+
 CELL = 0.5
 NXC, NYC = int((X1 - X0) / CELL) + 1, int((Y1 - Y0) / CELL) + 1
 taken = []          # boxes of island nets already poured: a later net's corridor may not cross them
@@ -100,6 +116,16 @@ def corridor(net, hw, a, c):
                 for i in range(max(0, i0 - r), min(NXC, i0 + r + 1)):
                     for j in range(max(0, j0 - r), min(NYC, j0 + r + 1)):
                         cost[j * NXC + i] += w
+    # a drilled pad or via of any other net is a hole in the pour: one is harmless in a corridor, a row of them (a cell
+    # holder, a header) cuts it, so every hole the corridor would swallow adds cost and a row becomes a wall
+    rh = int((hw + 0.5) / CELL) + 1
+    for x, y, hn in HOLES:
+        if hn == net:
+            continue
+        i0, j0 = int((x - X0) / CELL), int((y - Y0) / CELL)
+        for i in range(max(0, i0 - rh), min(NXC, i0 + rh + 1)):
+            for j in range(max(0, j0 - rh), min(NYC, j0 + rh + 1)):
+                cost[j * NXC + i] += 8.0
     for bx in taken:
         for i in range(max(0, int((bx[0] - hw - 0.5 - X0) / CELL)), min(NXC, int((bx[2] + hw + 0.5 - X0) / CELL) + 2)):
             for j in range(max(0, int((bx[1] - hw - 0.5 - Y0) / CELL)), min(NYC, int((bx[3] + hw + 0.5 - Y0) / CELL) + 2)):
@@ -169,7 +195,7 @@ if not CHECK:
         pts = [q for q in access.get(net, []) + smd.get(net, []) if q not in lone]
         groups = []
         for q in pts:                                       # single-linkage clusters
-            near = [g for g in groups if any(math.dist(q, r) < LINK for r in g)]
+            near = [g for g in groups if any(math.dist(q, r) < LINK and not walled(net, q, r) for r in g)]
             merged = [q] + [r for g in near for r in g]
             groups = [g for g in groups if g not in near] + [merged]
         groups.sort(key=lambda g: (min(x for x, _ in g), min(y for _, y in g)))
