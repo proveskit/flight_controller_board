@@ -94,8 +94,8 @@ def tile_views(rec):
 
 def keep_mm(ek, kind):
     """Keep-away between an emitter (L inductor, I high-current part, H hot e-fuse) and a victim, mm."""
-    if kind == "temp":
-        return T.KEEP_T if ek == "H" else 0.0
+    if kind == "temp":       # an e-fuse, an inductor or a fuse beside a thermometer heats it (stage 4 review: TH1 at L4, U34 at F4)
+        return T.KEEP_T if ek == "H" else 8.0 if ek == "L" else 6.0 if ek == "I" else 0.0
     return KEEP[kind] if ek == "L" else KEEP_I if kind == "mag" and ek == "I" else 0.0
 
 

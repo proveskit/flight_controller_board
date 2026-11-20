@@ -249,7 +249,7 @@ for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
 # Cell thermometers read the cell, not a neighbour's heat: each stays KEEP_T mm (centre to centre) from the VBUSP
 # e-fuses, which carry up to about 2.2 A (0.15 W at 34 mOhm) for burns, the heater and the payload. tile_place.py
 # scores it, tile_rule_check.py fails the build below it.
-TEMP = ("U32", "U33", "U34", "U35")
+TEMP = ("U32", "U33", "U34", "U35", "TH1")       # TH1: the charger's NTC must read its cell, not the buck inductor (stage 4 review)
 HOT = ("U45", "U46", "U47", "U48", "U49")
 KEEP_T = 15.0
 
