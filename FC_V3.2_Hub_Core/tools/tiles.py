@@ -85,8 +85,8 @@ TILES = [
          source=[("tps54225", "TPS54225 Layout Considerations and Figure 15, p15; bootstrap p14")],
          steps=[
              ("C1", "U10.14", dict(w=6, away=[("3v3SW", 2.4)], rule="VIN capacitor as near as possible to VIN/VCC, above the SW pins as in Figure 15 (p15 items 1, 14, 15); VIN and SW pins neighbour each other on PWP-14, so 2.4 mm is the clearance that still lets C1 sit at VIN")),
+             ("C27", "U10.12", dict(w=8, also=["U10.11"], max=1.8, rule="bootstrap capacitor directly between VBST and SW (p14)")),
              ("L4", "U10.10", dict(w=6, rule="inductor at SW, SW node small (p15 item 2)")),
-             ("C27", "U10.12", dict(w=5, rule="bootstrap capacitor directly between VBST and SW (p14)")),
              ("C15", "L4.1", dict(gnd="U10.8", w=3, rule="output capacitor returns to PGND next to the input capacitor return")),
              ("C16", "L4.1", dict(gnd="U10.8", w=3, rule="output capacitor")),
              ("C37", "U10.3", dict(gnd="U10.5", rule="VREG5 capacitor at the pin (p15 item 8)")),
@@ -114,23 +114,26 @@ TILES = [
              ("C12", "U12.16", dict(away=[("5vSW", 3.5)], max=3.5)),
              ("C25", "C3.1", dict(w=1.5, rule="bulk input capacitor behind the small ceramic (p19)")),
          ], rest=[]),
-    dict(name="charger", subsystem="Solar charger", anchor="U37", kind="switcher",
+    dict(name="charger", subsystem="Solar charger", anchor="U37", kind="switcher", region=(40.0, 24.0, 72.0, 54.0),   # north of the battery sense / inhibit zone SE
          source=[("bq25798", "BQ25798 SLUSDV2C 8.4.1 Layout Guidelines p139, Figure 8-21 p140, Table 5-1 p4-6"),
                  ("ina219", "INA219 11.1 p27")],
          steps=[
              # p139 item 1: 0.1 uF at PMID/GND and SYS/GND on the IC's layer, one 10 uF in parallel with each
              ("C99", "U37.29", dict(gnd="U37.27", w=8, rule="0.1 uF small cap on top of the IC at PMID/GND, short traces (p139 item 1)")),
              ("C106", "U37.25", dict(gnd="U37.27", w=8, rule="0.1 uF at SYS/GND on the IC's layer (p139 item 1)")),
+             ("C97", "U37.2", dict(gnd="U37.27", w=8, max=1.6, rule="0.1 uF close to the VBUS pin (p139 item 4)")),
+             ("C103", "U37.4", dict(w=8, also=["U37.28"], max=1.8, rule="BTST1 47 nF between BTST1 and SW1, on the SW1 side (Table 5-1 p4, p139 item 2)")),
+             ("C104", "U37.19", dict(w=8, also=["U37.26"], max=1.8, rule="BTST2 47 nF between BTST2 and SW2, on the SW2 side (Table 5-1 p5, p139 item 2)")),
+             ("R157", "U37.20", dict(w=3, max=1.8, rule="PROG resistor at the pin (Table 5-1 p5)")),
+             ("C113", "U37.24", dict(w=3, max=1.8, rule="SDRV 1 nF to GND, no ship FET, at the pin (Table 5-1 p5)")),
+             ("R154", "U37.13", dict(w=2, max=2.0)),
              ("C100", "U37.29", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the PMID 0.1 uF (p139 item 1)")),
              ("C107", "U37.25", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the SYS 0.1 uF (p139 item 1)")),
              # item 2: inductor from SW1 to SW2, small switch-node copper; bootstraps with vias on both sides
              ("L1", "U37.28", dict(w=12, also=["U37.26"], rule="inductor between SW1 and SW2, minimum switch-node copper (p139 item 2, Figure 8-21)")),
-             ("C103", "U37.4", dict(w=5, rule="BTST1 47 nF between BTST1 and SW1 (Table 5-1 p4, p139 item 2)")),
-             ("C104", "U37.19", dict(w=5, rule="BTST2 47 nF between BTST2 and SW2 (Table 5-1 p5, p139 item 2)")),
              # item 3: REGN cap close, two vias to ground
              ("C105", "U37.5", dict(gnd="U37.27", w=5, rule="REGN 4.7 uF close to the pin, short trace (p139 item 3)")),
              # item 4: 0.1 uF close to VBUS, 10 uF further out
-             ("C97", "U37.2", dict(gnd="U37.27", w=6, rule="0.1 uF close to the VBUS pin (p139 item 4)")),
              ("C40", "U37.2", dict(gnd="U37.27", w=2, rule="VBUS 10 uF bulk may sit further away (p139 item 4)")),
              ("C98", "U37.2", dict(gnd="U37.27", w=2)),
              ("D19", "C40.1", dict(w=2, rule="input TVS at the VBUS capacitors")),
@@ -144,10 +147,8 @@ TILES = [
              ("R160", "U37.18", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="BATP and TS traces away from SW1/SW2 (p139 item 7)")),
              ("R158", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="TS divider away from the switch nodes (p139 item 7)")),
              ("R159", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)])),
-             ("R157", "U37.20", dict(rule="PROG resistor at the pin (Table 5-1 p5)")),
              ("R155", "U37.17", {}), ("R156", "U37.17", {}),
-             ("C113", "U37.24", dict(rule="SDRV 1 nF to GND, no ship FET (Table 5-1 p5)")),
-             ("R154", "U37.13", {}), ("R153", "U37.21", {}), ("R70", "U37.1", {}),
+             ("R153", "U37.21", {}), ("R70", "U37.1", {}),
              ("R108", "U37.2", dict(w=3, rule="solar shunt in line ahead of the charger input")),
              ("U8", "R108.1", dict(w=4, rule="INA219 next to its shunt, Kelvin pair to IN+/IN- (INA219 11.1 p27)")),
              ("C29", "U8.4", dict(gnd="U8.3", rule="bypass capacitor at VS/GND (INA219 p27)")),
@@ -221,7 +222,7 @@ TILES = [
     dict(name="paybatt", subsystem="Load switches", anchor="U49",
          source=[("tps25947", "TPS25947 SLVSFC9C 8.4.1-8.4.2 p62-63, land pattern p73")],
          steps=[
-             ("C126", "U49.5", dict(gnd="U49.8", w=5, rule="0.1 uF from IN to GND closest to the pins (p62)")),
+             ("C126", "U49.5", dict(gnd="U49.8", w=8, max=1.85, rule="0.1 uF from IN to GND closest to the pins, on the IN side (p62)")),
              ("R173", "U49.9", dict(gnd="U49.8", w=5, rule="RILM close to ILM, return to the device GND pin (p63)")),
              ("R185", "U49.1", dict(w=2, rule="EN resistor close to the pin (p63)")), ("C136", "U49.6", dict(w=2)),
          ], rest=[]),

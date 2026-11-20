@@ -118,7 +118,18 @@ def solve_tile(t, G, NL, context=(), bounds=None):
                 padmap = {n: (px + ox, py + oy) for n, _, px, py, _, _ in pp0}
                 ring = T.ACCESS.get(ref, {}).get("ring", 0.0)
                 hw, hh = (box0[2] - box0[0]) / 2 + ring, (box0[3] - box0[1]) / 2 + ring
-                for cx, cy in seen:
+                lim = opt.get("max")
+                own_xy = [padmap[n] for n, _, _, _ in pulls[:len(own) or 1] if n is not None] if lim and txy else []
+                cand = seen
+                if own_xy:     # a hard limit needs a finer grid than STEP near its pin
+                    R_ = lim + max(hw, hh) + 0.5
+                    k = int(R_ / 0.05)
+                    cand = {(round(txy[0] + i * 0.05, 3), round(txy[1] + j * 0.05, 3)) for i in range(-k, k + 1) for j in range(-k, k + 1)}
+                for cx, cy in cand:
+                    # a datasheet limit (tiles.py max=) is a hard constraint: the pad on the target's net must land
+                    # within max mm of the target pin
+                    if own_xy and min(math.hypot(cx + px - txy[0], cy + py - txy[1]) for px, py in own_xy) > lim:
+                        continue
                     # keep the tile compact: charge every mm the part pushes the tile outline outward
                     grow = max(0.0, tb[0] - (cx - hw)) + max(0.0, cx + hw - tb[2]) + max(0.0, tb[1] - (cy - hh)) + max(0.0, cy + hh - tb[3])
                     cost = 0.02 * math.hypot(cx - cx0, cy - cy0) + COMPACT * grow
@@ -139,6 +150,7 @@ def solve_tile(t, G, NL, context=(), bounds=None):
                         continue
                     if free((cx - hw, cy - hh, cx + hw, cy + hh)):
                         best = (cost, cx + ox, cy + oy, deg)
+
             radius *= 2
         if best is None:
             raise SystemExit(f"tile {t['name']}: no room for {ref}")
