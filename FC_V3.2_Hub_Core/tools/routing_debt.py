@@ -123,10 +123,18 @@ def fragments(segs):
 
 rows = {}
 for n, d in net.items():
-    rat = sum(mst(reached(n, fr)) for fr in fragments(d["segs"]))
+    rat, stub = 0.0, 0.0
+    for fr in fragments(d["segs"]):
+        rp = reached(n, fr)
+        if len(rp) >= 2:
+            rat += mst(rp)
+        else:          # a pad-to-via stub (plane drop): its length is reported, not scored as detour
+            stub += sum(math.dist(*sg) for sg in fr)
+    d["len"] -= stub
+    d["stub"] = stub
     mine = {o for _, _, o in pads.get(n, []) if o}
     cross = sorted({tn for tn, box in tbox.items() if tn not in mine for s in d["segs"] if crosses(s, box)})
-    rows[n] = dict(len=round(d["len"], 2), ratsnest=round(rat, 2), ratio=round(d["len"] / rat, 2) if rat > 0 else None,
+    rows[n] = dict(stub=round(d["stub"], 2), len=round(d["len"], 2), ratsnest=round(rat, 2), ratio=round(d["len"] / rat, 2) if rat > 0 else None,
                    vias=d["vias"], layer_changes=max(0, len(d["layers"]) - 1), neckdowns=max(0, len(d["widths"]) - 1),
                    crosses=cross, gnd_layer_tracks=d["gnd_layer_tracks"])
 
@@ -135,18 +143,52 @@ for z in b.Zones():
     if z.GetLayerName() in SOLID_GND and z.GetNetname() == "GND" and z.IsFilled():
         islands += max(0, z.GetFilledPolysList(z.GetLayer()).OutlineCount() - 1)
 
+# angle gate: every segment at a multiple of 45 degrees, and no acute angle where two segments of a net meet
+bad_angle, acute = [], []
+ends = defaultdict(list)
+for t in b.GetTracks():
+    if t.GetClass() == "PCB_VIA" or not t.GetNetname():
+        continue
+    a_, e_ = (mm(t.GetStart().x), mm(t.GetStart().y)), (mm(t.GetEnd().x), mm(t.GetEnd().y))
+    L = math.dist(a_, e_)
+    if L < 1e-4:
+        continue
+    ang = math.degrees(math.atan2(e_[1] - a_[1], e_[0] - a_[0])) % 45
+    if min(ang, 45 - ang) > 0.5 and L > 0.05:
+        bad_angle.append(f"{t.GetNetname().split('/')[-1]} {t.GetLayerName()} ({a_[0]:.2f},{a_[1]:.2f})-({e_[0]:.2f},{e_[1]:.2f})")
+    for p_, q_ in ((a_, e_), (e_, a_)):
+        ends[(t.GetNetname(), t.GetLayerName(), round(p_[0], 3), round(p_[1], 3))].append((q_[0] - p_[0], q_[1] - p_[1]))
+for k, vs in ends.items():
+    if any(p_.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(k[2]), pcbnew.FromMM(k[3]))) for p_ in padobj.get(k[0], [])):
+        continue          # tracks meeting on a pad are separate connections, not a corner
+    for i in range(len(vs)):
+        for j in range(i + 1, len(vs)):
+            u, v = vs[i], vs[j]
+            cosang = (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v) + 1e-12)
+            # a corner (two segments) must turn 45 degrees at most: its inside angle is 135 or more; at a T or a
+            # star joint only acute angles (under 90 degrees) count
+            limit = math.cos(math.radians(134.5)) if len(vs) == 2 else math.cos(math.radians(89.5))
+            if cosang > limit:
+                acute.append(f"{k[0].split('/')[-1]} {k[1]} at ({k[2]:.2f},{k[3]:.2f})")
+b.BuildConnectivity()
+unrouted = b.GetConnectivity().GetUnconnectedCount(True)     # true count: kicad-cli DRC lists at most 499
 tot_len = sum(r["len"] for r in rows.values())
 tot_rat = sum(r["ratsnest"] for r in rows.values() if r["len"] > 0)
-card = dict(nets=len(rows), vias=sum(r["vias"] for r in rows.values()),
+card = dict(unrouted=unrouted, nets=len(rows), vias=sum(r["vias"] for r in rows.values()),
             layer_changes=sum(r["layer_changes"] for r in rows.values()),
-            length_mm=round(tot_len, 1), ratsnest_mm=round(tot_rat, 1), length_ratio=round(tot_len / tot_rat, 3) if tot_rat else None,
+            stub_mm=round(sum(r["stub"] for r in rows.values()), 1), length_mm=round(tot_len, 1), ratsnest_mm=round(tot_rat, 1), length_ratio=round(tot_len / tot_rat, 3) if tot_rat else None,
             detours=sorted(n for n, r in rows.items() if r["ratio"] and r["ratio"] > DETOUR and r["len"] > 2.0),
             neckdowns=sum(r["neckdowns"] for r in rows.values()),
             cross_subsystem=sorted(n for n, r in rows.items() if r["crosses"]),
-            plane_debt=dict(tracks_on_solid_gnd=sum(r["gnd_layer_tracks"] for r in rows.values()), gnd_islands=islands))
-print(f"routing debt: {card['nets']} nets routed, {card['vias']} vias, {card['layer_changes']} layer changes, "
-      f"length {card['length_mm']} / ratsnest {card['ratsnest_mm']} mm = {card['length_ratio']}, "
+            plane_debt=dict(tracks_on_solid_gnd=sum(r["gnd_layer_tracks"] for r in rows.values()), gnd_islands=islands),
+            off_45=bad_angle, acute=acute)
+print(f"routing debt: {card['unrouted']} unrouted, {card['nets']} nets routed, {card['vias']} vias, {card['layer_changes']} layer changes, "
+      f"plane stubs {card['stub_mm']} mm, length {card['length_mm']} / ratsnest {card['ratsnest_mm']} mm = {card['length_ratio']}, "
       f"{len(card['detours'])} detours > {DETOUR}x, {card['neckdowns']} neck-downs, "
       f"{len(card['cross_subsystem'])} cross-subsystem nets, plane debt {card['plane_debt']}")
 if "--json" in sys.argv:
     json.dump(dict(card=card, nets=rows), open(sys.argv[sys.argv.index("--json") + 1], "w"), indent=1)
+print(f"angle gate: {len(bad_angle)} segments off 45-degree multiples, {len(acute)} acute or right-angle joints")
+for x in bad_angle[:20] + acute[:20]:
+    print("ANGLE", x)
+sys.exit(1 if bad_angle or acute else 0)

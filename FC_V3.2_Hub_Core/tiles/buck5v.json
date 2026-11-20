@@ -529,7 +529,7 @@
     [
      "17",
      "GND",
-     -0.5,
+     -1.0,
      -0.5,
      0.305,
      0.305
@@ -537,8 +537,16 @@
     [
      "17",
      "GND",
-     -0.5,
+     -1.0,
      0.5,
+     0.305,
+     0.305
+    ],
+    [
+     "17",
+     "GND",
+     0.0,
+     -0.5,
      0.305,
      0.305
     ],
@@ -553,7 +561,15 @@
     [
      "17",
      "GND",
+     0.0,
      0.5,
+     0.305,
+     0.305
+    ],
+    [
+     "17",
+     "GND",
+     1.0,
      -0.5,
      0.305,
      0.305
@@ -561,7 +577,7 @@
     [
      "17",
      "GND",
-     0.5,
+     1.0,
      0.5,
      0.305,
      0.305
@@ -576,37 +592,37 @@
   {
    "mm": 1.9,
    "ref": "C3",
-   "rule": "input capacitor adjacent to VIN and GND, same layer (LT8610A text)",
+   "rule": "input capacitor adjacent to VIN and GND pins, smallest loop, same layer (p19, Fig 4 C1)",
    "target": "U12.5"
   },
   {
    "mm": 1.65,
    "ref": "C5",
-   "rule": "BST capacitor at the BST and SW pins",
+   "rule": "BST capacitor at BST and SW: BOOST node as small as possible (p20)",
    "target": "U12.12"
   },
   {
    "mm": 2.2,
    "ref": "L5",
-   "rule": "inductor at SW, SW and BOOST copper minimal",
+   "rule": "inductor at the SW pins: SW node as small as possible (p20)",
    "target": "U12.10"
   },
   {
    "mm": 5.98,
    "ref": "C8",
-   "rule": "output capacitor on the IC side, return next to the input capacitor",
+   "rule": "output capacitor same side, its GND beside the input capacitor GND on the local plane (p19, Fig 4)",
    "target": "L5.2"
   },
   {
    "mm": 2.14,
    "ref": "C4",
-   "rule": "INTVCC capacitor at the pin",
+   "rule": "INTVCC capacitor at the pin (Fig 4)",
    "target": "U12.13"
   },
   {
    "mm": 2.02,
    "ref": "R42",
-   "rule": "RT node small, shielded from SW/BOOST",
+   "rule": "RT node small, shielded from SW/BOOST by ground (p20)",
    "target": "U12.3"
   },
   {
@@ -618,13 +634,13 @@
   {
    "mm": 1.77,
    "ref": "R23",
-   "rule": "FB node small, away from SW/BOOST",
+   "rule": "FB node small, shielded from SW/BOOST by ground (p20)",
    "target": "U12.16"
   },
   {
    "mm": 3.05,
    "ref": "R63",
-   "rule": "FB divider at the pin",
+   "rule": "FB divider at the FB pin (p20)",
    "target": "U12.16"
   },
   {
@@ -636,7 +652,7 @@
   {
    "mm": 2.5,
    "ref": "C25",
-   "rule": "bulk input capacitor behind the ceramic",
+   "rule": "bulk input capacitor behind the small ceramic (p19)",
    "target": "C3.1"
   }
  ],
@@ -647,7 +663,7 @@
  "source": [
   [
    "lt8610ab",
-   "LT8610A/AB PCB Layout section (text; PDF not downloadable)"
+   "LT8610A/AB Rev C: PCB Layout p19-20, Figure 4 p20; pins p12 (GND 8 + EP 17, SW 9-11, BST 12)"
   ]
  ],
  "subsystem": "5 V RF buck"

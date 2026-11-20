@@ -127,6 +127,20 @@ for fp in board.GetFootprints():
     for fld in fp.GetFields():
         if "lcsc" in fld.GetName().lower() and fld.GetText().strip() not in ("", _lcsc.get(fp.GetReference(), "")):
             fld.SetText(_lcsc.get(fp.GetReference(), ""))
+# U12 LT8610AB exposed pad: 2 x 3 thermal vias at 1.0 mm pitch (LT8610A/AB Figure 4 p20 shows a via array under
+# the pad; the heritage footprint had 2 x 2 at 1.0 mm in x and y)
+for fp in board.GetFootprints():
+    if fp.GetReference() == "U12":
+        old = [p for p in fp.Pads() if p.GetNumber() == "17" and p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH]
+        if len(old) != 6 and old:
+            tmpl = old[0]
+            for p in old:
+                fp.Remove(p)
+            for vx in (-1.0, 0.0, 1.0):
+                for vy in (-0.5, 0.5):
+                    q = pcbnew.PAD(tmpl)
+                    q.SetFPRelativePosition(pcbnew.VECTOR2I(pcbnew.FromMM(vx), pcbnew.FromMM(vy)))
+                    fp.Add(q)
 # U12 exposed-pad thermal vias and the U13 underside GND via-in-pad arrays sit over the cell cradle: tent them both sides like U10's (copper only,
 # no mask, no paste), so no open copper faces the cells and no solder wicks through
 for fp in board.GetFootprints():

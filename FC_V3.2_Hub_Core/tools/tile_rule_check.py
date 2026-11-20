@@ -53,6 +53,12 @@ for t in T.TILES:
             slack = opt.get("tol", SLACK)   # tiles.py tol=: a rule whose datasheet gives no distance
             if d > fp + slack and d > fp * RATIO:
                 fails.append(f"{t['name']}: {ref} -> {target} {d:.2f} mm on the board, {fp:.2f} mm in the floor plan ({opt['rule']})")
+        if opt.get("max") and tp:      # an absolute datasheet limit, pad to pin centre
+            d = min((math.hypot(x - tp[1], y - tp[2]) for _, net, x, y in pads.get(ref, []) if net == tp[0]), default=None)
+            if d is not None:
+                checked += 1
+                if d > opt["max"]:
+                    fails.append(f"{t['name']}: {ref} -> {target} {d:.2f} mm, limit {opt['max']} mm ({opt.get('rule', 'tile limit')})")
         for net, dmin in opt.get("away", []):
             pts = [(x, y) for r, pl in pads.items() if r != ref for _, n, x, y in pl if short(n) == net]
             mine = [(x, y) for _, _, x, y in pads.get(ref, [])]
@@ -61,6 +67,39 @@ for t in T.TILES:
                 near = min(math.hypot(a - c, bb - dd) for a, bb in mine for c, dd in pts)
                 if near < dmin - 0.5:
                     fails.append(f"{t['name']}: {ref} is {near:.2f} mm from {net}, rule keeps it {dmin} mm away")
+# decoupling loop after routing (Michael rule 4): a capacitor step with gnd= must reach the GND plane within LOOP_VIA
+# of its GND pad (a GND via, or a track to the IC's GND pin), once any track touches that capacitor
+LOOP_VIA = 1.5
+vias = [(mm(t.GetPosition().x), mm(t.GetPosition().y)) for t in b.GetTracks() if t.GetClass() == "PCB_VIA" and t.GetNetname() == "GND"]
+touched = set()          # capacitors whose GND pad already has copper on it (its loop is routed)
+gnd_ends = [t.GetStart() for t in b.GetTracks() if t.GetNetname() == "GND"] + [t.GetEnd() for t in b.GetTracks() if t.GetNetname() == "GND"]
+for f in b.GetFootprints():
+    if any(p.GetNetname() == "GND" and any(p.HitTest(q) for q in gnd_ends) for p in f.Pads()):
+        touched.add(f.GetReference())
+loops = 0
+for t in T.TILES:
+    for ref, target, opt in t["steps"]:
+        g = opt.get("gnd")
+        if not g or ref not in touched or not any(k in opt.get("rule", "").lower() for k in ("capacitor", "ceramic", "bypass", "decoupl", " uf ", "nf")):
+            continue
+        gp = [(x, y) for n, net, x, y in pads.get(ref, []) if short(net) == "GND"]
+        gpin = pin(g)
+        if not gp:
+            continue
+        checked += 1
+        loops += 1
+        d = min((math.hypot(x - vx, y - vy) for x, y in gp for vx, vy in vias), default=99.0)
+        direct = gpin and min(math.hypot(x - gpin[1], y - gpin[2]) for x, y in gp) <= LOOP_VIA
+        if d > LOOP_VIA and not direct:
+            fails.append(f"{t['name']}: {ref} GND pad is {d:.2f} mm from the nearest GND via (decoupling loop, limit {LOOP_VIA} mm)")
+# exposed-pad thermal vias: at least ep_vias plated holes on the anchor's GND exposed pad (tiles.py ep_vias=)
+for t in T.TILES:
+    if t.get("ep_vias"):
+        f = next((f for f in b.GetFootprints() if f.GetReference() == t["anchor"]), None)
+        n = sum(1 for p in f.Pads() if p.GetNetname() == "GND" and p.GetDrillSize().x > 0) if f else 0
+        checked += 1
+        if n < t["ep_vias"]:
+            fails.append(f"{t['name']}: {t['anchor']} exposed pad has {n} thermal vias, the datasheet layout wants {t['ep_vias']} or more")
 # cell thermometers keep KEEP_T from the VBUSP e-fuses (tiles.py)
 cen = {r: (sum(p[2] for p in pl) / len(pl), sum(p[3] for p in pl) / len(pl)) for r, pl in pads.items()}
 for t_ in T.TEMP:
@@ -72,5 +111,5 @@ for t_ in T.TEMP:
                 fails.append(f"{t_} is {d:.1f} mm from e-fuse {h}, cell thermometers keep {T.KEEP_T} mm (tiles.py)")
 for line in fails:
     print("FAIL rule", line)
-print(f"tile rule check: {checked} rules, {len(fails)} failures")
+print(f"tile rule check: {checked} rules ({loops} decoupling loops), {len(fails)} failures")
 sys.exit(1 if fails else 0)
