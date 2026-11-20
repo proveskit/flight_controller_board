@@ -22967,7 +22967,7 @@
 		)
 		(uuid "0d445134-0e6a-4d75-b9df-1a5010e6dee6")
 	)
-	(text "U13 must be NiceRF LoRa1121F33-2G4-433MHz. One band at a time.\nFirmware: 433 MHz output at most 30 dBm unless licensed.\nFirmware: 2.4 GHz TxPower at most 5.\nRF_VCC: 5 V from U12, module peak 1.2 A at TxPower 5.\nRF_CE low = sleep (module pull-up).\nOpen: footprint pad x positions are approximate."
+	(text "U13 must be NiceRF LoRa1121F33-2G4-433MHz. One band at a time.\nFirmware: 433 MHz output at most 30 dBm unless licensed.\nFirmware: 2.4 GHz TxPower at most 5.\nRF_VCC: 5 V from U12, module peak 1.2 A at TxPower 5.\nRF_CE low = sleep (module pull-up).\nOpen: footprint pad x positions are approximate.\nU13 underside pads = GND thermal path; solid via array to inner GND required.\nFootprint: pads A/B numbered 2 (GND), 40 x 0.3 mm via-in-pad, epoxy filled and capped, solid zone connection."
 		(exclude_from_sim no)
 		(at 335.28 177.8 0)
 		(effects

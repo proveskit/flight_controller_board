@@ -70,7 +70,7 @@ def footprint():
     items = []
     for k, v, y, h in (("Reference", "REF**", -12.2, False), ("Value", "LoRa1121F33", 12.2, False),
                        ("Footprint", "", 0, True), ("Datasheet", "", 0, True),
-                       ("Description", "NiceRF LoRa1121F33-2G4, 39.0 x 21.0 mm, 18 castellated pads; underside pads A/B are keep-outs pending vendor geometry", 0, True)):
+                       ("Description", "NiceRF LoRa1121F33-2G4, 39.0 x 21.0 mm, 18 castellated pads; underside pads A/B are GND (pad 2) with filled via-in-pad", 0, True)):
         hide = "\n\t\t(hide yes)" if h else ""
         items.append(f'\t(property "{k}" "{v}"\n\t\t(at 0 {y} 0)\n\t\t(layer "F.{"SilkS" if k == "Reference" else "Fab"}"){hide}\n\t\t(uuid "{U()}")\n'
                      f'\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 1 1)\n\t\t\t\t(thickness 0.15)\n\t\t\t)\n\t\t)\n\t)')
@@ -85,15 +85,21 @@ def footprint():
     for layer, e, w in (("F.Fab", (19.5, 10.5), 0.1), ("F.CrtYd", (19.75, 11.25), 0.05)):
         X, Y = e
         items += [ln(layer, -X, -Y, X, -Y, w), ln(layer, X, -Y, X, Y, w), ln(layer, X, Y, -X, Y, w), ln(layer, -X, Y, -X, -Y, w)]
-    # underside exposed pads (datasheet V1.3 p.6): printed and drawn sizes disagree, so the keep-out covers
-    # the union of both plus 0.25 mm; no tracks, vias or pour on F.Cu until vendor geometry fixes pads/vias
-    for name, (x1, y1, x2, y2) in (("A", (-1.61, -7.53, 4.39, -1.52)), ("B", (4.60, 2.72, 11.31, 6.27))):
-        items.append(f'\t(zone\n\t\t(net 0)\n\t\t(net_name "")\n\t\t(layer "F.Cu")\n\t\t(uuid "{U()}")\n\t\t(name "U13 underside pad {name} keep-out")\n'
-                     f'\t\t(hatch edge 0.5)\n\t\t(connect_pads\n\t\t\t(clearance 0)\n\t\t)\n\t\t(min_thickness 0.25)\n\t\t(filled_areas_thickness no)\n'
-                     f'\t\t(keepout\n\t\t\t(tracks not_allowed)\n\t\t\t(vias not_allowed)\n\t\t\t(pads allowed)\n\t\t\t(copperpour not_allowed)\n\t\t\t(footprints allowed)\n\t\t)\n'
-                     f'\t\t(placement\n\t\t\t(enabled no)\n\t\t\t(sheetname "")\n\t\t)\n\t\t(fill\n\t\t\t(thermal_gap 0.5)\n\t\t\t(thermal_bridge_width 0.5)\n\t\t)\n'
-                     f'\t\t(polygon\n\t\t\t(pts\n\t\t\t\t(xy {x1} {y1}) (xy {x2} {y1}) (xy {x2} {y2}) (xy {x1} {y2})\n\t\t\t)\n\t\t)\n\t)')
-    items.append(f'\t(fp_text user "PENDING: GND pad + thermal vias (A), vendor geometry"\n\t\t(at 1.4 0 0)\n\t\t(layer "F.Fab")\n\t\t(uuid "{U()}")\n'
+    # underside exposed pads (datasheet V1.3 p.6) are GND, the module's heat path (Michael, 2026-11-20). Printed and
+    # drawn sizes disagree: the copper is the union of both (the old keep-out less its 0.25 mm margin), paste 60 %.
+    # Numbered "2" (a GND pin) so they join GND with no new symbol pin. Each carries a 1.2 mm grid of 0.3 / 0.6 mm
+    # vias (board minimum hole), epoxy-filled and capped (via-in-pad), solid zone connection, no spokes.
+    for name, (x1, y1, x2, y2) in (("A", (-1.36, -7.28, 4.14, -1.77)), ("B", (4.85, 2.97, 11.06, 6.02))):
+        cx, cy, w, h = (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1, y2 - y1
+        items.append(f'\t(pad "2" smd rect\n\t\t(at {cx:.3f} {cy:.3f})\n\t\t(size {w:.2f} {h:.2f})\n\t\t(layers "F.Cu" "F.Mask" "F.Paste")\n'
+                     f'\t\t(solder_paste_margin_ratio -0.2)\n\t\t(zone_connect 2)\n\t\t(uuid "{U()}")\n\t)')
+        nx, ny = int((w - 0.6) // 1.2) + 1, int((h - 0.6) // 1.2) + 1
+        for i in range(nx):
+            for j in range(ny):
+                vx, vy = cx + (i - (nx - 1) / 2) * 1.2, cy + (j - (ny - 1) / 2) * 1.2
+                items.append(f'\t(pad "2" thru_hole circle\n\t\t(at {vx:.3f} {vy:.3f})\n\t\t(size 0.6 0.6)\n\t\t(drill 0.3)\n'
+                             f'\t\t(layers "*.Cu")\n\t\t(remove_unused_layers no)\n\t\t(zone_connect 2)\n\t\t(uuid "{U()}")\n\t)')
+    items.append(f'\t(fp_text user "underside pads = GND, filled via-in-pad"\n\t\t(at 1.4 0 0)\n\t\t(layer "F.Fab")\n\t\t(uuid "{U()}")\n'
                  f'\t\t(effects\n\t\t\t(font\n\t\t\t\t(size 0.8 0.8)\n\t\t\t\t(thickness 0.12)\n\t\t\t)\n\t\t)\n\t)')
     items.append(f'\t(fp_circle\n\t\t(center -17.6 11.3)\n\t\t(end -17.3 11.3)\n\t\t(stroke\n\t\t\t(width 0.2)\n\t\t\t(type solid)\n\t\t)\n'
                  f'\t\t(fill yes)\n\t\t(layer "F.SilkS")\n\t\t(uuid "{U()}")\n\t)')
@@ -226,4 +232,7 @@ def main():
     print("LR1121 swap done")
 
 
-main()
+if "--footprint" in sys.argv:   # regenerate only the footprint file
+    open(f"{B}/footprints.pretty/NiceRF_LoRa1121F33.kicad_mod", "w").write(footprint())
+else:
+    main()

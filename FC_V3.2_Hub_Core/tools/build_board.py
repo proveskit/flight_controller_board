@@ -127,10 +127,10 @@ for fp in board.GetFootprints():
     for fld in fp.GetFields():
         if "lcsc" in fld.GetName().lower() and fld.GetText().strip() not in ("", _lcsc.get(fp.GetReference(), "")):
             fld.SetText(_lcsc.get(fp.GetReference(), ""))
-# U12 exposed-pad thermal vias sit over the cell cradle: tent them both sides like U10's (copper only,
+# U12 exposed-pad thermal vias and the U13 underside GND via-in-pad arrays sit over the cell cradle: tent them both sides like U10's (copper only,
 # no mask, no paste), so no open copper faces the cells and no solder wicks through
 for fp in board.GetFootprints():
-    if fp.GetReference() in ("U12",):
+    if fp.GetReference() in ("U12", "U13"):
         for p in fp.Pads():
             if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and pcbnew.ToMM(p.GetDrillSize().x) <= 0.35:
                 p.SetLayerSet(pcbnew.LSET.AllCuMask())
