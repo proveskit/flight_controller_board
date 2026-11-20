@@ -18,7 +18,7 @@ import sys
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
 import tiles as T  # noqa: E402
-from tilelib import Netlist, posed, short  # noqa: E402
+from tilelib import Netlist, posed, rot, rot_box, short  # noqa: E402
 
 GAP = 0.05      # courtyard-to-courtyard gap inside a tile (courtyards already carry 0.2 mm around the pads)
 STEP = 0.25
@@ -44,12 +44,44 @@ def solve_tile(t, G, NL, context=(), bounds=None):
             return W_3V3
         return W_RAIL if NL.is_rail(net) else W_LOCAL
 
+    keeps = []
+
     def commit(ref, x, y, deg, halo=0.0):
         halo = max(halo, T.ACCESS.get(ref, {}).get("ring", 0.0))   # hand-serviced parts keep their clear ring
         box, pp = posed(G[ref], x, y, deg)
         placed[ref] = [round(x, 3), round(y, 3), deg % 360]
         boxes.append((box[0] - halo, box[1] - halo, box[2] + halo, box[3] + halo))
         pads.extend((ref, n, net, px, py) for n, net, px, py, _, _ in pp)
+        for kref, kb in t.get("keep", ()):      # room the reference copper around this part needs (recipes.py)
+            if kref == ref:
+                kb = rot_box(kb, deg)
+                keeps.append(tuple(round(v, 3) for v in (kb[0] + x, kb[1] + y, kb[2] + x, kb[3] + y)))
+                if not clear_of_board(keeps[-1]):
+                    raise SystemExit(f"tile {t['name']}: no room for the reference copper around {ref}")
+                boxes.append(keeps[-1])
+
+    def clear_of_board(box):
+        if bounds and (box[0] < bounds[0] or box[1] < bounds[1] or box[2] > bounds[2] or box[3] > bounds[3]):
+            return False
+        return not any(box[2] > o[0] and box[0] < o[2] and box[3] > o[1] and box[1] < o[3] for o in boxes[:len(context)])
+
+    def fixed_pose(g, at, tnet):
+        """Pose of a reference-layout part (recipes.py at=): given outright, or from where one pad must sit."""
+        rx, ry, rdeg = placed[at["rel"]]
+        if "pose" in at:
+            x, y, deg = at["pose"]
+        else:
+            want = {"E": (1, 0), "W": (-1, 0), "S": (0, 1), "N": (0, -1)}[at["other"]]
+            mine = next(p for p in g["pads"] if p["net"] == tnet)
+            oth = next(p for p in g["pads"] if p["num"] != mine["num"])
+            for deg in (0, 90, 180, 270):
+                mx, my = rot(mine["x"], mine["y"], deg)
+                ox, oy = rot(oth["x"], oth["y"], deg)
+                if (ox - mx) * want[0] + (oy - my) * want[1] > 0.1:
+                    break
+            x, y = at["xy"][0] - mx, at["xy"][1] - my
+        px, py = rot(x, y, rdeg)
+        return rx + px, ry + py, (deg + rdeg) % 360
 
     def pad_xy(spec):
         ref, num = spec.split(".")
@@ -78,6 +110,15 @@ def solve_tile(t, G, NL, context=(), bounds=None):
         w = opt.get("w", 3.0)
         tnet = NL.pinnet.get(tuple(target.split("."))) if target else None
         txy = pad_xy(target) if target else None
+        if opt.get("at"):
+            x, y, deg = fixed_pose(g, opt["at"], tnet)
+            box = posed(g, x, y, deg)[0]
+            if not clear_of_board(box):
+                raise SystemExit(f"tile {t['name']}: no room for {ref} of the reference layout")
+            commit(ref, x, y, deg)
+            dist = min(math.hypot(px - txy[0], py - txy[1]) for r, n, net, px, py in pads if r == ref and (net == tnet or not tnet))
+            log.append(dict(ref=ref, target=target, mm=round(dist, 2), rule=opt.get("rule", "")))
+            continue
         gxy = pad_xy(opt["gnd"]) if opt.get("gnd") else None
         own = [p["num"] for p in g["pads"] if p["net"] == tnet] if tnet else []
         # fixed pulls: (pad number or None for the centre, x, y, weight); dynamic pulls: nets
@@ -148,8 +189,10 @@ def solve_tile(t, G, NL, context=(), bounds=None):
                                 cost += 20.0 * (d - near)
                     if best is not None and cost >= best[0]:
                         continue
-                    if free((cx - hw, cy - hh, cx + hw, cy + hh)):
-                        best = (cost, cx + ox, cy + oy, deg)
+                    if free((cx - hw, cy - hh, cx + hw, cy + hh)) and all(
+                            free((kb[0] + cx + ox, kb[1] + cy + oy, kb[2] + cx + ox, kb[3] + cy + oy))
+                            for kb in (rot_box(k_, deg) for kr, k_ in t.get("keep", ()) if kr == ref)):
+                        best = (cost, cx + ox, cy + oy, deg)   # room for the part and for the reference copper it carries
 
             radius *= 2
         if best is None:
@@ -159,7 +202,7 @@ def solve_tile(t, G, NL, context=(), bounds=None):
             dist = min((math.hypot(x - txy[0], y - txy[1]) for r, n, net, x, y in pads if r == ref and (net == tnet or not own)),
                        default=None)
             log.append(dict(ref=ref, target=target, mm=round(dist, 2), rule=opt.get("rule", "")))
-    return dict(parts=placed, log=log)
+    return dict(parts=placed, log=log, keep=keeps)
 
 
 def describe(t, sol, G, NL):
@@ -172,8 +215,9 @@ def describe(t, sol, G, NL):
         parts[ref] = dict(x=x, y=y, rot=deg, box=[round(v, 3) for v in box],
                           pads=[[n, net, round(px, 3), round(py, 3), hw, hh] for n, net, px, py, hw, hh in pp])
         allpads += [(net, px, py) for _, net, px, py, _, _ in pp]
-    x0, y0 = min(p["box"][0] for p in parts.values()), min(p["box"][1] for p in parts.values())
-    x1, y1 = max(p["box"][2] for p in parts.values()), max(p["box"][3] for p in parts.values())
+    outer = [p["box"] for p in parts.values()] + list(sol.get("keep", []))
+    x0, y0 = min(o[0] for o in outer), min(o[1] for o in outer)
+    x1, y1 = max(o[2] for o in outer), max(o[3] for o in outer)
     exits = []
     for net in sorted({n for n, _, _ in allpads}):
         if NL.is_nc(net) or NL.is_plane(net):
@@ -187,7 +231,7 @@ def describe(t, sol, G, NL):
         exits.append(dict(net=net, edge=edge, at=[round(cx, 2), round(cy, 2)], to=outside,
                           pins=sorted(f"{r}.{p}" for r, p in NL.members[net] if r in inside)))
     return dict(name=t["name"], subsystem=t["subsystem"], anchor=t["anchor"], fixed=bool(t.get("fixed")),
-                kind=t.get("kind"), source=t["source"], bbox=[round(v, 3) for v in (x0, y0, x1, y1)],
+                kind=t.get("kind"), source=t["source"], keep=[list(k) for k in sol.get("keep", [])], bbox=[round(v, 3) for v in (x0, y0, x1, y1)],
                 size=[round(x1 - x0, 2), round(y1 - y0, 2)], parts=parts, exits=exits, rules=sol["log"])
 
 

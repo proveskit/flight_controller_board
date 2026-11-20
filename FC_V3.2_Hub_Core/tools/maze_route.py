@@ -1,16 +1,19 @@
-"""Grid maze router for the hub core (layer plan F). Freerouting is not installed on this machine.
+"""Grid maze router for what the reference layouts leave open (layer plan F).
 
-KiCad python: maze_route.py <board.kicad_pcb> <stage> [--dry]
-For the stage's tiles (STAGES):
-  - GND pads, and rail pads inside their own L5 pour, drop a via to the plane (shortest legal stub)
-  - every other connection is routed from a pad to the net's tree (the copper already joined to its first pad)
+KiCad python: maze_route.py <board.kicad_pcb> <stage> [--dry]     (MAZE_ONLY=text routes only the nets holding it)
+The locked reference copper (recipes.py, laid by route_recipes.py) is taken as given: its tracks, vias and pours are
+obstacles to other nets and part of their own net's tree. For the stage's tiles (STAGES):
+  - GND pads, and rail pads over their own L5 pour, drop a via to the plane (shortest legal stub)
+  - every other connection is routed to the net's tree; a pad that already carries reference copper is continued
+    from that copper's free ends and vias, never from partway along a lane
+  - signals go first on 0.2 mm, the wide joins of plane-net pads standing off their pour last
 Obstacles live on a 0.025 mm map of where a 0.2 mm track centreline may go (other copper inflated by the 0.2 mm
-clearance + half a track + 0.0125 mm rounding). Each search walks a 0.1 mm lattice anchored on the source pad's
-centre, so a track leaves a fine-pitch pad exactly on its centreline. Moves are 0/45/90 degrees and a turn is
-45 degrees at most (no 90-degree corners). Tracks go on F.Cu, In2.Cu (L3) and B.Cu (L6, costed up for short hops);
-L2/L4 GND and L5 power carry no tracks. Vias 0.6 / 0.3 mm keep 0.25 mm hole spacing and stay out of SMD pads
-(IC thermal pads excepted). The RF feeds keep 1 mm of extra air on F.Cu. 0.5 mm to the board edge.
-Wide nets (WIDE) fall back to 0.2 mm when the wide track cannot get in. Failures are listed by net and pad.
+clearance + half a track + 0.0125 mm rounding). Each search walks a 0.1 mm lattice anchored on its start, so a track
+leaves a fine-pitch pad exactly on its centreline. Moves are 0/45/90 degrees and a turn is 45 degrees at most (no
+90-degree corners). Tracks go on F.Cu, In2.Cu (L3) and B.Cu (L6, costed up for short hops); L2/L4 GND and L5 power
+carry no tracks. Vias 0.6 / 0.3 mm keep 0.25 mm hole spacing and stay out of SMD pads (IC thermal pads excepted).
+The RF feeds keep 1 mm of extra air on F.Cu. 0.5 mm to the board edge. Wide nets (WIDE) fall back to 0.2 mm when
+the wide track cannot get in. Failures are listed by net and pad.
 """
 import heapq
 import math
@@ -196,7 +199,7 @@ def paint_via(c, x, y):
     add_hole(x, y, VIA_DR / 2, c)
 
 
-items = {}       # net code -> [("pad", ref, pad) | ("trk", li, a, e) | ("via", x, y)]
+items = {}       # net code -> [("pad", ref, pad) | ("trk", li, a, e, w) | ("via", x, y) | ("zone", li, fill)]
 for ref, p, c, *_ in allpads:
     if c > 0:
         items.setdefault(c, []).append(("pad", ref, p))
@@ -215,25 +218,65 @@ for t in b.GetTracks():
     paint_track(li, c, a, e, mm(t.GetWidth()), RF_EXTRA if "_ANT" in n and li == 0 else 0.0)
     items.setdefault(c, []).append(("trk", li, a, e, mm(t.GetWidth())))
 
-# --- L5 pours for plane drops ---
-L5 = []
+# --- reference pours (route_recipes.py zones): copper of their net, and one item that joins what stands in them ---
+zone_cells = {}      # item id -> {(li, cell)} cells well inside the fill, where a track may end
+
+
+def raster(ps):
+    """Cell indices inside a polygon set (even-odd scanline at the map pitch)."""
+    rings = []
+    for i in range(ps.OutlineCount()):
+        for ring in [ps.Outline(i)] + [ps.Hole(i, k) for k in range(ps.HoleCount(i))]:
+            rings.append([(mm(ring.CPoint(q).x), mm(ring.CPoint(q).y)) for q in range(ring.PointCount())])
+    if not rings:
+        return
+    y0 = min(y for r_ in rings for _, y in r_)
+    y1 = max(y for r_ in rings for _, y in r_)
+    for j in range(max(0, int((y0 - Y0) / R)), min(NY - 1, int((y1 - Y0) / R) + 1) + 1):
+        y = Y0 + j * R
+        xs = sorted(a[0] + (y - a[1]) * (e[0] - a[0]) / (e[1] - a[1]) for r_ in rings for a, e in zip(r_, r_[1:] + r_[:1])
+                    if (a[1] <= y < e[1]) or (e[1] <= y < a[1]))
+        for xa, xb in zip(xs[0::2], xs[1::2]):
+            for i in range(max(0, int((xa - X0) / R) + 1), min(NX - 1, int((xb - X0) / R)) + 1):
+                yield j * NX + i
+
+
 for z in b.Zones():
-    if z.GetLayer() == pcbnew.In4_Cu and z.GetZoneName().startswith("plan:"):
-        zb = z.GetBoundingBox()
-        L5.append((z.GetNetname(), (mm(zb.GetLeft()), mm(zb.GetTop()), mm(zb.GetRight()), mm(zb.GetBottom())), z.GetAssignedPriority()))
-PLANES = {"GND"} | {n for n, _, _ in L5}
+    if not z.GetZoneName().startswith("recipe:") or z.GetLayer() not in LAYERS or not z.IsFilled():
+        continue
+    li = LAYERS.index(z.GetLayer())
+    c = ncode(z.GetNetname())
+    ps = z.GetFilledPolysList(z.GetLayer())
+    big, small = pcbnew.SHAPE_POLY_SET(ps), pcbnew.SHAPE_POLY_SET(ps)
+    big.Inflate(MM(INF), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
+    small.Deflate(MM(0.15), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
+    for k in raster(big):
+        v = cl[li][k]
+        cl[li][k] = c if v in (0, c) else -1
+    for k in raster(ps):
+        cu[li][k] = c
+    items.setdefault(c, []).append(("zone", li, ps))
+    zone_cells[id(ps)] = {(li, k) for k in raster(small)}
 
-
-def plane_at(x, y):
-    best = None
-    for n, (x0, y0, x1, y1), pr in L5:
-        if x0 + 0.4 <= x <= x1 - 0.4 and y0 + 0.4 <= y <= y1 - 0.4 and (best is None or pr > best[1]):
-            best = (n, pr)
-    return best[0] if best else None
+# --- L5 pours for plane drops: a via reaches its net's pour where the fill, pulled back 0.1 mm, covers it ---
+L5 = {}
+for z in b.Zones():
+    if z.GetLayer() == pcbnew.In4_Cu and z.GetZoneName().startswith("plan:") and z.IsFilled():
+        ps = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
+        ps.Deflate(MM(0.1), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
+        L5.setdefault(z.GetNetname(), []).append(ps)
+PLANES = {"GND"} | set(L5)
+_on = {}
 
 
 def on_plane(n, x, y):
-    return n == "GND" or plane_at(x, y) == n
+    if n == "GND":
+        return True
+    k = (n, round(x, 3), round(y, 3))
+    if k not in _on:
+        q = pcbnew.VECTOR2I(MM(x), MM(y))
+        _on[k] = any(ps.Contains(q) for ps in L5.get(n, ()))
+    return _on[k]
 
 
 def ring(r, k=16):
@@ -246,8 +289,11 @@ RINGS = {}
 def ok_at(li, x, y, c, w):
     o = cl[li]
     k = K(x, y)
-    if k < 0 or o[k] not in (0, c):
+    if k < 0:
         return False
+    if o[k] not in (0, c):
+        # its own copper is always walkable at 0.2 mm: reference lanes run 0.2 mm apart, inside each other's margin
+        return cu[li][k] == c and w <= 0.2 + 1e-9
     if w > 0.2 + 1e-9:
         r = (w - 0.2) / 2
         if ovr[li][k]:
@@ -288,7 +334,7 @@ def via_ok(x, y, c):
     return True
 
 
-def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=300000, want_via=False):
+def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=1500000, want_via=False, d0=8):
     """A* on the lattice (ox + i*G, oy + j*G). starts: [li]. goal(li, x, y). Returns [(li, x, y)] or None."""
     def P(i, j):
         return ox + i * G, oy + j * G
@@ -297,7 +343,7 @@ def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=30000
     for li in starts:
         if w > 0.2 + 1e-9 and not ok_at(li, ox, oy, c, w):
             continue              # a wide track cannot start on this pad: the caller retries at 0.2 mm
-        s = (li, 0, 0, 8)
+        s = (li, 0, 0, d0)      # d0: the direction the copper being continued arrives in (8 = free)
         best[s] = 0.0
         heapq.heappush(q, (h(ox, oy), 0.0, s, None))
     n = 0
@@ -316,6 +362,8 @@ def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=30000
             return path[::-1]
         n += 1
         if n > max_nodes:
+            if os.environ.get("MAZE_ONLY"):
+                print("  search gave up at", n, "nodes")
             return None
         for k in (range(8) if d == 8 else ((d + 7) % 8, d, (d + 1) % 8)):
             di, dj = DIRS[k]
@@ -389,6 +437,22 @@ def touch(a, bb_):
         if it[0] == "via":
             return math.hypot(it[1] - x, it[2] - y) <= VIA_D / 2
         return (li is None or li == it[1]) and seg_dist(it[2], it[3], it[4] / 2)(x, y) <= 1e-6
+    if a[0] == "zone" or bb_[0] == "zone":
+        if a[0] != "zone":
+            a, bb_ = bb_, a
+        if bb_[0] == "zone":
+            return False
+
+        def in_zone(x, y):
+            return a[2].Contains(pcbnew.VECTOR2I(MM(x), MM(y)), -1, MM(0.02))
+        if bb_[0] == "pad":       # a pad the pour only overlaps is joined too: test the pad's middle and its four sides
+            pb_ = bb_[2].GetBoundingBox()
+            cx_, cy_, hw_, hh_ = mm(pb_.GetCenter().x), mm(pb_.GetCenter().y), mm(pb_.GetWidth()) / 2 - 0.08, mm(pb_.GetHeight()) / 2 - 0.08
+            return bb_[2].IsOnLayer(LAYERS[a[1]]) and any(in_zone(cx_ + dx * hw_, cy_ + dy * hh_)
+                                                           for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)))
+        if bb_[0] == "via":
+            return in_zone(bb_[1], bb_[2])
+        return bb_[1] == a[1] and (in_zone(*bb_[2]) or in_zone(*bb_[3]))
     if a[0] == "pad" and bb_[0] == "pad":
         return False
     if a[0] == "pad" or (a[0] == "via" and bb_[0] == "trk"):
@@ -427,6 +491,8 @@ def goal_cells(c, tree):
             for li, L in enumerate(LAYERS):
                 if p.IsOnLayer(L):
                     out |= {(li, k) for k, x, y in cells(box, 0) if p.HitTest(pcbnew.VECTOR2I(MM(x), MM(y)))}
+        elif it[0] == "zone":
+            out |= zone_cells[id(it[2])]
         elif it[0] == "via":
             out |= {(li, k) for li in range(len(LAYERS)) for k, x, y in cells((it[1], it[2], it[1], it[2]), VIA_D / 2)
                     if math.hypot(x - it[1], y - it[2]) <= VIA_D / 2}
@@ -568,6 +634,9 @@ def connect(c, idx, tree, w, start=None):
     p = items[c][idx][2]
     ox, oy = start or (mm(p.GetPosition().x), mm(p.GetPosition().y))
     gc = goal_cells(c, tree)
+    if os.environ.get("MAZE_ONLY"):
+        print(f"  connect {items[c][idx][1]}.{p.GetNumber()} at ({ox:.2f},{oy:.2f}) to {len(tree)} items, {len(gc)} goal cells: "
+              + " ".join(f"{items[c][v][0]}" + (f":{items[c][v][1]}" if items[c][v][0] == "pad" else "") for v in sorted(tree)[:8]))
     if not gc:
         return False
     pts = []
@@ -580,6 +649,41 @@ def connect(c, idx, tree, w, start=None):
     def h(x, y):
         return min(max(abs(x - a), abs(y - q)) + 0.41421 * min(abs(x - a), abs(y - q)) for a, q in pts)
 
+    if start is None:
+        # a pad that already carries copper (reference lanes, vias) is continued from that copper's ends and vias,
+        # never from the pad: leaving a lane partway along would make a mid-span joint
+        outs = []
+        comp = tree_of(c, idx)
+        for v in comp:
+            it = items[c][v]
+            if it[0] == "via":
+                outs.append((it[1], it[2], (1, 2, 0), 8))
+            elif it[0] == "trk":
+                for q, o_ in ((it[2], it[3]), (it[3], it[2])):
+                    free_end = not any(
+                        (o2[0] == "via" and math.hypot(o2[1] - q[0], o2[2] - q[1]) < 0.31) or
+                        (o2[0] == "trk" and o2 is not it and o2[1] == it[1] and min(math.dist(q, o2[2]), math.dist(q, o2[3])) < 0.02) or
+                        (o2[0] == "pad" and o2[2].HitTest(pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))))
+                        for o2 in (items[c][v2] for v2 in comp))
+                    if free_end:
+                        # leave a track end within 45 degrees of the way the track runs into it
+                        ang = round(math.atan2(q[1] - o_[1], q[0] - o_[0]) / (math.pi / 4)) % 8
+                        outs.append((q[0], q[1], (it[1],), ang))
+            elif it[0] == "pad" and len(comp) > 1 and not any(
+                    o2[0] == "trk" and any(it[2].HitTest(pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))) for q in (o2[2], o2[3]))
+                    for o2 in (items[c][v2] for v2 in comp)):
+                pc_ = it[2].GetPosition()      # a pad on a pour, with no lane of its own, is a fair place to leave from
+                outs.append((mm(pc_.x), mm(pc_.y), tuple(pad_layers(it[2])), 8))
+        if outs:
+            for sx, sy, sl, d_ in sorted(set(outs), key=lambda o_: h(o_[0], o_[1])):
+                vb = (int((min(xs) - m - sx) / G), int((min(ys) - m - sy) / G), int((max(xs) + m - sx) / G) + 1, int((max(ys) + m - sy) / G) + 1)
+                for ww in ([w, 0.2] if w > 0.2 else [w]):
+                    path = search(c, sx, sy, list(sl), lambda li, x, y: (li, K(x, y)) in gc, h, ww, vb, d0=d_)
+                    if path:
+                        lay(c, path, ww)
+                        return True
+            if len(comp) > 1 and any(items[c][v][0] != "pad" for v in comp):
+                return False
     for ww in ([w, 0.2] if w > 0.2 else [w]):
         path = search(c, ox, oy, [0] if start else pad_layers(p), lambda li, x, y: (li, K(x, y)) in gc, h, ww, box)
         if path:
@@ -665,8 +769,9 @@ members = {r for t in T.TILES if t["name"] in STAGES[STAGE] for r in T.members(t
 nets = sorted({p.GetNetname() for r in members for p in b.FindFootprintByReference(r).Pads() if p.GetNetname()})
 done, failed = 0, []
 straps = 0
-for ref, target, opt in STEPS:           # GND straps first: the hot-loop return stays on the IC's layer
-    if opt.get("gnd") and any(q.GetNetname() == "GND" for q in b.FindFootprintByReference(ref).Pads()):
+RECIPE = {r for t in T.TILES if t.get("copper") for r in T.members(t)}
+for ref, target, opt in STEPS:           # GND straps first, where no reference layout (recipes.py) already drew them
+    if ref not in RECIPE and opt.get("gnd") and any(q.GetNetname() == "GND" for q in b.FindFootprintByReference(ref).Pads()):
         straps += strap(ref, opt["gnd"])
 hot = {ref for ref, target, opt in STEPS if opt.get("gnd") and any(k in opt.get("rule", "").lower() for k in HOT)}
 for n in nets:
@@ -725,8 +830,10 @@ def route_group(n, c, w, idxs):
             failed.append(f"{n.split('/')[-1]} {items[c][i][1]}.{items[c][i][2].GetNumber()}")
 
 
-for n in nets:
-    if n == "GND" or n.startswith("unconnected"):
+ONLY = os.environ.get("MAZE_ONLY")        # debug: route only the nets whose name holds this text
+# signals first, on 0.2 mm; the wide joins of plane-net pads that stand off their pour go last, around them
+for n in sorted(nets, key=lambda n_: (n_ in PLANES, n_.split("/")[-1] in WIDE, n_)):
+    if n == "GND" or n.startswith("unconnected") or (ONLY and ONLY not in n):
         continue
     # a net that leaves the stage is joined among its in-stage pads here and finished with its own stage
     c = ncode(n)

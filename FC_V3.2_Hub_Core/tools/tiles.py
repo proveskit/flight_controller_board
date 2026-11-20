@@ -18,6 +18,8 @@ Per tile:
   kind       "switcher" (kept away from the RF feeds, the crystals and the magnetometer), "sensitive", or None.
   halo       extra clearance in mm around the anchor for pin escape.
   maxsize    (w, h) the tile outline may not outgrow, so it fits its zone.
+  copper     locked reference copper in a part's own frame, and keep, the boxes it needs free (recipes.py).
+             A step with at= is a part of that reference layout: its position is fixed, not solved.
   over       cell (BT11..BT14) the tile must sit over.
 """
 
@@ -33,6 +35,42 @@ ZONE = dict(A=(7.9, 12.9, 22.0, 36.6), B=(28.4, 12.9, 46.5, 38.0), C=(45.5, 12.9
             D1=(13.5, 59.9, 30.0, 78.0), D2=(28.4, 59.9, 56.0, 78.0),
             SW=(0.6, 59.9, 56.0, 83.0), SE=(46.0, 55.0, 85.6, 83.0),
             RTC=(13.0, 58.0, 30.0, 77.4), FE=(62.0, 12.9, 90.4, 78.0), FN=(8.0, 0.6, 83.0, 32.0), FW=(0.6, 8.0, 30.0, 83.0), FS=(22.0, 60.0, 83.0, 90.4))
+import recipes as R  # noqa: E402
+
+
+def _recipe_tile(name, subsystem, anchor, recipe, steps, **more):
+    """A tile built on a reference layout (recipes.py): the recipe's fixed parts first, then the tile's own steps."""
+    r_steps, copper, keep = recipe
+    return dict(name=name, subsystem=subsystem, anchor=anchor, steps=list(r_steps) + list(steps), rest=[], copper=copper, keep=keep, **more)
+
+
+def _with_ina(tile, u, rs, cbyp):
+    """Add the INA219 Kelvin layout (recipes.ina219_kelvin) to a tile whose steps already place the shunt rs."""
+    st, cu, keep, pins = R.ina219_kelvin(u, rs, cbyp)
+    tile["steps"] += st
+    tile["copper"] = list(tile["copper"]) + cu + [(kind, f"{u}.{pin}@{rs}") + tuple(rest) for pin, kind, *rest in pins]
+    tile["keep"] = list(tile["keep"]) + keep
+    return tile
+
+
+def _efuse_tile(name, units, copper=(), keep=()):
+    """A load-switch tile from the TPS2595 reference layout (recipes.efuse): units = (IC, EN resistor, RILM, input
+    capacitor, output capacitor or None, options). The first IC is the anchor; a later one sits at options pose=
+    (x, y, rotation) in the anchor's frame."""
+    steps, c, k = [], [], []
+    for u, ren, rilm, cin, cout, o in units:
+        o = dict(o)
+        pose = o.pop("pose", None)
+        if pose:
+            steps.append((u, f"{units[0][0]}.5", dict(at=dict(rel=units[0][0], pose=pose), w=3,
+                                                     rule="FIRE inputs on the ARM output: short ARM_RAIL power path (p34)")))
+        s_, c_, k_ = R.efuse(u, ren, rilm, cin, cout, **o)
+        steps += s_
+        c += c_
+        k += k_
+    return dict(name=name, subsystem="Load switches", anchor=units[0][0], steps=steps, rest=[], copper=c + list(copper), keep=k + list(keep),
+                source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35, Figure 68")])
+
 
 TILES = [
     dict(name="mcu", subsystem="MCU", anchor="U18", halo=0.4, region=ZONE["C"],
@@ -81,78 +119,29 @@ TILES = [
          steps=[("C14", "U13.1", dict(gnd="U13.2", rule="bulk decoupling at VCC pin 1, TX up to 1.2 A (p4-5)")),
                 ("C11", "U13.1", dict(gnd="U13.2", rule="bulk decoupling at VCC pin 1")),
                 ("R13", "U13.13", {}), ("R97", "U13.17", {})], rest=[]),
-    dict(name="buck3v3", subsystem="3V3 buck", anchor="U10", kind="switcher", region=ZONE["D2"], maxsize=(16.6, 16.6),
-         source=[("tps54225", "TPS54225 Layout Considerations and Figure 15, p15; bootstrap p14")],
-         steps=[
-             ("C1", "U10.14", dict(w=6, away=[("3v3SW", 2.4)], rule="VIN capacitor as near as possible to VIN/VCC, above the SW pins as in Figure 15 (p15 items 1, 14, 15); VIN and SW pins neighbour each other on PWP-14, so 2.4 mm is the clearance that still lets C1 sit at VIN")),
-             ("C27", "U10.12", dict(w=8, also=["U10.11"], max=1.8, rule="bootstrap capacitor directly between VBST and SW (p14)")),
-             ("L4", "U10.10", dict(w=6, rule="inductor at SW, SW node small (p15 item 2)")),
-             ("C15", "L4.1", dict(gnd="U10.8", w=3, rule="output capacitor returns to PGND next to the input capacitor return")),
-             ("C16", "L4.1", dict(gnd="U10.8", w=3, rule="output capacitor")),
-             ("C37", "U10.3", dict(gnd="U10.5", rule="VREG5 capacitor at the pin (p15 item 8)")),
-             ("C36", "U10.4", dict(gnd="U10.5", away=[("3v3SW", 4.0)], rule="SS capacitor away from switching parts (p15 item 3)")),
-             ("R40", "U10.2", dict(gnd="U10.5", away=[("3v3SW", 4.0)], rule="FB divider at the pin, away from SW (p15 items 2, 3, 10)")),
-             ("R38", "U10.2", dict(away=[("3v3SW", 4.0)], rule="FB divider at the pin, sense from the output capacitor")),
-             ("R43", "U10.6", dict(away=[("3v3SW", 3.0)])),
-             ("R124", "U10.7", dict(away=[("3v3SW", 3.0)], rule="EN parts away from switching parts (p15 item 3)")),
-             ("C19", "C1.1", dict(w=1.5, rule="bulk input capacitor behind the ceramic")),
-         ], rest=[]),
-    dict(name="buck5v", subsystem="5 V RF buck", anchor="U12", kind="switcher", region=ZONE["B"],
-         source=[("lt8610ab", "LT8610A/AB Rev C: PCB Layout p19-20, Figure 4 p20; pins p12 (GND 8 + EP 17, SW 9-11, BST 12)")],
-         ep_vias=6,            # Figure 4: thermal vias under the exposed pad to the inner GND planes (12 shown)
-         steps=[
-             ("C3", "U12.5", dict(gnd="U12.8", w=6, max=2.2,
-                                  rule="input capacitor adjacent to VIN and GND pins, smallest loop, same layer (p19, Fig 4 C1)")),
-             ("C5", "U12.12", dict(w=5, max=2.0, rule="BST capacitor at BST and SW: BOOST node as small as possible (p20)")),
-             ("L5", "U12.10", dict(w=6, max=2.6, rule="inductor at the SW pins: SW node as small as possible (p20)")),
-             ("C8", "L5.2", dict(gnd="U12.8", w=3, rule="output capacitor same side, its GND beside the input capacitor GND on the local plane (p19, Fig 4)")),
-             ("C4", "U12.13", dict(gnd="U12.8", w=4, max=2.2, rule="INTVCC capacitor at the pin (Fig 4)")),
-             ("R42", "U12.3", dict(away=[("5vSW", 3.5)], max=2.5, rule="RT node small, shielded from SW/BOOST by ground (p20)")),
-             ("C6", "U12.2", dict(away=[("5vSW", 3.5)])),
-             ("R23", "U12.16", dict(away=[("5vSW", 3.5)], max=3.5, rule="FB node small, shielded from SW/BOOST by ground (p20)")),
-             ("R63", "U12.16", dict(away=[("5vSW", 3.5)], max=3.5, rule="FB divider at the FB pin (p20)")),
-             ("C12", "U12.16", dict(away=[("5vSW", 3.5)], max=3.5)),
-             ("C25", "C3.1", dict(w=1.5, rule="bulk input capacitor behind the small ceramic (p19)")),
-         ], rest=[]),
-    dict(name="charger", subsystem="Solar charger", anchor="U37", kind="switcher", region=(40.0, 24.0, 72.0, 54.0),   # north of the battery sense / inhibit zone SE
-         source=[("bq25798", "BQ25798 SLUSDV2C 8.4.1 Layout Guidelines p139, Figure 8-21 p140, Table 5-1 p4-6"),
-                 ("ina219", "INA219 11.1 p27")],
-         steps=[
-             # p139 item 1: 0.1 uF at PMID/GND and SYS/GND on the IC's layer, one 10 uF in parallel with each
-             ("C99", "U37.29", dict(gnd="U37.27", w=8, rule="0.1 uF small cap on top of the IC at PMID/GND, short traces (p139 item 1)")),
-             ("C106", "U37.25", dict(gnd="U37.27", w=8, rule="0.1 uF at SYS/GND on the IC's layer (p139 item 1)")),
-             ("C97", "U37.2", dict(gnd="U37.27", w=8, max=1.6, rule="0.1 uF close to the VBUS pin (p139 item 4)")),
-             ("C103", "U37.4", dict(w=8, also=["U37.28"], max=1.8, rule="BTST1 47 nF between BTST1 and SW1, on the SW1 side (Table 5-1 p4, p139 item 2)")),
-             ("C104", "U37.19", dict(w=8, also=["U37.26"], max=1.8, rule="BTST2 47 nF between BTST2 and SW2, on the SW2 side (Table 5-1 p5, p139 item 2)")),
-             ("R157", "U37.20", dict(w=3, max=1.8, rule="PROG resistor at the pin (Table 5-1 p5)")),
-             ("C113", "U37.24", dict(w=3, max=1.8, rule="SDRV 1 nF to GND, no ship FET, at the pin (Table 5-1 p5)")),
-             ("R154", "U37.13", dict(w=2, max=2.0)),
-             ("C100", "U37.29", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the PMID 0.1 uF (p139 item 1)")),
-             ("C107", "U37.25", dict(gnd="U37.27", w=6, rule="one 10 uF bulk in parallel with the SYS 0.1 uF (p139 item 1)")),
-             # item 2: inductor from SW1 to SW2, small switch-node copper; bootstraps with vias on both sides
-             ("L1", "U37.28", dict(w=12, also=["U37.26"], rule="inductor between SW1 and SW2, minimum switch-node copper (p139 item 2, Figure 8-21)")),
-             # item 3: REGN cap close, two vias to ground
-             ("C105", "U37.5", dict(gnd="U37.27", w=5, rule="REGN 4.7 uF close to the pin, short trace (p139 item 3)")),
-             # item 4: 0.1 uF close to VBUS, 10 uF further out
-             ("C40", "U37.2", dict(gnd="U37.27", w=2, rule="VBUS 10 uF bulk may sit further away (p139 item 4)")),
-             ("C98", "U37.2", dict(gnd="U37.27", w=2)),
-             ("D19", "C40.1", dict(w=2, rule="input TVS at the VBUS capacitors")),
-             # item 5: BAT capacitors close to BAT and GND
-             ("C42", "U37.22", dict(gnd="U37.27", w=5, rule="BAT 10 uF close to BAT and GND (p139 item 5)")),
-             ("C112", "U37.22", dict(gnd="U37.27", w=3)),
-             ("C101", "U37.29", dict(gnd="U37.27", w=2)), ("C102", "U37.29", dict(gnd="U37.27", w=2)),
-             ("C108", "U37.25", dict(gnd="U37.27", w=2)), ("C109", "U37.25", dict(gnd="U37.27", w=2)),
-             ("C110", "U37.25", dict(gnd="U37.27", w=2)), ("C111", "U37.25", dict(gnd="U37.27", w=2)),
-             # item 7: BATP and TS away from SW1/SW2
-             ("R160", "U37.18", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="BATP and TS traces away from SW1/SW2 (p139 item 7)")),
-             ("R158", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="TS divider away from the switch nodes (p139 item 7)")),
-             ("R159", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)])),
-             ("R155", "U37.17", {}), ("R156", "U37.17", {}),
-             ("R153", "U37.21", {}), ("R70", "U37.1", {}),
-             ("R108", "U37.2", dict(w=3, rule="solar shunt in line ahead of the charger input")),
-             ("U8", "R108.1", dict(w=4, rule="INA219 next to its shunt, Kelvin pair to IN+/IN- (INA219 11.1 p27)")),
-             ("C29", "U8.4", dict(gnd="U8.3", rule="bypass capacitor at VS/GND (INA219 p27)")),
-         ], rest=[]),
+    _recipe_tile("buck3v3", "3V3 buck", "U10", R.buck_tps54225("U10", "C1", "C27", "L4", "C15", "C16", "C37", "R40", "R38", "R43"), [
+        ("C36", "U10.4", dict(gnd="U10.5", away=[("3v3SW", 4.0)], rule="SS capacitor away from switching parts (p15 item 3)")),
+        ("R124", "U10.7", dict(away=[("3v3SW", 3.0)], rule="EN parts away from switching parts (p15 item 3)")),
+        ("C19", "C1.1", dict(w=1.5, rule="bulk input capacitor behind the ceramic")),
+    ], kind="switcher", region=ZONE["D2"], maxsize=(17.8, 16.6),
+        source=[("tps54225", "TPS54225 Layout Considerations and Figure 15, p15; bootstrap p14")]),
+    _recipe_tile("buck5v", "5 V RF buck", "U12",
+                 R.buck_lt8610("U12", "C3", "C5", "L5", "C8", "C4", "C25", "R42", "C6", "R23", "R63", "C12"), [],
+                 kind="switcher", region=ZONE["B"], ep_vias=6,   # Figure 4: thermal vias under the exposed pad (12 shown)
+                 source=[("lt8610ab", "LT8610A/AB Rev C: PCB Layout p19-20, Figure 4 p20; pins p12 (GND 8 + EP 17, SW 9-11, BST 12)")]),
+    _with_ina(_recipe_tile("charger", "Solar charger", "U37",
+                 R.charger_bq25798("U37", "C99", "C106", "C97", "C103", "C104", "R157", "C113", "R154", ["C100", "C101", "C102"],
+                                   ["C107", "C108", "C109", "C110", "C111"], "L1", "C105", ["C42", "C112"], "R160", ["C40", "C98"]), [
+        ("D19", "C40.1", dict(w=2, rule="input TVS at the VBUS capacitors")),
+        # item 7: BATP and TS away from SW1/SW2
+        ("R158", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)], rule="TS divider away from the switch nodes (p139 item 7)")),
+        ("R159", "U37.16", dict(away=[("SW1", 3.0), ("SW2", 3.0)])),
+        ("R155", "U37.17", {}), ("R156", "U37.17", {}),
+        ("R153", "U37.21", {}), ("R70", "U37.1", {}),
+        ("R108", "U37.2", dict(w=3, rule="solar shunt in line ahead of the charger input")),
+    ], kind="switcher", region=(40.0, 24.0, 72.0, 54.0),   # north of the battery sense / inhibit zone SE
+        source=[("bq25798", "BQ25798 SLUSDV2C 8.4.1 Layout Guidelines p139, Figure 8-21 p140, Table 5-1 p4-6"), ("ina219", "INA219 11.1 p27")]),
+                 "U8", "R108", "C29"),
     dict(name="protector", subsystem="Battery protector", anchor="U31", netw={"B-": 1.0}, region=ZONE["SW"],
          source=[("r5460", "R5460 technical notes p18 (no layout figure)")],
          steps=[
@@ -197,35 +186,20 @@ TILES = [
              ("R140", "Q4.4", {}), ("R151", "Q39.4", {}), ("R152", "Q40.4", {}),
              ("Q9", "R140.2", {}), ("Q10", "R151.2", {}), ("Q11", "R152.2", {}),
          ], rest=[]),
-    dict(name="deploy", subsystem="Load switches", anchor="U45",   # ARM e-fuse, then FIRE1 / FIRE2 on ARM_RAIL
-         source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35")],
-         steps=[
-             ("C122", "U45.3", dict(gnd="U45.8", w=5, rule="input ceramic closest to IN and GND, minimum loop (p34)")),
-             ("R169", "U45.7", dict(gnd="U45.8", w=5, rule="RILM close to ILM, other end to the device GND pin (p34)")),
-             ("R181", "U45.2", dict(w=2, rule="EN resistor close to the EN pin (p34)")),
-             ("U46", "U45.5", dict(w=3, rule="FIRE inputs on the ARM output: short ARM_RAIL power path (p34)")),
-             ("U47", "U45.5", dict(w=3)),
-             ("C123", "U46.3", dict(gnd="U46.8", w=5, rule="input ceramic closest to IN and GND (p34)")),
-             ("C124", "U47.3", dict(gnd="U47.8", w=5, rule="input ceramic closest to IN and GND (p34)")),
-             ("R170", "U46.7", dict(gnd="U46.8", w=5, rule="RILM close to ILM, return to device GND (p34)")),
-             ("R171", "U47.7", dict(gnd="U47.8", w=5, rule="RILM close to ILM, return to device GND (p34)")),
-             ("R182", "U46.2", dict(w=2)), ("R183", "U47.2", dict(w=2)),
-             ("C134", "U46.5", dict(w=2)), ("C135", "U47.5", dict(w=2)),
-         ], rest=[]),
-    dict(name="heater", subsystem="Load switches", anchor="U48",
-         source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35")],
-         steps=[
-             ("C125", "U48.3", dict(gnd="U48.8", w=5, rule="input ceramic closest to IN and GND, minimum loop (p34)")),
-             ("R172", "U48.7", dict(gnd="U48.8", w=5, rule="RILM close to ILM, other end to the device GND pin (p34)")),
-             ("R184", "U48.2", dict(w=2, rule="EN resistor close to the EN pin (p34)")), ("C137", "U48.5", dict(w=2)),
-         ], rest=[]),
-    dict(name="paybatt", subsystem="Load switches", anchor="U49",
-         source=[("tps25947", "TPS25947 SLVSFC9C 8.4.1-8.4.2 p62-63, land pattern p73")],
-         steps=[
-             ("C126", "U49.5", dict(gnd="U49.8", w=8, max=1.85, rule="0.1 uF from IN to GND closest to the pins, on the IN side (p62)")),
-             ("R173", "U49.9", dict(gnd="U49.8", w=5, rule="RILM close to ILM, return to the device GND pin (p63)")),
-             ("R185", "U49.1", dict(w=2, rule="EN resistor close to the pin (p63)")), ("C136", "U49.6", dict(w=2)),
-         ], rest=[]),
+    _efuse_tile("deploy", [("U45", "R181", "R169", "C122", None, dict(hi=True)),      # ARM, then FIRE1 / FIRE2 on ARM_RAIL
+                           ("U46", "R182", "R170", "C123", "C134", dict(feed="rail", pose=(7.3, 0.0, 0))),
+                           ("U47", "R183", "R171", "C124", "C135", dict(feed="rail", pose=(7.3, 4.5, 0)))],
+                copper=[   # ARM_RAIL: U45 OUT to both FIRE input capacitors on F.Cu; the trunk walls off the FIRE EN
+                           # pins on the west, so each gets its via beside the EN resistor
+                    ("trk", "U45.5", [(0.95, 0.75), (1.4, 0.75), (1.65, 1.0)], 0.25),
+                    ("trk", "U45.5", [(1.65, 1.0), (3.7, 1.0), (4.16, 0.54), (5.2, 0.54)], 0.5),
+                    ("trk", "U45.5", [(3.7, 1.0), (3.7, 4.58), (4.16, 5.04), (5.2, 5.04)], 0.5),
+                    ("trk", "U46.2", [(-2.1, -0.42), (-2.8, -0.42)], 0.2), ("via", "U46.2", (-2.8, -0.42)),
+                    ("trk", "U47.2", [(-2.1, -0.42), (-2.8, -0.42)], 0.2), ("via", "U47.2", (-2.8, -0.42))],
+                keep=[("U45", (2.5, -0.9, 4.8, 5.4))]),
+    _efuse_tile("heater", [("U48", "R184", "R172", "C125", "C137", dict(hi=True))]),
+    _recipe_tile("paybatt", "Load switches", "U49", R.efuse_rpw("U49", "R185", "R173", "C126", "C136"), [],
+                 source=[("tps25947", "TPS25947 SLVSFC9C 8.4.1-8.4.2 p62-63, Figure 8-22, land pattern p73")]),
     dict(name="ilmadc", subsystem="Load switches", anchor="U50", kind="sensitive",
          source=[("ads7128", "ADS7128 SBAS868A 11.1-11.2 p78")],
          steps=[
@@ -283,21 +257,19 @@ TILES = [
     dict(name="qwiic", subsystem="Load switches", anchor="J5", source=[("-", "connector")], steps=[], rest=[]),
 ]
 
-# One tile per face switch: TPS259570 e-fuse + input and output capacitors + RILM + EN pull-down + the two I2C
-# pull-ups of that face (they hang off the switched face rail).
+# One tile per face switch: the TPS259570 reference layout plus the two I2C pull-ups of that face (they hang off the
+# switched face rail).
 _FACE = [("fsw0", "U38", "C115", "C127", "R162", "R174", "R44", "R62", "FE"), ("fsw1", "U39", "C116", "C128", "R163", "R175", "R45", "R61", "FN"),
          ("fsw2", "U40", "C117", "C129", "R164", "R176", "R53", "R60", "FW"), ("fsw3", "U41", "C118", "C130", "R165", "R177", "R56", "R59", "FS"),
          ("fsw4", "U42", "C119", "C131", "R166", "R178", "R57", "R58", "FN"), ("fsw5", "U43", "C120", "C132", "R167", "R179", "R72", "R73", "FE"),
          ("fswp", "U44", "C121", "C133", "R168", "R180", None, None, None)]
 for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
-    _steps = [(_ci, f"{_u}.3", dict(gnd=f"{_u}.8", w=5, rule="input ceramic closest to IN and GND, minimum loop (TPS2595 11.1 p34)")),
-              (_rl, f"{_u}.7", dict(gnd=f"{_u}.8", w=5, rule="RILM close to ILM, other end to the device GND pin (p34)")),
-              (_co, f"{_u}.5", dict(gnd=f"{_u}.8", w=4, tol=2.5, rule="output ceramic at OUT")),  # no distance given
-              (_re, f"{_u}.2", dict(w=2, rule="EN resistor close to the EN pin (p34)"))]
+    _t = _efuse_tile(_n, [(_u, _re, _rl, _ci, _co, {})])
     if _p1:
-        _steps += [(_p1, f"{_co}.1", dict(w=1)), (_p2, f"{_co}.1", dict(w=1))]
-    TILES.append(dict(name=_n, subsystem="Load switches", anchor=_u, steps=_steps, rest=[], **(dict(region=ZONE[_z]) if _z else {}),
-                      source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35")]))
+        _t["steps"] += [(_p1, f"{_co}.1", dict(w=1)), (_p2, f"{_co}.1", dict(w=1))]
+    if _z:
+        _t["region"] = ZONE[_z]
+    TILES.append(_t)
 
 # Cell thermometers read the cell, not a neighbour's heat: each stays KEEP_T mm (centre to centre) from the VBUSP
 # e-fuses, which carry up to about 2.2 A (0.15 W at 34 mOhm) for burns, the heater and the payload. tile_place.py
@@ -361,7 +333,10 @@ def check(refs):
             seen[r] = t["name"]
     return sorted(r for r in refs if r not in seen and r not in FIXED and not r.startswith("FID"))
 
-ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "charger", "i2cmux", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt", "inh_solar", "deploy", "heater", "paybatt", "ilmadc", "ui", "watchdog", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp"]
+# The big tiles and the battery chain take their zones first. The load switches carry reference copper and keep their
+# shape, so they go down before the small tiles the placer may re-solve on the board; the cell thermometers go before
+# the hot e-fuses, which then keep their distance.
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "tmp_bt13", "mag", "mcu", "swd", "protector", "inh_ls", "buck5v", "buck3v3", "charger", "battsense", "inh_batt", "inh_solar", "tmp_bt11", "tmp_bt12", "tmp_bt14", "deploy", "heater", "paybatt", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp", "ilmadc", "i2cmux", "psram", "sdnand", "watchdog", "mcu_aux", "ui", "fuse_n", "imu", "ntc_bt11"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")

@@ -1,0 +1,345 @@
+"""Reference layouts for the power parts: fixed satellite positions and locked copper, drawn once per part type from
+the manufacturer's layout figure and stamped at every instance.
+
+Each recipe returns (steps, copper, keep):
+  steps   tile steps (tiles.py form) whose at= option fixes the part in the frame of the recipe's IC
+  copper  ("trk", "REF.PAD", [(x, y), ...], width[, layer])   polyline, net of that pad, F.Cu unless a layer is named
+          ("via", "REF.PAD", (x, y))                           0.6 / 0.3 mm through via on that pad's net
+          ("zone", "REF.PAD", [(x, y), ...][, layer])          filled polygon on that pad's net
+          Coordinates are mm in the footprint frame of REF at rotation 0 (y down), so a recipe turns with its part.
+          "REF.PAD@FRAME" takes the net from REF.PAD and the frame from the part FRAME.
+  keep    (REF, (x0, y0, x1, y1)) boxes in REF's frame that the tile solver and the tile placer leave free
+gen_tiles.py places the at= parts, route_recipes.py lays and locks the copper. Segments are H, V or 45 degrees.
+"""
+
+
+def pad_at(u, xy, other):
+    """at= spec for a two-pad part: its pad on the step target's net sits at xy in u's frame, its other pad lies
+    toward N, S, E or W."""
+    return dict(rel=u, xy=xy, other=other)
+
+
+def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False):
+    """TPS259570 in DSG-8 (SLVSE57C 11.1-11.2 p34-35, Figure 68). Pins 3-4 IN on the west, 5 OUT 6 FLT 7 ILM 8 GND
+    on the east, exposed pad 9 GND. Input capacitor from IN straight down to a ground strap that runs under the
+    package into the exposed pad (the figure's power ground); RILM and the EN resistor return on a top strap to
+    GND pin 8; EN leaves west, FLT and ILM leave east. feed="plane": IN drops to its L5 pour (two vias when hi,
+    for the 2 A parts); feed="rail": IN is fed by copper the tile adds."""
+    P = f"{u}."
+    steps = [
+        (cin, P + "3", dict(at=pad_at(u, (-2.1, 0.54), "S"), gnd=P + "9", w=5, max=1.5,
+                            rule="input ceramic closest to IN and GND, minimum loop (TPS2595 11.1 p34, Figure 68)")),
+        (rilm, P + "7", dict(at=pad_at(u, (2.1, -0.42), "N"), gnd=P + "8", w=5, max=1.5,
+                             rule="RILM close to ILM, other end to the device GND pin (p34)")),
+        (ren, P + "2", dict(at=pad_at(u, (-2.1, -0.42), "N"), w=2, max=1.5, rule="EN resistor close to the EN pin (p34)")),
+    ]
+    copper = [
+        ("trk", P + "4", [(-0.95, 0.75), (-2.1, 0.75)], 0.25),
+        ("trk", P + "3", [(-0.95, 0.25), (-1.5, 0.25), (-1.79, 0.54), (-2.1, 0.54)], 0.25),
+        ("trk", P + "2", [(-0.95, -0.25), (-2.0, -0.25)], 0.2),
+        ("trk", P + "7", [(0.95, -0.25), (2.0, -0.25)], 0.2),
+        # top strap: both resistor returns to GND pin 8, pin 8 into the exposed pad
+        ("trk", P + "8", [(-2.1, -1.44), (0.26, -1.44), (0.95, -0.75)], 0.25),
+        ("trk", P + "8", [(2.1, -1.44), (1.64, -1.44), (0.95, -0.75)], 0.25),
+        ("trk", P + "8", [(0.95, -0.75), (0.2, -0.75)], 0.25),
+        # bottom strap: capacitor returns into the exposed pad, two vias on the strap, two in the pad
+        ("via", P + "9", (0.0, -0.4)), ("via", P + "9", (0.0, 0.4)), ("via", P + "9", (-1.0, 1.5)),
+    ]
+    if cout:
+        copper += [("trk", P + "9", [(-2.1, 1.5), (0.0, 1.5)], 0.3), ("trk", P + "9", [(0.0, 1.5), (0.0, 0.6)], 0.3)]
+    else:
+        copper += [("trk", P + "9", [(-2.1, 1.5), (-0.4, 1.5), (0.0, 1.1), (0.0, 0.6)], 0.3)]
+    keep = [(u, (-2.5, -1.95, 2.5, 1.95))]
+    if cout:
+        steps.append((cout, P + "5", dict(at=pad_at(u, (2.1, 0.85), "S"), gnd=P + "9", w=4, max=1.5,
+                                          rule="output ceramic at OUT, return on the same ground strap")))
+        copper += [("trk", P + "5", [(0.95, 0.75), (2.1, 0.75)], 0.25),
+                   ("trk", P + "9", [(0.0, 1.5), (1.79, 1.5), (2.1, 1.81)], 0.3), ("via", P + "9", (1.0, 1.5))]
+        keep.append((u, (-2.5, 1.9, 2.5, 2.3)))
+    if feed == "plane":
+        copper += [("trk", P + "4", [(-2.1, 0.54), (-2.59, 0.54), (-3.0, 0.95)], 0.5), ("via", P + "4", (-3.0, 0.95))]
+        keep.append((u, (-3.4, 0.2, -2.5, 1.35)))
+        if hi:
+            copper += [("trk", P + "4", [(-3.0, 0.95), (-3.0, 2.25)], 0.5), ("via", P + "4", (-3.0, 2.25))]
+            keep.append((u, (-3.4, 1.35, -2.5, 2.65)))
+    return steps, copper, keep
+
+
+def ina219_kelvin(u, rs, cbyp):
+    """INA219 in SOT-23-8 on a 1210 shunt (SBOS448 11.1 p27, Figure 30): the IC stands above the shunt, turned so
+    IN+ and IN- face it, and the two sense tracks run down between the shunt pads and turn outward into the pads'
+    inside edges, a matched Kelvin pair that carries no load current. GND and VS take a via and the bypass
+    capacitor right below their pins. Frame: the shunt at rotation 0 (pad 1 west, pad 2 east). Returns the steps for
+    the IC and its capacitor, to follow the shunt's own step."""
+    P = f"{u}."
+    steps = [
+        (u, f"{rs}.1", dict(at=dict(rel=rs, pose=(0.65, -5.0, 90)), w=4, rule="INA219 next to its shunt, Kelvin pair to IN+/IN- (INA219 11.1 p27)")),
+        (cbyp, P + "4", dict(at=dict(rel=rs, xy=(2.2, -2.4), other="E"), gnd=P + "3", max=2.0, rule="bypass capacitor at VS/GND (INA219 p27)")),
+    ]
+    R = f"{rs}."
+    copper = [   # coordinates in the shunt's frame; the pad names only pick the net
+        ("trk", R + "1", [(-0.325, -3.8625), (-0.325, -1.7), (-0.9, -1.125)], 0.2),
+        ("trk", R + "2", [(0.325, -3.8625), (0.325, -1.7), (0.9, -1.125)], 0.2),
+    ]
+    return steps, copper, [(rs, (-1.6, -8.8, 4.4, -1.6))], [
+        # in the shunt's frame, nets of the IC's pins: GND 3 and 8, VS 4 and A1 7 on +3V3
+        ("3", "trk", [(0.975, -3.8625), (0.975, -2.5)], 0.25), ("3", "via", (0.975, -2.5)),
+        ("4", "trk", [(1.625, -3.8625), (1.625, -2.9), (2.0, -2.525), (2.2, -2.525)], 0.25),
+        ("4", "trk", [(2.2, -2.4), (2.2, -3.3)], 0.25), ("4", "via", (2.2, -3.3)),
+        ("3", "trk", [(3.16, -2.4), (3.9, -2.4)], 0.25), ("3", "via", (3.9, -2.4)),
+        ("8", "trk", [(-0.325, -6.1375), (-0.325, -7.2)], 0.25), ("8", "via", (-0.325, -7.2)),
+        ("7", "trk", [(0.325, -6.1375), (0.325, -8.3)], 0.25), ("7", "via", (0.325, -8.3)),
+    ]
+
+
+def efuse_rpw(u, ren, rilm, cin, cout):
+    """TPS25947 in RPW-10 (SLVSFC9C 8.4.1-8.4.2 p62-63, Figure 8-22). IN (5) and OUT (6) are the two long centre
+    pads; each is entered from one end only, IN from the north, OUT from the south, as in the figure. Input
+    capacitor on the IN end, output capacitor on the OUT end. RILM sits between ILM (9) and GND (8), the EN resistor
+    between EN (1) and GND (2): the quiet returns the datasheet asks for, each with its own via."""
+    P = f"{u}."
+    steps = [
+        (cin, P + "5", dict(at=pad_at(u, (-0.25, -2.02), "E"), gnd=P + "8", w=8, max=2.1,
+                            rule="0.1 uF from IN to GND closest to the pins, on the IN end of the pad (p62); 2.02 mm is the IN pad centre to the capacitor pad, 0.5 mm copper between them")),
+        (rilm, P + "9", dict(at=pad_at(u, (2.05, -0.5), "S"), gnd=P + "8", w=5, max=1.5,
+                             rule="RILM close to ILM, return to the device GND pin (p63)")),
+        (ren, P + "1", dict(at=pad_at(u, (-2.05, -0.7), "S"), w=2, max=1.5, rule="EN resistor close to the pin (p63)")),
+        (cout, P + "6", dict(at=pad_at(u, (0.25, 2.02), "W"), w=2, rule="output ceramic on the OUT end of the pad")),
+    ]
+    copper = [
+        ("trk", P + "5", [(-0.25, -1.0), (-0.25, -2.02)], 0.25),
+        ("trk", P + "5", [(-0.25, -2.02), (-2.7, -2.02)], 0.5), ("via", P + "5", (-1.4, -2.02)), ("via", P + "5", (-2.7, -2.02)),
+        ("trk", P + "8", [(0.71, -2.02), (1.6, -2.02)], 0.4), ("via", P + "8", (1.6, -2.02)),
+        ("trk", P + "8", [(0.71, -2.02), (0.71, -2.95)], 0.4), ("via", P + "8", (0.71, -2.95)),
+        ("trk", P + "6", [(0.25, 1.0), (0.25, 2.02)], 0.25),
+        ("trk", P + "8", [(-0.71, 2.02), (-1.6, 2.02)], 0.4), ("via", P + "8", (-1.6, 2.02)),
+        ("trk", P + "9", [(0.9, -0.225), (1.5, -0.225), (1.775, -0.5), (2.05, -0.5)], 0.2),
+        ("trk", P + "8", [(0.9, 0.225), (1.5, 0.225), (1.795, 0.52), (2.05, 0.52)], 0.2),
+        ("trk", P + "8", [(2.05, 0.52), (2.95, 0.52)], 0.3), ("via", P + "8", (2.95, 0.52)),
+        ("trk", P + "1", [(-0.9, -0.7), (-2.05, -0.7)], 0.2),
+        ("trk", P + "2", [(-0.9, -0.225), (-1.4, -0.225), (-1.945, 0.32), (-2.05, 0.32)], 0.2),
+        ("trk", P + "2", [(-2.05, 0.32), (-2.95, 0.32)], 0.3), ("via", P + "2", (-2.95, 0.32)),
+    ]
+    return steps, copper, [(u, (-3.1, -3.3, 3.3, 2.6))]
+
+
+def buck_tps54225(u, cin, cbst, ind, cout1, cout2, c_vreg, r_fb_lo, r_fb_hi, r_pg):
+    """TPS54225 in HTSSOP-14 (SLVSA15C Layout Considerations and Figure 15, p15). East side top to bottom: VCC 14,
+    VIN 13, VBST 12, SW 11-10, PGND 9-8. VIN pour and input capacitor north-east, SW pour straight east into the
+    inductor, the inductor turned so its output pad comes back under the IC, where both output capacitors return
+    to the PGND pins on one short pour (items 1, 2, 6, 9, 13). Pours instead of tracks for VIN, SW, PGND and VOUT;
+    VOUT drops to the +3V3 plane on four vias, VIN rises from VBUSP on two (item 12).
+    West side top to bottom: VO 1, VFB 2, VREG5 3, SS 4, GND 5, PG 6, EN 7. The VREG5 capacitor stands straight west
+    of pins 3 and 5 (item 8), so both of its pads are fed by a straight lane; SS drops to a via between the pins and
+    that capacitor; the feedback divider is on a lane round the north-west corner (item 10); VO and EN take a via
+    at their pin, PG leaves south-west to its pull-up, which returns to VREG5 on a lane round the capacitor."""
+    P = f"{u}."
+    steps = [
+        (cin, P + "14", dict(at=pad_at(u, (4.725, -2.0), "E"), w=6, max=2.0,
+                             rule="VIN capacitor as near as possible to VIN/VCC, above the SW pins as in Figure 15 (p15 items 1, 14, 15)")),
+        (cbst, P + "12", dict(at=pad_at(u, (4.45, -0.65), "E"), w=8, max=1.8, rule="bootstrap capacitor directly between VBST and SW (p14)")),
+        (ind, P + "10", dict(at=pad_at(u, (7.6, 1.1), "S"), w=6, rule="inductor at SW, SW node small (p15 item 2)")),
+        (cout1, f"{ind}.1", dict(at=pad_at(u, (3.2, 5.15), "N"), gnd=P + "8", w=3,
+                                 rule="output capacitor returns to PGND next to the input capacitor return (p15 item 9)")),
+        (cout2, f"{ind}.1", dict(at=pad_at(u, (1.6, 5.15), "N"), gnd=P + "8", w=3, rule="output capacitor on the same PGND pour")),
+        (c_vreg, P + "3", dict(at=pad_at(u, (-5.25, -0.775), "S"), gnd=P + "5", max=2.6, rule="VREG5 capacitor at the pin (p15 item 8)")),
+        (r_fb_lo, P + "2", dict(at=pad_at(u, (-3.9, -4.6), "E"), gnd=P + "5", away=[("3v3SW", 4.0)], max=4.0,
+                                rule="FB divider at the pin, away from SW (p15 items 2, 3, 10)")),
+        (r_fb_hi, P + "2", dict(at=pad_at(u, (-3.9, -6.2), "E"), away=[("3v3SW", 4.0)], max=5.5, rule="FB divider at the pin, sense from the output")),
+        (r_pg, P + "6", dict(at=pad_at(u, (-4.2, 3.9), "W"), away=[("3v3SW", 3.0)])),
+    ]
+    copper = [
+        ("zone", P + "13", [(2.2, -3.75), (5.25, -3.75), (5.25, -1.2), (2.2, -1.2)]),
+        ("via", P + "13", (2.9, -3.2)), ("via", P + "13", (4.4, -3.2)),
+        ("trk", P + "8", [(6.275, -2.0), (7.3, -2.0)], 0.4), ("via", P + "8", (7.3, -2.0)),
+        ("trk", P + "8", [(6.275, -2.0), (6.275, -3.0)], 0.4), ("via", P + "8", (6.275, -3.0)),
+        ("trk", P + "12", [(2.8625, -0.65), (4.45, -0.65)], 0.25),
+        ("zone", P + "10", [(2.2, -0.15), (5.0, -0.15), (5.0, -0.96), (5.85, -0.96), (5.85, -0.15), (9.3, -0.15), (9.3, 2.1),
+                            (5.9, 2.1), (5.9, 0.9), (2.2, 0.9)]),
+        ("zone", P + "8", [(2.2, 1.1), (3.9, 1.1), (3.9, 4.1), (1.0, 4.1), (1.0, 3.1), (2.2, 3.1)]),
+        ("via", P + "8", (2.5, 2.65)), ("via", P + "8", (3.5, 2.65)),
+        ("trk", P + "8", [(2.8625, 1.95), (1.4, 1.95)], 0.3), ("trk", P + "9", [(2.8625, 1.3), (1.4, 1.3)], 0.3),
+        ("trk", P + "5", [(-2.8625, 0.65), (-1.4, 0.65)], 0.3),
+        ("zone", P + "1", [(1.0, 4.65), (3.9, 4.65), (3.9, 5.7), (9.3, 5.7), (9.3, 7.7), (1.0, 7.7)]),
+        ("via", P + "1", (1.5, 6.9)), ("via", P + "1", (2.8, 6.9)), ("via", P + "1", (4.1, 6.9)), ("via", P + "1", (5.4, 6.9)),
+        # west side
+        ("trk", P + "1", [(-3.1, -1.95), (-3.1, -2.75)], 0.25), ("via", P + "1", (-3.1, -2.75)),      # VO senses the +3V3 plane
+        ("trk", P + "7", [(-3.1, 1.95), (-3.1, 2.75)], 0.25), ("via", P + "7", (-3.1, 2.75)),         # EN
+        ("trk", P + "3", [(-2.8625, -0.65), (-5.25, -0.65)], 0.25), ("trk", P + "5", [(-2.8625, 0.65), (-5.25, 0.65)], 0.25),
+        ("trk", P + "5", [(-5.25, 0.775), (-5.25, 1.6)], 0.3), ("via", P + "5", (-5.25, 1.6)),
+        ("trk", P + "4", [(-2.8625, 0.0), (-4.25, 0.0)], 0.2), ("via", P + "4", (-4.25, 0.0)),        # SS
+        ("trk", P + "2", [(-2.8625, -1.3), (-4.0, -1.3), (-4.2, -1.5), (-4.2, -4.6)], 0.2),
+        ("trk", P + "2", [(-3.9, -4.6), (-3.9, -6.2)], 0.2),
+        ("trk", P + "5", [(-2.35, -4.6), (-2.35, -3.75)], 0.3), ("via", P + "5", (-2.35, -3.75)),     # divider foot to SGND
+        ("trk", P + "1", [(-2.35, -6.2), (-1.4, -6.2)], 0.25), ("via", P + "1", (-1.4, -6.2)),
+        ("trk", P + "6", [(-2.8625, 1.3), (-4.0, 1.3), (-4.2, 1.5), (-4.2, 3.9)], 0.2),
+        ("trk", P + "3", [(-5.75, 3.9), (-6.05, 3.6), (-6.05, -0.35), (-5.7, -0.7), (-5.25, -0.7)], 0.25),   # PG pulls up to VREG5
+    ]
+    return steps, copper, [(u, (0.9, -3.85, 11.2, 7.9)), (u, (-6.25, -1.6, -3.9, 1.95)), (u, (-4.7, -7.0, -1.0, -3.2)),
+                           (u, (-6.6, 1.95, -2.7, 4.8))]
+
+
+def buck_lt8610(u, cin, cbst, ind, cout, cvcc, cbulk, r_rt, c_ss, r_fb_lo, r_fb_hi, c_ff):
+    """LT8610AB in MSOP-16E (Rev C PCB Layout p19-20, Figure 4). Bottom row 1-8: SYNC, TR/SS, RT, EN, VIN, VIN, NC,
+    GND. Top row 16-9: FB, PG, BIAS, INTVCC, BST, SW, SW, SW. Input capacitor straight under VIN and GND pin 8 on
+    one local ground pour that also takes the bulk and output capacitor returns; SW pour from the three SW pins
+    east into the inductor; BST and INTVCC capacitors above their pins; BIAS on a via to the RF_VCC pour. The RT
+    resistor and SS capacitor hang under their pins on short lanes, the feedback divider and its feed-forward
+    capacitor sit west of FB, all kept on the far side of the IC from SW and BST (p20)."""
+    P = f"{u}."
+    steps = [
+        (cin, P + "5", dict(at=pad_at(u, (0.5, 3.9), "E"), gnd=P + "8", w=6, max=2.2,
+                            rule="input capacitor adjacent to VIN and GND pins, smallest loop, same layer (p19, Fig 4 C1)")),
+        (cbst, P + "12", dict(at=pad_at(u, (0.9, -3.7), "E"), w=5, max=2.0, rule="BST capacitor at BST and SW: BOOST node as small as possible (p20)")),
+        (ind, P + "10", dict(at=pad_at(u, (3.5, -2.4), "E"), w=6, max=2.6, rule="inductor at the SW pins: SW node as small as possible (p20)")),
+        (cout, f"{ind}.2", dict(at=pad_at(u, (9.1, 2.03), "S"), gnd=P + "8", w=3,
+                                rule="output capacitor same side, its GND on the local ground pour with the input capacitor GND (p19, Fig 4)")),
+        (cvcc, P + "13", dict(at=pad_at(u, (-0.36, -4.0), "N"), gnd=P + "8", w=4, max=2.2, rule="INTVCC capacitor at the pin (Fig 4)")),
+        (cbulk, f"{cin}.1", dict(at=pad_at(u, (0.45, 6.32), "E"), w=1.5, rule="bulk input capacitor behind the small ceramic, on the same pours (p19)")),
+        (r_rt, P + "3", dict(at=pad_at(u, (-1.15, 4.4), "S"), away=[("5vSW", 3.5)], max=2.5, rule="RT node small, shielded from SW/BOOST by ground (p20)")),
+        (c_ss, P + "2", dict(at=pad_at(u, (-2.4, 4.0), "S"), away=[("5vSW", 3.5)])),
+        (r_fb_lo, P + "16", dict(at=pad_at(u, (-3.4, -2.6), "W"), away=[("5vSW", 3.5)], max=3.5, rule="FB node small, shielded from SW/BOOST by ground (p20)")),
+        (r_fb_hi, P + "16", dict(at=pad_at(u, (-3.4, -1.0), "W"), away=[("5vSW", 3.5)], max=3.5, rule="FB divider at the FB pin (p20)")),
+        (c_ff, P + "16", dict(at=pad_at(u, (-3.3, -4.2), "W"), away=[("5vSW", 3.5)], max=3.5)),
+    ]
+    copper = [
+        ("zone", P + "5", [(-0.4, 2.3), (0.9, 2.3), (0.9, 4.9), (1.1, 4.9), (1.1, 8.85), (-1.9, 8.85), (-1.9, 7.75), (-0.4, 7.75)]),
+        ("via", P + "5", (0.3, 8.3)), ("via", P + "5", (-1.0, 8.3)),
+        ("zone", P + "8", [(1.6, 1.4), (2.6, 1.4), (2.6, 3.3), (10.45, 3.3), (10.45, 5.6), (4.1, 5.6), (4.1, 7.7), (2.7, 7.7),
+                           (2.7, 5.6), (1.6, 5.6)]),
+        ("via", P + "8", (3.5, 4.45)), ("via", P + "8", (4.9, 4.45)), ("via", P + "8", (6.3, 4.45)),
+        ("trk", P + "8", [(1.75, 2.1), (1.75, 1.05), (1.45, 0.75), (1.2, 0.75)], 0.25),
+        ("trk", P + "1", [(-1.75, 2.1), (-1.75, 1.05), (-1.45, 0.75), (-1.2, 0.75)], 0.25),
+        ("zone", P + "10", [(0.62, -1.45), (0.62, -4.1), (4.5, -4.1), (4.5, -0.7), (2.45, -0.7), (2.45, -1.45)]),
+        ("trk", P + "12", [(0.25, -2.1), (0.25, -3.05), (0.9, -3.7)], 0.2),
+        ("trk", P + "13", [(-0.25, -2.1), (-0.25, -4.0)], 0.2),
+        ("trk", P + "14", [(-0.75, -2.1), (-0.75, -3.05), (-1.12, -3.42), (-1.25, -3.42)], 0.2), ("via", P + "14", (-1.25, -3.42)),
+        ("trk", P + "8", [(-1.3, -5.55), (0.6, -5.55)], 0.3), ("via", P + "8", (-1.3, -5.55)), ("via", P + "8", (0.6, -5.55)),
+        ("zone", P + "14", [(8.1, -0.75), (10.1, -0.75), (10.1, 1.5), (10.45, 1.5), (10.45, 2.6), (7.75, 2.6), (7.75, 1.5), (8.1, 1.5)]),
+        ("via", P + "14", (8.45, 0.4)), ("via", P + "14", (9.75, 0.4)),
+        # RT and SS under their pins
+        ("trk", P + "3", [(-0.75, 2.1), (-0.75, 3.2), (-1.0, 3.45), (-1.0, 4.1)], 0.2),
+        ("trk", P + "8", [(-1.15, 5.95), (-1.15, 6.9)], 0.3), ("via", P + "8", (-1.15, 6.9)),
+        ("trk", P + "2", [(-1.25, 2.1), (-1.25, 3.05), (-2.1, 3.9), (-2.4, 3.9)], 0.2),
+        ("trk", P + "8", [(-2.4, 4.96), (-3.15, 4.96)], 0.3), ("via", P + "8", (-3.15, 4.96)),
+        # feedback: divider foot on a GND via, divider top and feed-forward capacitor on RF_VCC vias
+        ("trk", P + "16", [(-1.75, -2.6), (-3.4, -2.6)], 0.2), ("trk", P + "16", [(-3.4, -2.6), (-3.4, -1.0)], 0.2),
+        ("trk", P + "16", [(-3.4, -2.6), (-3.4, -4.2)], 0.2),
+        ("trk", P + "8", [(-4.95, -2.6), (-5.9, -2.6)], 0.3), ("via", P + "8", (-5.9, -2.6)),
+        ("trk", P + "14", [(-4.95, -1.0), (-5.9, -1.0)], 0.25), ("via", P + "14", (-5.9, -1.0)),
+        ("trk", P + "14", [(-4.26, -4.2), (-5.0, -4.2)], 0.25), ("via", P + "14", (-5.0, -4.2)),
+    ]
+    return steps, copper, [(u, (-1.9, -6.2, 10.55, -3.1)), (u, (1.5, -3.1, 10.55, 5.7)), (u, (-2.0, 2.9, 4.3, 8.9)),
+                           (u, (-6.3, -4.8, -2.6, -0.1)), (u, (-3.6, 2.9, -0.5, 7.3))]
+
+
+def charger_bq25798(u, c_pmid, c_sys, c_vbus, c_bt1, c_bt2, r_prog, c_sdrv, r_ce, cb_pmid, cb_sys, ind, c_regn, cb_bat, r_batp, cb_vbus):
+    """BQ25798 in RQM-29 (SLUSDV2C 8.4.1 p139, Figure 8-21 p140), frame with the power pins on top: PMID 29, SW1 28,
+    GND 27, SW2 26, SYS 25 from west to east; VBUS, BTST1, REGN on the west side; BAT, INT, PROG, BTST2, BATP, ILIM
+    on the east; GND, CE, SCL, SDA on the south.
+    Item 1: the PMID and SYS 0.1 uF sit straight above their pins and share GND pin 27. Every 10 uF bulk capacitor
+    stands in a row beside them, PMID to the west and SYS to the east, on one pour each, and all return to one
+    ground bar above the rows with a via at each capacitor.
+    Item 2: SW1 and SW2 turn inward to three vias each under the IC and run on B.Cu (0.6 mm) south to three vias at
+    each inductor pad; two GND vias between them keep the planes whole under the IC. The BTST capacitors return
+    to those B.Cu tracks on a via of their own.
+    Item 3: REGN capacitor on a short lane, two GND vias. Item 4: VBUS 0.1 uF on the two VBUS lanes, a VBUS strip
+    west to the bulk capacitors. Item 5: BAT pour east with its capacitors and three vias to the VBUSP plane.
+    The fine-pitch pins leave on straight 0.2 mm lanes; each capacitor pad is offset so its neighbours' lanes pass.
+    East side: INT runs straight out under the BAT strip to a via; PROG, BTST2, BATP and ILIM fan south-east on
+    parallel 45-degree lanes 0.4 mm apart, each to its own part, which is why the BTST2 capacitor sits 2.5 mm from
+    its pin (the datasheet gives no distance). TS, SDA and SCL leave south-east to a via each, clear of the B.Cu
+    switch-node tracks."""
+    P = f"{u}."
+    pm = [-2.5 - 2.1 * k for k in range(len(cb_pmid))]          # x of each bulk capacitor
+    sy = [2.5 + 2.1 * k for k in range(len(cb_sys))]
+    ba = [7.7 + 2.1 * k for k in range(len(cb_bat))]
+    vb = [-7.6 - 2.1 * k for k in range(len(cb_vbus))]
+    west, east, bat_e, vb_w = pm[-1] - 1.0, sy[-1] + 1.0, ba[-1] + 1.9, vb[-1] - 0.9
+    steps = [
+        (c_pmid, P + "29", dict(at=pad_at(u, (-0.96, -3.0), "E"), gnd=P + "27", w=8, max=1.5,
+                                rule="0.1 uF small cap on top of the IC at PMID/GND, short traces (p139 item 1)")),
+        (c_sys, P + "25", dict(at=pad_at(u, (0.96, -4.02), "W"), gnd=P + "27", w=8, max=2.5,
+                               rule="0.1 uF at SYS/GND on the IC's layer (p139 item 1)")),
+        (c_vbus, P + "2", dict(at=pad_at(u, (-3.45, -1.0), "N"), gnd=P + "27", w=8, max=1.6, rule="0.1 uF close to the VBUS pin (p139 item 4)")),
+        (c_bt1, P + "4", dict(at=pad_at(u, (-3.6, -0.03), "W"), w=8, max=1.8,
+                              rule="BTST1 47 nF between BTST1 and SW1, SW1 side on a via (Table 5-1 p4, p139 item 2)")),
+        (c_bt2, P + "19", dict(at=pad_at(u, (4.15, 1.34), "E"), w=8, max=2.5,
+                               rule="BTST2 47 nF between BTST2 and SW2, SW2 side on a via (Table 5-1 p5, p139 item 2)")),
+        (r_prog, P + "20", dict(at=pad_at(u, (3.6, 0.3), "E"), w=3, max=1.8, rule="PROG resistor at the pin (Table 5-1 p5)")),
+        (c_sdrv, P + "24", dict(at=pad_at(u, (3.02, -1.85), "E"), w=3, max=1.8, rule="SDRV 1 nF to GND, no ship FET, at the pin (Table 5-1 p5)")),
+        (r_ce, P + "13", dict(at=pad_at(u, (0.0, 3.3), "W"), w=2, max=2.0)),
+        (r_batp, P + "18", dict(at=pad_at(u, (4.6, 2.4), "E"), rule="BATP and TS traces away from SW1/SW2 (p139 item 7)")),
+        (ind, P + "28", dict(at=pad_at(u, (-2.8, 9.3), "E"), w=12,
+                             rule="inductor between SW1 and SW2 on vias under the IC, minimum switch-node copper (p139 item 2, Figure 8-21)")),
+        (c_regn, P + "5", dict(at=pad_at(u, (-3.255, 1.3), "W"), gnd=P + "27", w=5, max=2.0, rule="REGN 4.7 uF close to the pin, short trace (p139 item 3)")),
+    ]
+    steps += [(c, P + "29", dict(at=pad_at(u, (x, -3.3), "N"), gnd=P + "27", w=6,
+                                 rule="10 uF bulk in parallel with the PMID 0.1 uF, same layer, one pour (p139 item 1)")) for c, x in zip(cb_pmid, pm)]
+    steps += [(c, P + "25", dict(at=pad_at(u, (x, -3.3), "N"), gnd=P + "27", w=6,
+                                 rule="10 uF bulk in parallel with the SYS 0.1 uF, same layer, one pour (p139 item 1)")) for c, x in zip(cb_sys, sy)]
+    steps += [(c, P + "22", dict(at=pad_at(u, (x, -1.0), "S"), gnd=P + "27", w=5, rule="BAT 10 uF close to BAT and GND (p139 item 5)"))
+              for c, x in zip(cb_bat, ba)]
+    steps += [(c, P + "2", dict(at=pad_at(u, (x, -1.05), "S"), gnd=P + "27", w=2, rule="VBUS 10 uF bulk on the VBUS strip, further out than the 0.1 uF (p139 item 4)"))
+              for c, x in zip(cb_vbus, vb)]
+    copper = [
+        # item 1: 0.1 uF at the pins, bulk rows on their pours, one ground bar
+        ("trk", P + "29", [(-0.9, -1.725), (-0.9, -3.0)], 0.2), ("trk", P + "27", [(0.0, -1.7), (0.0, -4.02)], 0.2),
+        ("trk", P + "25", [(0.9, -1.7), (0.9, -4.02)], 0.2), ("trk", P + "27", [(0.0, -4.02), (0.0, -4.95)], 0.3),
+        ("zone", P + "29", [(west, -3.85), (-0.6, -3.85), (-0.6, -2.65), (west, -2.65)]),
+        ("zone", P + "25", [(0.6, -3.85), (east, -3.85), (east, -2.65), (0.6, -2.65)]),
+        ("zone", P + "27", [(west, -6.5), (east, -6.5), (east, -4.65), (west, -4.65)]),
+        ("via", P + "27", (0.0, -4.95)),
+    ] + [("via", P + "27", (x, -6.05)) for x in pm + sy] + [
+        # item 2: switch nodes
+        ("trk", P + "28", [(-0.45, -1.7), (-0.45, -0.95)], 0.2), ("trk", P + "28", [(-0.45, -0.95), (-0.95, -0.45), (-0.95, 0.9)], 0.3),
+        ("via", P + "28", (-0.95, -0.3)), ("via", P + "28", (-0.95, 0.3)), ("via", P + "28", (-0.95, 0.9)),
+        ("trk", P + "28", [(-0.95, -0.3), (-0.95, 0.3)], 0.6, "B"),
+        ("trk", P + "28", [(-0.95, 0.3), (-0.95, 7.5), (-1.35, 7.9), (-1.35, 10.1)], 0.6, "B"),
+        ("zone", P + "28", [(-3.8, 7.6), (-1.0, 7.6), (-1.0, 11.0), (-3.8, 11.0)]),
+        ("via", P + "28", (-1.35, 8.5)), ("via", P + "28", (-1.35, 9.3)), ("via", P + "28", (-1.35, 10.1)),
+        ("trk", P + "26", [(0.45, -1.7), (0.45, -0.95)], 0.2), ("trk", P + "26", [(0.45, -0.95), (0.95, -0.45), (0.95, 0.9)], 0.3),
+        ("via", P + "26", (0.95, -0.3)), ("via", P + "26", (0.95, 0.3)), ("via", P + "26", (0.95, 0.9)),
+        ("trk", P + "26", [(0.95, -0.3), (0.95, 0.9)], 0.6, "B"),
+        ("trk", P + "26", [(0.95, 0.9), (0.95, 7.5), (1.35, 7.9), (1.35, 10.1)], 0.6, "B"),
+        ("zone", P + "26", [(3.8, 7.6), (1.0, 7.6), (1.0, 11.0), (3.8, 11.0)]),
+        ("via", P + "26", (1.35, 8.5)), ("via", P + "26", (1.35, 9.3)), ("via", P + "26", (1.35, 10.1)),
+        ("trk", P + "27", [(0.0, -1.7), (0.0, 0.75)], 0.2), ("via", P + "27", (0.0, -0.15)), ("via", P + "27", (0.0, 0.75)),
+        # bootstraps: lane to the capacitor, its switch-node side on a via and B.Cu to the middle via under the IC
+        ("trk", P + "4", [(-1.9, -0.4), (-3.0, -0.4), (-3.23, -0.17), (-3.5, -0.17)], 0.2),
+        ("trk", P + "28", [(-4.56, -0.03), (-5.3, -0.03)], 0.25), ("via", P + "28", (-5.3, -0.03)),
+        ("trk", P + "28", [(-5.3, -0.03), (-4.97, 0.3), (-0.95, 0.3)], 0.3, "B"),
+        ("trk", P + "19", [(1.8625, 0.4), (2.69, 0.4), (3.63, 1.34), (4.05, 1.34)], 0.2),
+        ("trk", P + "26", [(5.11, 1.34), (5.8, 1.34)], 0.25), ("via", P + "26", (5.8, 1.34)),
+        ("trk", P + "26", [(5.8, 1.34), (2.3, 1.34), (1.86, 0.9), (0.95, 0.9)], 0.3, "B"),
+        # item 4: VBUS lanes into the 0.1 uF, strip west to the bulk capacitors; STAT on a via so the strip is free
+        ("trk", P + "2", [(-1.9, -1.2), (-3.45, -1.2)], 0.2), ("trk", P + "3", [(-1.9, -0.8), (-3.45, -0.8)], 0.2),
+        ("zone", P + "2", [(vb_w, -1.38), (-3.3, -1.38), (-3.3, -0.72), (vb_w, -0.72)]),
+        ("trk", P + "27", [(-3.45, -1.96), (-5.0, -1.96)], 0.3), ("via", P + "27", (-4.2, -1.96)), ("via", P + "27", (-5.0, -1.96)),
+        ("trk", P + "1", [(-1.9, -1.6), (-2.15, -1.85), (-2.6, -1.85)], 0.2), ("via", P + "1", (-2.6, -1.85)),
+        ("trk", P + "8", [(-1.9, 1.2), (-1.9, 1.35), (-1.4, 1.85)], 0.2), ("trk", P + "9", [(-1.4, 1.85), (-1.4, 2.0), (-2.3, 2.9)], 0.2), ("via", P + "8", (-2.3, 2.9)),
+        # item 3: REGN
+        ("trk", P + "5", [(-1.9, 0.0), (-2.45, 0.0), (-3.1, 0.65), (-3.1, 1.0)], 0.2),
+        ("trk", P + "27", [(-4.805, 1.3), (-4.805, 2.3)], 0.4), ("via", P + "27", (-4.805, 2.3)),
+        ("trk", P + "27", [(-4.805, 1.3), (-5.75, 1.3)], 0.4), ("via", P + "27", (-5.75, 1.3)),
+        # south: the two grounded ACDRV pins into the CE resistor's GND pad, CE lane
+        ("trk", P + "10", [(-1.0, 1.9), (-0.6, 1.9)], 0.2), ("trk", P + "10", [(-1.0, 1.9), (-1.0, 3.3)], 0.2),
+        ("trk", P + "10", [(-1.02, 3.3), (-1.4, 3.3), (-2.0, 3.9)], 0.3), ("via", P + "10", (-2.0, 3.9)),
+        ("trk", P + "13", [(0.2, 1.9), (0.2, 2.6), (0.0, 2.8), (0.0, 3.3)], 0.2),
+        # east: SDRV, BAT pour with its capacitors and vias to the VBUSP plane, PROG
+        ("trk", P + "24", [(1.8625, -1.6), (2.1125, -1.85), (3.02, -1.85)], 0.2),
+        ("trk", P + "27", [(3.98, -1.85), (4.8, -1.85)], 0.25), ("via", P + "27", (4.8, -1.85)),
+        ("zone", P + "22", [(1.7, -1.32), (5.25, -1.32), (5.25, -2.45), (6.15, -2.45), (6.15, -1.32), (bat_e, -1.32), (bat_e, -0.7), (1.7, -0.7)]),
+        ("via", P + "22", (5.7, -1.01)), ("via", P + "22", (5.7, -2.1)), ("via", P + "22", (bat_e - 0.45, -1.01)),
+        ("trk", P + "20", [(1.9, 0.0), (2.9, 0.0), (3.2, 0.3), (3.5, 0.3)], 0.2),
+        ("trk", P + "27", [(4.62, 0.3), (5.45, 0.3)], 0.25), ("via", P + "27", (5.45, 0.3)),
+        ("trk", P + "21", [(1.9, -0.4), (5.95, -0.4), (6.45, 0.1), (6.45, 2.5)], 0.2), ("via", P + "21", (6.45, 2.5)),      # INT
+        ("trk", P + "18", [(1.875, 0.8), (2.52, 0.8), (4.12, 2.4), (4.5, 2.4)], 0.2),                                       # BATP
+        ("trk", P + "22", [(5.62, 2.4), (5.62, 3.6)], 0.25), ("via", P + "22", (5.62, 3.6)),
+        ("trk", P + "17", [(1.85, 1.2), (2.35, 1.2), (4.35, 3.2), (4.6, 3.2)], 0.2),                                         # ILIM
+        ("trk", P + "16", [(1.85, 1.6), (1.85, 2.8), (2.05, 3.0), (3.0, 3.0)], 0.2), ("via", P + "16", (3.0, 3.0)),        # TS
+        ("trk", P + "15", [(1.0, 1.9), (1.0, 3.0), (2.0, 4.0), (2.1, 4.0)], 0.2), ("via", P + "15", (2.1, 4.0)),            # SDA
+        ("trk", P + "14", [(0.6, 1.9), (0.6, 4.2), (1.8, 5.4)], 0.2), ("via", P + "14", (1.8, 5.4)),                        # SCL
+    ] + [it for x in ba for it in (("trk", P + "27", [(x, 0.9), (x, 1.75)], 0.4), ("via", P + "27", (x, 1.75)))] \
+      + [it for x in vb for it in (("trk", P + "27", [(x, 0.85), (x, 1.7)], 0.4), ("via", P + "27", (x, 1.7)))]
+    return steps, copper, [(u, (west - 0.1, -6.6, east + 0.1, -2.5)), (u, (-6.6, -2.5, bat_e + 0.1, 4.7)), (u, (-4.1, 4.7, 4.1, 13.0)), (u, (vb_w - 0.2, -1.9, -6.6, 2.1))]

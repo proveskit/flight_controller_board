@@ -79,6 +79,7 @@ def tile_views(rec):
     views = {}
     for deg in (0, 90, 180, 270):
         boxes = {r: rot_box(grow(p["box"], T.ACCESS.get(r, {}).get("ring", 0.0)), deg) for r, p in rec["parts"].items()}
+        boxes.update({f"keep#{i}": rot_box(k, deg) for i, k in enumerate(rec.get("keep", []))})   # reference copper
         exits = [(e["net"], rot(e["at"][0], e["at"][1], deg)) for e in rec["exits"]]
         cen = {r: ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2) for r, b in boxes.items()}
         emit = [(cen[r][0], cen[r][1], "L") for r in boxes if r.startswith("L")] + [(cen[r][0], cen[r][1], "I") for r in boxes if r in HIGH_I] \
@@ -362,6 +363,12 @@ def run(fps, G, NL, obstacles, feed_paths, tiles_dir, apply):
             reg = (cx - 4.0, Y0 + 14.0, cx + 4.0, Y0 + 77.0)
         regions[name] = reg
         got, ideals[name] = best_pose(board, name, rec, viewsof[name], reg)
+        if got is None and t.get("copper") and reg != full:
+            # a reference-layout tile keeps its shape: when its zone is full it takes the best pose on the whole board
+            got, _ = best_pose(board, name, rec, viewsof[name], full)
+            if got:
+                regions[name] = full
+                print(f"OUT OF ZONE tile {name}: its zone is full, placed by net pull on the whole board")
         if got is None:
             res = None
             if ideals[name]:

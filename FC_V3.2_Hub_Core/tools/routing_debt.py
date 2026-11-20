@@ -158,9 +158,12 @@ for t in b.GetTracks():
         bad_angle.append(f"{t.GetNetname().split('/')[-1]} {t.GetLayerName()} ({a_[0]:.2f},{a_[1]:.2f})-({e_[0]:.2f},{e_[1]:.2f})")
     for p_, q_ in ((a_, e_), (e_, a_)):
         ends[(t.GetNetname(), t.GetLayerName(), round(p_[0], 3), round(p_[1], 3))].append((q_[0] - p_[0], q_[1] - p_[1]))
+via_at = {(t.GetNetname(), round(mm(t.GetPosition().x), 3), round(mm(t.GetPosition().y), 3)) for t in b.GetTracks() if t.GetClass() == "PCB_VIA"}
 for k, vs in ends.items():
     if any(p_.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(k[2]), pcbnew.FromMM(k[3]))) for p_ in padobj.get(k[0], [])):
         continue          # tracks meeting on a pad are separate connections, not a corner
+    if (k[0], k[2], k[3]) in via_at:
+        continue          # nor on a via: its round land covers the joint, so there is no inside corner
     for i in range(len(vs)):
         for j in range(i + 1, len(vs)):
             u, v = vs[i], vs[j]
@@ -170,6 +173,30 @@ for k, vs in ends.items():
             limit = math.cos(math.radians(134.5)) if len(vs) == 2 else math.cos(math.radians(89.5))
             if cosang > limit:
                 acute.append(f"{k[0].split('/')[-1]} {k[1]} at ({k[2]:.2f},{k[3]:.2f})")
+# a track that ends on the middle of another track of its net: the two sides must both be 90 degrees or more
+segs_of = defaultdict(list)
+for t in b.GetTracks():
+    if t.GetClass() != "PCB_VIA" and t.GetNetname():
+        segs_of[(t.GetNetname(), t.GetLayerName())].append(((mm(t.GetStart().x), mm(t.GetStart().y)), (mm(t.GetEnd().x), mm(t.GetEnd().y)), mm(t.GetWidth())))
+for (n_, ln), sg in segs_of.items():
+    for a_, e_, _ in sg:
+        for p_, q_ in ((a_, e_), (e_, a_)):
+            if any(pp.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(p_[0]), pcbnew.FromMM(p_[1]))) for pp in padobj.get(n_, [])):
+                continue
+            for c_, d_, w_ in sg:
+                # an end that lies inside the round end of the other track is an end-to-end joint, not a mid-span one
+                if (c_, d_) == (a_, e_) or min(math.dist(p_, c_), math.dist(p_, d_)) < w_ / 2 + 0.02:
+                    continue
+                L = math.dist(c_, d_)
+                if L < 1e-4:
+                    continue
+                u = ((p_[0] - c_[0]) * (d_[0] - c_[0]) + (p_[1] - c_[1]) * (d_[1] - c_[1])) / (L * L)
+                off = abs((p_[0] - c_[0]) * (d_[1] - c_[1]) - (p_[1] - c_[1]) * (d_[0] - c_[0])) / L
+                if 0 < u < 1 and off < 0.02:
+                    v1, v2 = (q_[0] - p_[0], q_[1] - p_[1]), (d_[0] - c_[0], d_[1] - c_[1])
+                    cosang = abs(v1[0] * v2[0] + v1[1] * v2[1]) / (math.hypot(*v1) * math.hypot(*v2) + 1e-12)
+                    if math.cos(math.radians(89.5)) < cosang < 0.999:      # collinear overlap is not a joint
+                        acute.append(f"{n_.split('/')[-1]} {ln} mid-span join at ({p_[0]:.2f},{p_[1]:.2f})")
 b.BuildConnectivity()
 unrouted = b.GetConnectivity().GetUnconnectedCount(True)     # true count: kicad-cli DRC lists at most 499
 tot_len = sum(r["len"] for r in rows.values())

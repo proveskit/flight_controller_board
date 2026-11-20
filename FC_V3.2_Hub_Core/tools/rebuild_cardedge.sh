@@ -1,7 +1,7 @@
 #!/bin/sh
 # rebuild_cardedge.sh <heritage.kicad_pcb>: netlist -> board with notched tongues -> card-edge placement
 set -e
-K=/private/tmp/claude-501/-Users-ossf-1-GitHut/792b78b7-2a7b-57ec-9911-68e8cf1eb262/scratchpad/verify/.claude/skills/verify/scripts/kv.py
+K=${KV:-$HOME/hub-core-evidence/tools/scripts/kv.py}
 PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 T=$(dirname "$0")
 export KV_EVIDENCE_ROOT=$HOME/hub-core-evidence/runs CARDEDGE=1 CARD_SLOT=${CARD_SLOT:-HSEC8}
@@ -13,6 +13,8 @@ grep -E "^(overflow|top|FIXED|NO |valley|tiles|refine)" /tmp/hubcore_place.log
 # (cluster_satellites.py is superseded: every support part now has its place in a subsystem tile)
 # critical short nets only (switch nodes, bootstrap, capacitor-to-pin stubs), 45-degree, clearance-checked
 $PY $T/route_critical.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml 2>/dev/null | tee /tmp/hubcore_route.log
+# locked reference copper of the power tiles (recipes.py): laid before anything else is routed
+$PY $T/route_recipes.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null | tee /tmp/hubcore_recipes.log
 python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 $PY $T/layer_plan.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null
 # waive only the allowed through-hole-over-cradle overlaps (thermal vias, J12 relief, valley reliefs)
