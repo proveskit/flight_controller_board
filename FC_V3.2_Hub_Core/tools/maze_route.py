@@ -36,6 +36,7 @@ RF_EXTRA = 1.0
 LAYERS = [pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu]
 LCOST = [1.0, 1.15, 2.5]
 VIA_COST = 1.6
+SHADOW = 0.5         # extra cost per step inside the 0.25 mm margin of a track of the same net
 TURN = 0.05
 WIDE = {"VBUSP": 0.8, "VSOLAR": 0.8, "VSOLAR_INH": 0.8, "V_SOLAR_SENSE": 0.8, "RF_VCC": 0.8, "3v3SW": 0.8, "5vSW": 0.8,
         "Heater Output": 0.8, "DEPLOY1": 0.8, "DEPLOY2": 0.8, "PAYLOAD_BATT": 0.8, "ARM_RAIL": 0.8, "+3V3": 0.5,
@@ -68,6 +69,7 @@ def ncode(n):
 
 cl = [array("i", [0]) * N for _ in LAYERS]     # centreline map: 0 free, net code, -1 blocked
 cu = [array("i", [0]) * N for _ in LAYERS]     # exact copper owner
+tk = [array("i", [0]) * N for _ in LAYERS]     # tracks only, grown 0.25 mm: a new track of the same net pays to run in here
 padf = [bytearray(N) for _ in LAYERS]          # non-thermal SMD pad copper: no via here
 ovr = [bytearray(N) for _ in LAYERS]           # pad centreline cells forced over a neighbour's inflation: 0.2 mm only
 holes = {}
@@ -190,6 +192,11 @@ for ref, p, c, cx, cy, hw, hh in allpads:
 
 def paint_track(li, c, a, e, w, extra=0.0):
     r = w / 2
+    rs = r + 0.25
+    f = seg_dist(a, e, rs)
+    for k, x, y in cells((min(a[0], e[0]) - rs, min(a[1], e[1]) - rs, max(a[0], e[0]) + rs, max(a[1], e[1]) + rs), 0.0):
+        if f(x, y) <= 0:
+            tk[li][k] = c
     paint(li, c, seg_dist(a, e, r), (min(a[0], e[0]) - r, min(a[1], e[1]) - r, max(a[0], e[0]) + r, max(a[1], e[1]) + r), extra=extra)
 
 
@@ -379,6 +386,8 @@ def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=15000
             if not ok_at(li, nx_, ny_, c, w):
                 continue
             ng = g + (1.41421 if k % 2 else 1.0) * G * LCOST[li] + (TURN if d not in (8, k) else 0.0)
+            if tk[li][K(nx_, ny_)] == c:        # beside or on a track of its own net: join it at an end, do not shadow it
+                ng += SHADOW
             t = (li, ii, jj, k)
             if ng < best.get(t, 1e18):
                 best[t] = ng
@@ -650,6 +659,11 @@ def connect(c, idx, tree, w, start=None):
     for li, k in list(gc)[:: max(1, len(gc) // 16)]:
         pts.append((X0 + (k % NX) * R, Y0 + (k // NX) * R))
     xs, ys = [x for x, _ in pts] + [ox], [y for _, y in pts] + [oy]
+    if start is None:        # the search may start from the pad's own copper (a lane end, a via): the window holds those too
+        for it in (items[c][v] for v in tree_of(c, idx)):
+            for q in ([(it[1], it[2])] if it[0] == "via" else [it[2], it[3]] if it[0] == "trk" else []):
+                xs.append(q[0])
+                ys.append(q[1])
     m = 4.0
     box = (int((min(xs) - m - ox) / G), int((min(ys) - m - oy) / G), int((max(xs) + m - ox) / G) + 1, int((max(ys) + m - oy) / G) + 1)
 
