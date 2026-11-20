@@ -2,7 +2,7 @@
 
 KiCad's pth/npth_inside_courtyard check takes no custom-rule severity, so the per-item exclusion list is
 the waiver mechanism. Only these pairs are excluded, each with its reason:
-- U6, U10, U12 thermal-via arrays: plated, tented and flush on the bottom.
+- U10, U12 thermal-via arrays: plated, tented and flush on the bottom.
 - J12 (USB-C) shield pins and pegs: cradle relief pocket at the west edge, about 1 mm deep.
 - Parts in VALLEY (pins over the gap between two cells): cradle wall relief pocket.
 Anything else stays an error. Rerun after every rebuild (footprint uuids change).
@@ -14,10 +14,8 @@ import sys
 
 pro, drc = sys.argv[1], sys.argv[2]
 valley = set(sys.argv[3:])
-REASON = {"U6": "tented thermal via over the cell cradle, flush, allowed",
-          "U10": "tented thermal via over the cell cradle, flush, allowed",
+REASON = {"U10": "tented thermal via over the cell cradle, flush, allowed",
           "U12": "tented thermal via over the cell cradle, flush, allowed",
-          "U25": "tented thermal via over the cell cradle, flush, allowed (PowerPAD to VBB plane, TPS2HB50 p45)",
           "J12": "USB-C shield pin / peg over the cradle: cradle relief pocket at the west edge"}
 for r in valley:
     REASON[r] = f"{r} pins over the valley between two cells: cradle wall relief pocket"

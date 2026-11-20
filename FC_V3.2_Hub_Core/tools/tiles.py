@@ -194,17 +194,42 @@ TILES = [
              ("R140", "Q4.4", {}), ("R151", "Q39.4", {}), ("R152", "Q40.4", {}),
              ("Q9", "R140.2", {}), ("Q10", "R151.2", {}), ("Q11", "R152.2", {}),
          ], rest=[]),
-    dict(name="deploy", subsystem="Load switches", anchor="U6",
-         source=[("tps4h160", "TPS4H160-Q1 8.4.1-8.4.2 Fig 8-7/8-8 p31-32, CL 7.3.3 p19"),
-                 ("tps2hb50", "TPS2HB50-Q1 12.1-12.2 Fig 52 p45")],
+    dict(name="deploy", subsystem="Load switches", anchor="U45",   # ARM e-fuse, then FIRE1 / FIRE2 on ARM_RAIL
+         source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35")],
          steps=[
-             ("C54", "U6.27", dict(rule="output capacitor at the OUT pins")), ("C57", "U6.17", {}), ("C58", "U6.15", {}),
-             ("R102", "U6.11", dict(gnd="U6.12", rule="CL resistor at the pin, return to device GND (p19)")),
-             ("R101", "U6.14", {}), ("R104", "U6.3", {}), ("R103", "U6.5", {}), ("R100", "U6.6", {}),
-             ("U25", "U6.21", dict(w=4, rule="TPS2HB50 VOUT1 feeds TPS4H160 VS: outputs face the VS pins")),
-             ("R84", "U25.5", dict(w=5, rule="RILIM directly at ILIM1/ILIM2 (TPS2HB50 p45)")),
-             ("R83", "U25.12", dict(w=5, rule="RILIM directly at the pin")),
-             ("R81", "U25.2", {}), ("R54", "U25.3", {}), ("R85", "U25.14", {}), ("R82", "U25.15", {}), ("R55", "U25.16", {}),
+             ("C122", "U45.3", dict(gnd="U45.8", w=5, rule="input ceramic closest to IN and GND, minimum loop (p34)")),
+             ("R169", "U45.7", dict(gnd="U45.8", w=5, rule="RILM close to ILM, other end to the device GND pin (p34)")),
+             ("R181", "U45.2", dict(w=2, rule="EN resistor close to the EN pin (p34)")),
+             ("U46", "U45.5", dict(w=3, rule="FIRE inputs on the ARM output: short ARM_RAIL power path (p34)")),
+             ("U47", "U45.5", dict(w=3)),
+             ("C123", "U46.3", dict(gnd="U46.8", w=5, rule="input ceramic closest to IN and GND (p34)")),
+             ("C124", "U47.3", dict(gnd="U47.8", w=5, rule="input ceramic closest to IN and GND (p34)")),
+             ("R170", "U46.7", dict(gnd="U46.8", w=5, rule="RILM close to ILM, return to device GND (p34)")),
+             ("R171", "U47.7", dict(gnd="U47.8", w=5, rule="RILM close to ILM, return to device GND (p34)")),
+             ("R182", "U46.2", dict(w=2)), ("R183", "U47.2", dict(w=2)),
+             ("C134", "U46.5", dict(w=2)), ("C135", "U47.5", dict(w=2)),
+         ], rest=[]),
+    dict(name="heater", subsystem="Load switches", anchor="U48",
+         source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35")],
+         steps=[
+             ("C125", "U48.3", dict(gnd="U48.8", w=5, rule="input ceramic closest to IN and GND, minimum loop (p34)")),
+             ("R172", "U48.7", dict(gnd="U48.8", w=5, rule="RILM close to ILM, other end to the device GND pin (p34)")),
+             ("R184", "U48.2", dict(w=2, rule="EN resistor close to the EN pin (p34)")), ("C137", "U48.5", dict(w=2)),
+         ], rest=[]),
+    dict(name="paybatt", subsystem="Load switches", anchor="U49",
+         source=[("tps25947", "TPS25947 SLVSFC9C 8.4.1-8.4.2 p62-63, land pattern p73")],
+         steps=[
+             ("C126", "U49.5", dict(gnd="U49.8", w=5, rule="0.1 uF from IN to GND closest to the pins (p62)")),
+             ("R173", "U49.9", dict(gnd="U49.8", w=5, rule="RILM close to ILM, return to the device GND pin (p63)")),
+             ("R185", "U49.1", dict(w=2, rule="EN resistor close to the pin (p63)")), ("C136", "U49.6", dict(w=2)),
+         ], rest=[]),
+    dict(name="ilmadc", subsystem="Load switches", anchor="U50", kind="sensitive",
+         source=[("ads7128", "ADS7128 SBAS868A 11.1-11.2 p78")],
+         steps=[
+             ("C138", "U50.7", dict(gnd="U50.9", w=5, rule="1 uF in close proximity to AVDD, the reference, no via between (p78)")),
+             ("C139", "U50.10", dict(gnd="U50.9", w=5, rule="1 uF in close proximity to DVDD (p78)")),
+             ("C140", "U50.8", dict(gnd="U50.9", w=4, tol=2.5, rule="1 uF at DECAP (pin table p4)")),   # no distance given
+             ("R186", "U50.10", dict(w=1)),   # ~{EFUSE_FLT} pull-up, +3V3 side
          ], rest=[]),
     dict(name="watchdog", subsystem="Watchdog", anchor="U1",
          source=[("tlv1704", "TLV170x 11.1-11.2 Fig 22 p15")],
@@ -255,21 +280,21 @@ TILES = [
     dict(name="qwiic", subsystem="Load switches", anchor="J5", source=[("-", "connector")], steps=[], rest=[]),
 ]
 
-# One tile per face switch: AP22653 + input and output capacitors + ILIM resistor + EN pull-down + the two
-# I2C pull-ups of that face (they hang off the switched face rail).
-_FACE = [("fsw0", "U19", "C38", "C44", "R46", "R67", "R44", "R62", "FE"), ("fsw1", "U21", "C47", "C48", "R51", "R68", "R45", "R61", "FN"),
-         ("fsw2", "U22", "C49", "C51", "R47", "R76", "R53", "R60", "FW"), ("fsw3", "U24", "C53", "C55", "R49", "R78", "R56", "R59", "FS"),
-         ("fsw4", "U23", "C50", "C52", "R48", "R77", "R57", "R58", "FN"), ("fsw5", "U27", "C59", "C60", "R86", "R87", "R72", "R73", "FE"),
-         ("fswp", "U29", "C79", "C80", "R50", "R79", None, None, None)]
+# One tile per face switch: TPS259570 e-fuse + input and output capacitors + RILM + EN pull-down + the two I2C
+# pull-ups of that face (they hang off the switched face rail).
+_FACE = [("fsw0", "U38", "C115", "C127", "R162", "R174", "R44", "R62", "FE"), ("fsw1", "U39", "C116", "C128", "R163", "R175", "R45", "R61", "FN"),
+         ("fsw2", "U40", "C117", "C129", "R164", "R176", "R53", "R60", "FW"), ("fsw3", "U41", "C118", "C130", "R165", "R177", "R56", "R59", "FS"),
+         ("fsw4", "U42", "C119", "C131", "R166", "R178", "R57", "R58", "FN"), ("fsw5", "U43", "C120", "C132", "R167", "R179", "R72", "R73", "FE"),
+         ("fswp", "U44", "C121", "C133", "R168", "R180", None, None, None)]
 for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
-    _steps = [(_ci, f"{_u}.1", dict(gnd=f"{_u}.2", w=5, rule="input capacitor from IN to GND as close as possible (AP22653 p2, p11)")),
-              (_rl, f"{_u}.5", dict(gnd=f"{_u}.2", w=5, rule="RLIM traces as short as possible (p10)")),
-              (_co, f"{_u}.6", dict(gnd=f"{_u}.2", w=4, tol=2.5, rule="0.1 to 4.7 uF ceramic at OUT (p11)")),  # no distance given
-              (_re, f"{_u}.3", {})]
+    _steps = [(_ci, f"{_u}.3", dict(gnd=f"{_u}.8", w=5, rule="input ceramic closest to IN and GND, minimum loop (TPS2595 11.1 p34)")),
+              (_rl, f"{_u}.7", dict(gnd=f"{_u}.8", w=5, rule="RILM close to ILM, other end to the device GND pin (p34)")),
+              (_co, f"{_u}.5", dict(gnd=f"{_u}.8", w=4, tol=2.5, rule="output ceramic at OUT")),  # no distance given
+              (_re, f"{_u}.2", dict(w=2, rule="EN resistor close to the EN pin (p34)"))]
     if _p1:
         _steps += [(_p1, f"{_co}.1", dict(w=1)), (_p2, f"{_co}.1", dict(w=1))]
     TILES.append(dict(name=_n, subsystem="Load switches", anchor=_u, steps=_steps, rest=[], **(dict(region=ZONE[_z]) if _z else {}),
-                      source=[("ap22653", "AP22653 pin table p2, application notes p10-11 (no layout figure)")]))
+                      source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35")]))
 
 # One tile per cell thermometer, each over its own cell (battery sheet note).
 for _u, _c, _cell in (("U32", "C85", "BT11"), ("U33", "C86", "BT12"), ("U34", "C87", "BT13"), ("U35", "C88", "BT14")):
@@ -326,7 +351,7 @@ def check(refs):
             seen[r] = t["name"]
     return sorted(r for r in refs if r not in seen and r not in FIXED and not r.startswith("FID"))
 
-ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "charger", "i2cmux", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt", "inh_solar", "deploy", "ui", "watchdog", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp"]
+ORDER = ["radio", "usb", "coin", "rtc", "qwiic", "mag", "mcu", "swd", "buck5v", "buck3v3", "charger", "i2cmux", "protector", "psram", "sdnand", "mcu_aux", "inh_ls", "battsense", "inh_batt", "inh_solar", "deploy", "heater", "paybatt", "ilmadc", "ui", "watchdog", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "fuse_n", "imu", "fsw0", "fsw1", "fsw2", "fsw3", "fsw4", "fsw5", "fswp"]
 import os as _os  # noqa: E402
 if _os.environ.get("TILE_ORDER"):      # tune_order.py tries other orders through this
     ORDER = _os.environ["TILE_ORDER"].split(",")
