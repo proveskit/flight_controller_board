@@ -35,5 +35,9 @@ cat /tmp/hubcore_rf.log
 # BOM: every capacitor rated at 1.5 x its node voltage or more (ratings read from the JLC part pages)
 $PY $T/bom_cap_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb FC_V3.2_Hub_Core/jlcpcb/project.db 2>/dev/null > /tmp/hubcore_bom.log || { cat /tmp/hubcore_bom.log; exit 1; }
 tail -1 /tmp/hubcore_bom.log
+# watchdog: every part's LCSC number, value and nets equal the set whose timing was verified (watchdog_pins.json)
+/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli sch export netlist -o /tmp/hubcore_wd.net FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_sch >/dev/null 2>&1
+python3 $T/watchdog_timing.py /tmp/hubcore_wd.net FC_V3.2_Hub_Core/jlcpcb/project.db $T/watchdog_parts.json --check-pins $T/watchdog_pins.json > /tmp/hubcore_wd.log || { cat /tmp/hubcore_wd.log; exit 1; }
+tail -1 /tmp/hubcore_wd.log
 # every L5 net in one piece holding all of its plane vias
 [ -z "$L5_BAD" ] || { echo "L5 pours are not whole"; exit 1; }

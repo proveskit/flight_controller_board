@@ -3617,7 +3617,7 @@
 		)
 		(uuid "27885ee8-452a-4395-b69a-46c296bab561")
 	)
-	(text "Timeout about 24 s (36 s after power-up)."
+	(text "Timeout: pending a bench measurement (40 s and 48 s measured on V5d / V5e Rev1 boards)."
 		(exclude_from_sim no)
 		(at 15.24 165.1 0)
 		(effects
@@ -3638,6 +3638,17 @@
 			(justify left top)
 		)
 		(uuid "3abaf5af-4b7e-43f3-b946-9a9d8f9be10f")
+	)
+	(text "Every part on this sheet is pinned by LCSC number, value and net:\ntools/watchdog_timing.py --check-pins fails the build on any change."
+		(exclude_from_sim no)
+		(at 15.24 182.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "d2b92865-eaf3-4811-8878-edd2585a1ed6")
 	)
 	(text "Timing network: C21, C24, R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
 		(exclude_from_sim no)
@@ -5122,7 +5133,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 91.44 129.54 0)
 			(hide yes)
 			(show_name no)
@@ -5248,7 +5259,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 135.89 118.11 0)
 			(hide yes)
 			(show_name no)
@@ -5644,7 +5655,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 88.9 87.63 0)
 			(hide yes)
 			(show_name no)
@@ -5770,7 +5781,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 88.9 72.39 0)
 			(hide yes)
 			(show_name no)
@@ -6101,7 +6112,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 102.87 129.54 0)
 			(hide yes)
 			(show_name no)
@@ -6227,7 +6238,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 88.9 64.77 0)
 			(hide yes)
 			(show_name no)
@@ -6428,7 +6439,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 213.36 134.62 0)
 			(hide yes)
 			(show_name no)
@@ -6632,7 +6643,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 88.9 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -6950,7 +6961,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 88.9 95.25 0)
 			(hide yes)
 			(show_name no)
@@ -7074,7 +7085,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 208.28 142.24 0)
 			(hide yes)
 			(show_name no)
@@ -7586,7 +7597,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 203.2 102.87 0)
 			(hide yes)
 			(show_name no)
@@ -7712,7 +7723,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 222.25 102.87 0)
 			(hide yes)
 			(show_name no)
@@ -7836,7 +7847,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 213.36 106.68 0)
 			(hide yes)
 			(show_name no)
@@ -8318,7 +8329,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0603_1608Metric"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 106.68 124.46 0)
 			(hide yes)
 			(show_name no)
