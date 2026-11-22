@@ -115,6 +115,13 @@ DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 PCB, STAGE = sys.argv[1], sys.argv[2]
 DRY = "--dry" in sys.argv
 b = pcbnew.LoadBoard(PCB)
+# the board's items in a fixed order, not the order KiCad saved them in (that order changes from save to save and decided
+# equal-cost choices: two from-scratch builds gave different copper)
+FPS = sorted(b.GetFootprints(), key=lambda f_: f_.GetReference())
+TRKS = sorted(b.GetTracks(), key=lambda t_: (t_.GetNetname(), t_.GetLayer(), t_.GetClass(), t_.GetStart().x, t_.GetStart().y,
+                                             t_.GetEnd().x, t_.GetEnd().y, t_.GetWidth() if t_.GetClass() != "PCB_VIA" else t_.GetDrill()))
+ZNS = sorted(b.Zones(), key=lambda z_: (z_.GetZoneName(), z_.GetNetname(), z_.GetLayer(), z_.GetBoundingBox().GetLeft(), z_.GetBoundingBox().GetTop(),
+                                        z_.GetBoundingBox().GetWidth(), z_.GetBoundingBox().GetHeight()))
 mm, MM = pcbnew.ToMM, pcbnew.FromMM
 bb = b.GetBoardEdgesBoundingBox()
 X0, Y0 = mm(bb.GetLeft()) - 1, mm(bb.GetTop()) - 1
@@ -215,7 +222,7 @@ for a, e in edges:
 # --- pads ---
 pads_by_net = {}
 allpads = []
-for f in b.GetFootprints():
+for f in FPS:
     for p in f.Pads():
         n = p.GetNetname()
         c = ncode(n) if n else -1
@@ -230,6 +237,11 @@ for f in b.GetFootprints():
                 paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh))
         if n:
             pads_by_net.setdefault(n, []).append((f.GetReference(), p))
+# pads in a fixed order (reference, pad number, side, position), not the order KiCad happened to save the footprints
+# in: which of two capacitors got its plane via first, and so whether the second shared it, changed from build to build
+for _pl in pads_by_net.values():
+    _pl.sort(key=lambda rp: (rp[0].rstrip("0123456789"), int("0" + rp[0][len(rp[0].rstrip("0123456789")):]), rp[1].GetNumber(),
+                             not rp[1].IsOnLayer(pcbnew.F_Cu), rp[1].GetPosition().x, rp[1].GetPosition().y))
 # a pad's own centreline region (pad shrunk by half a track; along its long axis it reaches 0.1 mm past the end)
 # overrides its neighbours' inflation, so a track can always leave a fine-pitch pad along its centreline
 for ref, p, c, cx, cy, hw, hh in allpads:
@@ -274,7 +286,7 @@ items = {}       # net code -> [("pad", ref, pad) | ("trk", li, a, e, w) | ("via
 for ref, p, c, *_ in allpads:
     if c > 0:
         items.setdefault(c, []).append(("pad", ref, p))
-for t in b.GetTracks():
+for t in TRKS:
     n = t.GetNetname()
     c = ncode(n) if n else -1
     if t.GetClass() == "PCB_VIA":
@@ -312,7 +324,7 @@ def raster(ps):
                 yield j * NX + i
 
 
-for z in b.Zones():
+for z in ZNS:
     if not z.GetZoneName().startswith("recipe:") or z.GetLayer() not in LAYERS or not z.IsFilled():
         continue
     li = LAYERS.index(z.GetLayer())
@@ -331,7 +343,7 @@ for z in b.Zones():
 
 # --- L5 pours for plane drops: a via reaches its net's pour where the fill, pulled back 0.25 mm, covers it ---
 L5, L5_WIDE = {}, {}
-for z in b.Zones():
+for z in ZNS:
     if z.GetLayer() == pcbnew.In4_Cu and z.GetZoneName().startswith("plan:") and z.IsFilled():
         for store, pull in ((L5, 0.1), (L5_WIDE, 0.6)):
             ps = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
@@ -609,7 +621,7 @@ NECK_W, NECK_CLR = 0.127, 0.1 + 0.005
 
 def fine_parts():
     out = {}
-    for f in b.GetFootprints():
+    for f in FPS:
         ps = [(mm(q.GetPosition().x), mm(q.GetPosition().y)) for q in f.Pads() if q.GetDrillSize().x == 0]
         if len(ps) >= 6 and min(math.dist(a, e) for i, a in enumerate(ps) for e in ps[i + 1:] if math.dist(a, e) > 0.01) <= 0.51:
             out[f.GetReference()] = f
@@ -845,7 +857,7 @@ if STAGE in STAGE_NETS:
     # A pad that joins its pour through thermal spokes (the card-edge GND fingers on the L6 pour) keeps the lane out of
     # each end of its long axis: a track across it starves the relief (DRC starved_thermal). The lane is held as copper
     # of the pour's net, spoke wide, as long as the relief gap plus 0.5 mm of pour to land on.
-    for z in b.Zones():
+    for z in ZNS:
         if z.GetLayer() not in LAYERS or not z.IsFilled() or z.GetPadConnection() != pcbnew.ZONE_CONNECTION_THERMAL or not z.GetNetname():
             continue
         li, zc = LAYERS.index(z.GetLayer()), ncode(z.GetNetname())
@@ -926,7 +938,7 @@ def n_pours():
         z.SetZoneName(f"recipe:net:{STAGE}")
         z.SetLayer({"F": pcbnew.F_Cu, "B": pcbnew.B_Cu}[layer])
         z.SetNet(b.FindNet(full))
-        z.SetAssignedPriority(10)
+        z.SetAssignedPriority(10 + sum(1 for q in ZNS if q.GetZoneName().startswith("recipe:")) + len(made))      # unique: see route_recipes.py
         z.SetLocalClearance(MM(0.2))
         z.SetMinThickness(MM(0.2))
         z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
@@ -2123,8 +2135,8 @@ def strap(ref, gnd_pin):
 
 
 if STAGE in STAGE_NETS:      # a net stage: every part that carries one of its nets, wherever it stands
-    nets = sorted({p.GetNetname() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] in STAGE_NETS[STAGE]})
-    members = {f.GetReference() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname() in nets}
+    nets = sorted({p.GetNetname() for f in FPS for p in f.Pads() if p.GetNetname().split("/")[-1] in STAGE_NETS[STAGE]})
+    members = {f.GetReference() for f in FPS for p in f.Pads() if p.GetNetname() in nets}
     WIDE.update(STAGE_NETS[STAGE])
 else:
     members = {r for t in T.TILES if t["name"] in STAGES[STAGE] for r in T.members(t)}

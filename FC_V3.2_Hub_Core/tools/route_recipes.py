@@ -82,7 +82,9 @@ for t in T.TILES:
             z.SetZoneName(f"recipe:{t['name']}")
             z.SetLayer(LAYER[it[3]] if len(it) > 3 else pcbnew.F_Cu)
             z.SetNet(net)
-            z.SetAssignedPriority(10)
+            # one priority per zone, in drawing order: zones that share a priority and stand side by side are filled
+            # in whatever order the filler's threads reach them, and the fills (so the routers' maps) differed run to run
+            z.SetAssignedPriority(10 + sum(1 for q in b.Zones() if q.GetZoneName().startswith("recipe:")))
             z.SetLocalClearance(MM(0.2))
             z.SetMinThickness(MM(0.2))
             z.SetPadConnection(pcbnew.ZONE_CONNECTION_FULL)
