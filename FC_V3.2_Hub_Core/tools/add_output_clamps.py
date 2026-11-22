@@ -1,0 +1,141 @@
+"""Output clamp diodes on the three e-fuse outputs that drive inductive off-board loads, on load_switches.kicad_sch:
+  D22  DEPLOY1 (U46 FIRE1)      D23  DEPLOY2 (U47 FIRE2)      D24  Heater Output (U48)
+Each is a DSK24 Schottky (Hongjiacheng, SOD-123FL, 40 V 2 A, JLC C22466352), cathode on the output, anode on GND,
+fitted. TI SLVSE57C 10.1 p33 and 11.1 p34: a Schottky across the output absorbs the negative spike the load
+inductance makes when the e-fuse opens, and it must sit close to the OUT pins.
+The script also writes the footprint footprints.pretty/D_SOD-123FL_DSK24.kicad_mod (KiCad's Diode_SMD:D_SOD-123F
+with the pads 1.5 mm high instead of 1.1: the DSK24 datasheet's suggested pad layout asks J >= 1.00, K <= 1.90,
+M >= 1.50 mm, and the lead is up to 1.10 mm wide; courtyard 2.1 mm across instead of 2.3: the body is 1.90 mm at most,
+0.1 mm excess each side, which is what lets the diode stand between the heater's output capacitor and the MCU) and
+the three rows of jlcpcb/project.db. Idempotent.
+Usage: add_output_clamps.py <board_dir>"""
+import glob
+import re
+import sqlite3
+import sys
+
+sys.path.insert(0, __file__.rsplit("/", 1)[0])
+from sch import Sheet, fmt, label, lib_pins, new_uuid, parse, pin_out_dir, pin_world, text_note, unq, wire  # noqa: E402
+
+B = sys.argv[1]
+F = f"{B}/load_switches.kicad_sch"
+KLIB = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/footprints/Diode_SMD.pretty/D_SOD-123F.kicad_mod"
+FP_NAME = "D_SOD-123FL_DSK24"
+LCSC, STOCK = "C22466352", 2423207      # stock as read from the JLC parts API on 2026-11-22
+DATASHEET = "https://datasheet.lcsc.com/datasheet/pdf/9bfcfb61be82dd0a0795b8336c9e8faf.pdf?productCode=C22466352"
+# ref, net on the cathode, (x, y) on the sheet: 10.16 mm right of that channel's output capacitor
+PARTS = [("D22", "DEPLOY1", (256.54, 175.26)), ("D23", "DEPLOY2", (388.62, 175.26)), ("D24", "Heater Output", (520.7, 114.3))]
+FIELDS = {"Value": "DSK24", "Footprint": f"FC_DEV_BOARD:{FP_NAME}", "Datasheet": DATASHEET, "Flight": "DSK24",
+          "Manufacturer_Name": "Hongjiacheng", "Manufacturer_Part_Number": "DSK24", "Proto": "DSK24"}
+NOTE = (
+    "OUTPUT CLAMP DIODES (required, fitted): D22 on DEPLOY1, D23 on DEPLOY2, D24 on Heater Output. DSK24 Schottky,\n"
+    "SOD-123FL, 40 V 2 A, 0.55 V at 2 A, JLC C22466352. Cathode on the e-fuse output, anode on GND.\n"
+    "Why: the burn wires and the heater hang on harness inductance. When a TPS259570 opens under load (current limit,\n"
+    "short circuit, thermal shutdown, EN low) that inductance pulls OUT below ground. OUT may go to -0.3 V, or -1.2 V\n"
+    "for under 1 us (SLVSE57C 7.1 p5). TI SLVSE57C 10.1 Transient Protection p33, Figure 67: \"Use a Schottky diode\n"
+    "across the output to absorb negative spikes.\" 11.1 Layout Guidelines p34: the diode \"must be physically close to\n"
+    "the OUT pins\", on short traces; Figure 68 p35 draws it at OUT.\n"
+    "Layout: inside the e-fuse reference layout, under the capacitors' ground strap. Cathode on the south end of the\n"
+    "OUT exit via row, anode straight into the strap at the input capacitor's ground pad, two GND vias between the\n"
+    "diode's pads (tools/recipes.py efuse(clamp=); tools/clamp_loop.py measures the loop on the board).\n"
+    "ARM (U45) has no diode: ARM_RAIL ends on the board at the FIRE1 / FIRE2 inputs, under 10 mm of copper away.\n"
+    "Leakage: a diode's reverse leakage flows only while its e-fuse output is on. At 8.4 V and 85 C it is about\n"
+    "0.8 mA typical. This is a curve reading: Hongjiacheng DSK22 THRU DSK220 datasheet Rev 2.0, Fig.4 Typical Reverse\n"
+    "Characteristics, at 21 % of rated voltage, 0.0065 mA on the 25 C curve and 2.8 mA on the 100 C curve, taken\n"
+    "between them on the log scale (the figure has no 85 C curve). Table limits at 40 V: 0.2 mA at 25 C, 20 mA at 100 C.")
+
+
+def footprint():
+    """KiCad's D_SOD-123F with the pad height the DSK24 datasheet asks for."""
+    t = open(KLIB).read()
+    assert t.count("(size 1.1 1.1)") == 2, "KiCad's D_SOD-123F pads are not 1.1 x 1.1 mm any more"
+    assert t.count("1.15)") == 8, "KiCad's D_SOD-123F courtyard is not +-1.15 mm any more"
+    t = t.replace("-1.15)", "-1.05)").replace(" 1.15)", " 1.05)")
+    t = t.replace("(size 1.1 1.1)", "(size 1.1 1.5)").replace('(footprint "D_SOD-123F"', f'(footprint "{FP_NAME}"', 1)
+    t = t.replace('(descr "D_SOD-123F")', '(descr "SOD-123FL for Hongjiacheng DSK24 (C22466352): KiCad D_SOD-123F with pads 1.1 x 1.5 mm '
+                  '(datasheet Rev 2.0 p3 suggested pad layout: J >= 1.00, K <= 1.90, M >= 1.50 mm), courtyard 4.4 x 2.1 mm")', 1)
+    path = f"{B}/footprints.pretty/{FP_NAME}.kicad_mod"
+    try:
+        same = open(path).read() == t
+    except FileNotFoundError:
+        same = False
+    if not same:
+        open(path, "w").write(t)
+        print("wrote", path)
+
+
+def project_db():
+    db = sqlite3.connect(f"{B}/jlcpcb/project.db")
+    for ref, _, _ in PARTS:
+        row = (ref, FIELDS["Value"], FP_NAME, LCSC, STOCK, 0, 0)
+        if db.execute("select * from part_info where reference=?", (ref,)).fetchone() != row:
+            db.execute("insert or replace into part_info values (?,?,?,?,?,?,?)", row)
+            print("project.db row", ref)
+    db.commit()
+
+
+def schematic():
+    s = open(F).read()
+    if '(property "Reference" "D22"' in s:
+        print("schematic: already applied")
+        return
+    refs = set()
+    for f in glob.glob(f"{B}/*.kicad_sch"):
+        refs |= set(re.findall(r'\(property "Reference" "([^"]+)"', open(f).read()))
+    assert not refs & {p[0] for p in PARTS}, "a clamp diode reference is taken on another sheet"
+    eps = Sheet(f"{B}/eps_side.kicad_sch")
+    sh = Sheet(F)
+    # the sheet has no diode symbol yet: bring the library symbol over from eps_side
+    lib = sh.root.get("lib_symbols")
+    if not any(unq(x[1]) == "Device:D_Schottky" for x in lib.all("symbol")):
+        sh.queue(lib.end - 1, lib.end - 1, "\t" + eps.src(eps.lib_symbol("Device:D_Schottky")) + "\n\t")
+        sh.commit()
+    path = re.search(r'\(path "([^"]+)"', sh.src(sh.sym("C134"))).group(1)
+    globals_ = {unq(n[1]) for n in sh.items("global_label")}
+    src = eps.sym("D15")
+    ox, oy = float(src.get("at")[1]), float(src.get("at")[2])
+    pwr = 0
+    for ref, net, (x, y) in PARTS:
+        t = eps.src(src)
+        t = re.sub(r"\(at ([\d\.\-]+) ([\d\.\-]+)( [\d\.\-]+)?\)",
+                   lambda m: f"(at {fmt(float(m.group(1)) - ox + x)} {fmt(float(m.group(2)) - oy + y)}{m.group(3) or ''})", t)
+        t = t.replace(f"(at {fmt(x)} {fmt(y)} 90)", f"(at {fmt(x)} {fmt(y)} 270)", 1)     # cathode up, anode down
+        t = re.sub(r'\(uuid "[^"]+"\)', lambda m: f'(uuid "{new_uuid()}")', t)
+        t = t.replace('(property "Reference" "D15"', f'(property "Reference" "{ref}"').replace('(reference "D15")', f'(reference "{ref}")')
+        for key, value in FIELDS.items():
+            t, n = re.subn(rf'\(property "{key}" "[^"]*"', f'(property "{key}" "{value}"', t, count=1)
+            assert n == 1, key
+        t, n = re.subn(r'\t\t\(property "DNI" "DNI".*?\n\t\t\)\n', "", t, count=1, flags=re.S)     # D15's leftover field: these are fitted
+        assert n == 1 and "(dnp no)" in t
+        t, n = re.subn(r'\(path "[^"]+"', f'(path "{path}"', t, count=1)
+        assert n == 1
+        sh.append_top(t)
+        node = parse(t)
+        for num, name, px, py, ang, ln, et in lib_pins(eps.lib_symbol("Device:D_Schottky")):
+            wx, wy = pin_world(node, px, py)
+            dx, dy = pin_out_dir(node, ang)
+            ex, ey = wx + dx * 2.54, wy + dy * 2.54
+            sh.append_top(wire(wx, wy, ex, ey))
+            if name == "A":
+                g = next(q for q in sh.symbols() if unq(q.get("lib_id")[1]) == "power:GND")
+                gt = sh.src(g)
+                gx, gy = float(g.get("at")[1]), float(g.get("at")[2])
+                gt = re.sub(r"\(at ([\d\.\-]+) ([\d\.\-]+)( [\d\.\-]+)?\)",
+                            lambda m: f"(at {fmt(float(m.group(1)) - gx + ex)} {fmt(float(m.group(2)) - gy + ey)}{m.group(3) or ''})", gt)
+                gt = re.sub(r'\(uuid "[^"]+"\)', lambda m: f'(uuid "{new_uuid()}")', gt)
+                while f"#PWR{pwr:04d}" in refs:
+                    pwr += 1
+                refs.add(f"#PWR{pwr:04d}")
+                gt = gt.replace(f'"{g.prop("Reference")}"', f'"#PWR{pwr:04d}"')
+                sh.append_top(gt)
+            else:
+                a = {(1, 0): 0, (-1, 0): 180, (0, -1): 90, (0, 1): 270}[(round(dx), round(dy))]
+                sh.append_top(label(net, ex, ey, a, kind="global_label" if net in globals_ else "label", shape="passive"))
+        print("added", ref)
+    sh.append_top(text_note(NOTE, 320.04, 228.6))
+    sh.commit()
+
+
+footprint()
+schematic()
+project_db()

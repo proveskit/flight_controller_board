@@ -19,13 +19,16 @@ def pad_at(u, xy, other):
     return dict(rel=u, xy=xy, other=other)
 
 
-def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False):
+def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clamp=None):
     """TPS259570 in DSG-8 (SLVSE57C 11.1-11.2 p34-35, Figure 68). Pins 3-4 IN on the west, 5 OUT 6 FLT 7 ILM 8 GND
     on the east, exposed pad 9 GND. Input capacitor from IN straight down to a ground strap that runs under the
     package into the exposed pad (the figure's power ground); RILM and the EN resistor return on a top strap to
     GND pin 8; EN leaves west, FLT and ILM leave east. hi or out3 with an output capacitor: OUT drops to three vias east of
     that capacitor (stage 5: the output pad was closed in on F.Cu wherever the tile stood against other parts). feed="plane": IN drops to its L5 pour (two vias when hi,
-    for the 2 A parts); feed="rail": IN is fed by copper the tile adds."""
+    for the 2 A parts); feed="rail": IN is fed by copper the tile adds.
+    clamp: a Schottky from OUT to GND for an inductive load (10.1 p33, Figure 67; 11.1 p34: close to the OUT pins, short
+    traces; Figure 68 note 1). It lies under the ground strap, south of the input capacitor: the cathode on the south
+    end of the three-via OUT exit, the anode straight up into the strap, with two vias of its own to the planes."""
     P = f"{u}."
     steps = [
         (cin, P + "3", dict(at=pad_at(u, (-2.1, 0.54), "S"), gnd=P + "9", w=5, max=1.5,
@@ -57,13 +60,22 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False):
         copper += [("trk", P + "5", [(0.95, 0.75), (2.1, 0.75)], 0.25),
                    ("trk", P + "9", [(0.0, 1.5), (1.79, 1.5), (2.1, 1.81)], 0.3), ("via", P + "9", (1.0, 1.5))]
         keep.append((u, (-2.5, 1.9, 2.5, 2.3)))
-        if hi or out3:      # 2 A output: leaves the tile on three vias east of the output capacitor, clear of FLT's lane
+        if hi or out3 or clamp:      # 2 A output: leaves the tile on three vias east of the output capacitor, clear of FLT's lane
             # (y 0.25); the three are joined on F.Cu and on L3, so they share the current whichever layer the run takes
             # stage 5 review m1, m6: the row stands 0.3 mm off FLT's lane, its vias 1.3 mm apart (their plane antipads keep a web)
             copper += [("trk", P + "5", [(2.1, 0.95), (3.1, 0.95)], 0.5), ("trk", P + "5", [(3.1, 0.95), (3.1, 3.55)], 0.6),
                        ("trk", P + "5", [(3.1, 0.95), (3.1, 3.55)], 0.6, "L3"),
                        ("via", P + "5", (3.1, 0.95)), ("via", P + "5", (3.1, 2.25)), ("via", P + "5", (3.1, 3.55))]
             keep.append((u, (2.5, 0.45, 3.6, 4.05)))
+        if clamp:           # SOD-123FL, pads 1.1 x 1.5 mm at +-1.4 mm, courtyard 4.4 x 2.1 mm: it stands under the input capacitor
+            # and the strap, west of the output capacitor's courtyard (x 1.595), 0.07 mm inside the room the heater has
+            # beside the MCU. Cathode pad x 0.24..1.34, anode pad x -2.56..-1.46, both y 2.45..3.95.
+            steps.append((clamp, P + "5", dict(at=pad_at(u, (0.79, 3.2), "W"), gnd=P + "9", w=4,
+                                               rule="clamp Schottky at OUT, short traces, anode on the capacitors' ground strap (TPS2595 10.1 p33, 11.1 p34)")))
+            copper += [("trk", P + "5", [(3.1, 3.2), (0.79, 3.2)], 0.6),            # cathode from the south end of the exit row
+                       ("trk", P + "9", [(-2.1, 3.2), (-2.1, 1.5)], 0.4),           # anode up into the strap at the input capacitor's ground pad
+                       ("trk", P + "9", [(-2.01, 3.2), (-0.61, 3.2)], 0.4), ("trk", P + "9", [(-0.61, 2.8), (-0.61, 3.6)], 0.4),
+                       ("via", P + "9", (-0.61, 2.8)), ("via", P + "9", (-0.61, 3.6))]     # its own two vias, between the pads
     if feed == "plane":
         copper += [("trk", P + "4", [(-2.1, 0.54), (-2.59, 0.54), (-3.0, 0.95)], 0.7 if hi else 0.5), ("via", P + "4", (-3.0, 0.95))]
         keep.append((u, (-3.4, 0.2, -2.5, 1.35)))

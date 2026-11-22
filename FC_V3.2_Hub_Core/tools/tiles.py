@@ -166,19 +166,23 @@ TILES = [
              ("R140", "Q4.4", {}), ("R151", "Q39.4", {}), ("R152", "Q40.4", {}),
              ("Q9", "R140.2", {}), ("Q10", "R151.2", {}), ("Q11", "R152.2", {}),
          ], rest=[]),
+    # FIRE1 stands 2.25 mm north of ARM and FIRE2 4.0 mm south (6.25 mm apart): FIRE1's clamp diode lies between them,
+    # and FIRE2's ends where its exit row's room ended before. 7.35 mm east, not 7.3: with the 0.95 and 3.1 mm of the
+    # recipe the exit rows then stand on the router's 0.1 mm lattice at the pose the placer gives the tile (x .5, y .25).
+    # 0.05 mm off it, DEPLOY1 ended at J16 on a second via row that closed in the watchdog's R35 / R36 (VBUSP R36.2 failed)
     _efuse_tile("deploy", [("U45", "R181", "R169", "C122", None, dict(hi=True)),      # ARM, then FIRE1 / FIRE2 on ARM_RAIL
-                           ("U46", "R182", "R170", "C123", "C134", dict(feed="rail", out3=True, pose=(7.3, 0.0, 0))),
-                           ("U47", "R183", "R171", "C124", "C135", dict(feed="rail", out3=True, pose=(7.3, 4.5, 0)))],
+                           ("U46", "R182", "R170", "C123", "C134", dict(feed="rail", clamp="D22", pose=(7.35, -2.25, 0))),
+                           ("U47", "R183", "R171", "C124", "C135", dict(feed="rail", clamp="D23", pose=(7.35, 4.0, 0)))],
                 copper=[   # ARM_RAIL: U45 OUT to both FIRE input capacitors on F.Cu; the trunk walls off the FIRE EN
                            # pins on the west, so each gets its via beside the EN resistor
                     ("trk", "U45.5", [(0.95, 0.75), (1.4, 0.75), (1.65, 1.0)], 0.25),
                     ("trk", "U45.5", [(1.65, 1.0), (3.0, 1.0)], 0.8),          # 0.8 mm, forking at 135 degrees (review B4)
-                    ("trk", "U45.5", [(3.0, 1.0), (3.46, 0.54), (5.2, 0.54)], 0.8),
-                    ("trk", "U45.5", [(3.0, 1.0), (3.55, 1.55), (3.55, 4.58), (4.01, 5.04), (5.2, 5.04)], 0.8),
+                    ("trk", "U45.5", [(3.0, 1.0), (3.55, 0.45), (3.55, -1.25), (4.01, -1.71), (5.25, -1.71)], 0.8),
+                    ("trk", "U45.5", [(3.0, 1.0), (3.55, 1.55), (3.55, 4.08), (4.01, 4.54), (5.25, 4.54)], 0.8),
                     ("trk", "U46.2", [(-2.1, -0.42), (-2.8, -0.42)], 0.2), ("via", "U46.2", (-2.8, -0.42)),
                     ("trk", "U47.2", [(-2.1, -0.42), (-2.8, -0.42)], 0.2), ("via", "U47.2", (-2.8, -0.42))],
-                keep=[("U45", (2.5, -0.9, 4.8, 5.4))]),
-    _efuse_tile("heater", [("U48", "R184", "R172", "C125", "C137", dict(hi=True))]),
+                keep=[("U45", (2.5, -2.65, 4.8, 4.9))]),
+    dict(_efuse_tile("heater", [("U48", "R184", "R172", "C125", "C137", dict(hi=True, clamp="D24"))]), rot=270),
     _recipe_tile("paybatt", "Load switches", "U49", R.efuse_rpw("U49", "R185", "R173", "C126", "C136"), [],
                  source=[("tps25947", "TPS25947 SLVSFC9C 8.4.1-8.4.2 p62-63, Figure 8-22, land pattern p73")]),
     _recipe_tile("ilmadc", "Load switches", "U50", R.adc_ads7128("U50", "C138", "C139", "C140"),

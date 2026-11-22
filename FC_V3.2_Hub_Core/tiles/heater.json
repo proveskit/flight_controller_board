@@ -4,7 +4,7 @@
   -3.4,
   -1.95,
   3.6,
-  4.05
+  4.295
  ],
  "exits": [
   {
@@ -24,13 +24,14 @@
   },
   {
    "at": [
-    1.52,
-    0.8
+    1.28,
+    1.6
    ],
    "edge": "E",
    "net": "Heater Output",
    "pins": [
     "C137.1",
+    "D24.1",
     "U48.5"
    ],
    "to": [
@@ -210,6 +211,35 @@
    "rot": 270,
    "x": 2.1,
    "y": 1.33
+  },
+  "D24": {
+   "box": [
+    -2.855,
+    2.105,
+    1.635,
+    4.295
+   ],
+   "pads": [
+    [
+     "1",
+     "Heater Output",
+     0.79,
+     3.2,
+     0.55,
+     0.75
+    ],
+    [
+     "2",
+     "GND",
+     -2.01,
+     3.2,
+     0.55,
+     0.75
+    ]
+   ],
+   "rot": 180,
+   "x": -0.61,
+   "y": 3.2
   },
   "R172": {
    "box": [
@@ -395,11 +425,17 @@
    "ref": "C137",
    "rule": "output ceramic at OUT, return on the same ground strap",
    "target": "U48.5"
+  },
+  {
+   "mm": 2.46,
+   "ref": "D24",
+   "rule": "clamp Schottky at OUT, short traces, anode on the capacitors' ground strap (TPS2595 10.1 p33, 11.1 p34)",
+   "target": "U48.5"
   }
  ],
  "size": [
   7.0,
-  6.0
+  6.25
  ],
  "source": [
   [

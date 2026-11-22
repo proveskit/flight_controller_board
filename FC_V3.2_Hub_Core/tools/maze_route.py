@@ -232,9 +232,13 @@ for f in FPS:
         allpads.append((f.GetReference(), p, c, cx, cy, hw, hh))
         if p.GetDrillSize().x > 0:
             add_hole(mm(p.GetPosition().x), mm(p.GetPosition().y), mm(p.GetDrillSize().x) / 2, c)
+        # a pad with a clearance of its own (the fiducials: 0.6 mm, the bare ring the camera needs inside the 2 mm mask
+        # opening) keeps it; at the board's 0.2 mm DEPLOY1 ran 0.40 mm from FID1, inside the opening
+        lc = p.GetLocalClearance()
+        lc = mm(lc if isinstance(lc, int) else lc.value() if lc is not None and lc.has_value() else 0)
         for li, L in enumerate(LAYERS):
             if p.IsOnLayer(L):
-                paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh))
+                paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh), extra=max(0.0, lc - 0.2))
         if n:
             pads_by_net.setdefault(n, []).append((f.GetReference(), p))
 # pads in a fixed order (reference, pad number, side, position), not the order KiCad happened to save the footprints
@@ -1538,7 +1542,10 @@ narrows = []
 
 
 N_SOURCE = {(f_[1], "5") for f_ in T._FACE} | {(u_, "5") for u_ in ("U45", "U46", "U47", "U48")}      # TPS2595 OUT is pin 5
-N_CLAMP = ("BZT52",)                # part values that never carry a net's load current: zener clamps (gate, supervisor supply)
+# part values that never carry a net's load current: zener clamps (gate, supervisor supply), and the Schottky clamps on
+# the e-fuse outputs (DSK24: only the turn-off pulse of the load's inductance; recipes.efuse clamp= joins them. As load
+# pads they drew a second three-via row and a 1.5 mm join each: 3 vias on DEPLOY2, a 1.5 mm loop on L3 at the heater)
+N_CLAMP = ("BZT52", "DSK24")
 
 
 def n_is_load(c, ref, p):
