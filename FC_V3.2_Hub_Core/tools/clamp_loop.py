@@ -1,8 +1,8 @@
-"""Measure the clamp loop of each output Schottky (recipes.efuse clamp=) on the board.
+"""Measure the clamp loop of each output Schottky (recipes.efuse clamp=, recipes.efuse_rpw clamp=) on the board.
 
 KiCad python: clamp_loop.py <board.kicad_pcb>
-Per diode: F.Cu copper path cathode pad to the e-fuse OUT pin and anode pad to the e-fuse exposed pad (pad centre to
-pad centre along the track centre lines, mm), the GND vias within 2 mm of copper of the anode pad, and the distance
+Per diode: F.Cu copper path cathode pad to the e-fuse OUT pin and anode pad to the e-fuse ground pad (the exposed pad
+9 of a TPS2595, GND pin 2 of the TPS25947 U49; pad centre to pad centre along the track centre lines, mm), the GND vias within 2 mm of copper of the anode pad, and the distance
 to the output capacitor. Exits 1 when a path is missing or a diode has no GND via of its own.
 """
 import heapq
@@ -11,7 +11,8 @@ import sys
 
 import pcbnew
 
-CLAMPS = [("D22", "U46", "C134"), ("D23", "U47", "C135"), ("D24", "U48", "C137")]   # diode, e-fuse, output capacitor
+# diode, e-fuse, output capacitor, the e-fuse's OUT pin and ground pad
+CLAMPS = [("D22", "U46", "C134", "5", "9"), ("D23", "U47", "C135", "5", "9"), ("D24", "U48", "C137", "5", "9"), ("D25", "U49", "C136", "6", "2")]
 b = pcbnew.LoadBoard(sys.argv[1])
 mm = pcbnew.ToMM
 
@@ -69,8 +70,8 @@ def dist(g, a):
 
 
 bad = 0
-for dref, u, cout in CLAMPS:
-    k, a, out, ep, co = pad(dref, "1"), pad(dref, "2"), pad(u, "5"), pad(u, "9"), pad(cout, "1")
+for dref, u, cout, po, pg in CLAMPS:
+    k, a, out, ep, co = pad(dref, "1"), pad(dref, "2"), pad(u, po), pad(u, pg), pad(cout, "1")
     assert k.GetNetname() == out.GetNetname() and a.GetNetname() == "GND", f"{dref} is not cathode on {u} OUT, anode on GND"
     dk = dist(graph(k.GetNetname(), [k, out, co]), xy(k.GetPosition()))
     da = dist(graph("GND", [a, ep]), xy(a.GetPosition()))
@@ -80,7 +81,7 @@ for dref, u, cout in CLAMPS:
     kb, cb = box(k), box(co)
     gap = math.hypot(max(cb[0] - kb[2], kb[0] - cb[2], 0.0), max(cb[1] - kb[3], kb[1] - cb[3], 0.0))
     cen = math.hypot(*(mm(v) for v in (b.FindFootprintByReference(dref).GetPosition() - b.FindFootprintByReference(cout).GetPosition())))
-    print(f"{dref} on {k.GetNetname()}: cathode to {u}.5 {lk if lk is None else round(lk, 2)} mm, anode to {u}.9 {la if la is None else round(la, 2)} mm, "
+    print(f"{dref} on {k.GetNetname()}: cathode to {u}.{po} {lk if lk is None else round(lk, 2)} mm, anode to {u}.{pg} {la if la is None else round(la, 2)} mm, "
           f"{len(vias)} GND vias at the anode (copper path {', '.join(f'{da[v]:.2f}' for v in vias)} mm), "
           f"{cout} {cen:.2f} mm centre to centre, {gap:.2f} mm cathode pad to its OUT pad")
     bad += lk is None or la is None or len(vias) < 1

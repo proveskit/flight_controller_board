@@ -19,10 +19,10 @@ def pad_at(u, xy, other):
     return dict(rel=u, xy=xy, other=other)
 
 
-FACE_PULLS = ((3.25, 0.76), (3.25, 1.99))     # rail pads of a face switch's two I2C pull-ups in the e-fuse's frame (efuse rail=, tiles.py)
+FLT_PULL_X = 3.32     # x of a face switch's two I2C pull-ups in the e-fuse's frame (efuse flt=, tiles.py)
 
 
-def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clamp=None, rail=False):
+def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clamp=None, flt=False):
     """TPS259570 in DSG-8 (SLVSE57C 11.1-11.2 p34-35, Figure 68). Pins 3-4 IN on the west, 5 OUT 6 FLT 7 ILM 8 GND
     on the east, exposed pad 9 GND. Input capacitor from IN straight down to a ground strap that runs under the
     package into the exposed pad (the figure's power ground); RILM and the EN resistor return on a top strap to
@@ -32,22 +32,20 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clam
     clamp: a Schottky from OUT to GND for an inductive load (10.1 p33, Figure 67; 11.1 p34: close to the OUT pins, short
     traces; Figure 68 note 1). It lies under the ground strap, south of the input capacitor: the cathode on the south
     end of the three-via OUT exit, the anode straight up into the strap, with two vias of its own to the planes.
-    rail: the face switches. Their two I2C pull-ups stand east of the output capacitor (FACE_PULLS, where the tile
-    solver had put them; tiles.py pins them there) and the rail is drawn: output capacitor to both pull-ups at 0.5 mm,
-    with a via between the pull-up pads that the run to the face connector leaves on (stage 5 buy-down 2: a via row of
-    another net east of the tile left the router no spot of its own, and F1_PWR came in at 0.4 mm).
-    FLT (pin 6) is still closed in by these pull-ups (stage 5 review 2, X1). Tried and backed out, all with the tile
-    outline kept or nearly: the RILM / output capacitor column 0.2 mm toward the IC with FLT drawn out between it and
-    the pull-ups (frees the six pins, but 12 courtyard overlaps in DRC: the 0402 courtyards stand 0.165 mm inside the
-    IC's); the column 0.03 mm and the pull-ups 0.07 mm east (no overlap, but the placer moved fsw1, ilmadc and the
-    watchdog and the sensors stage failed); pull-ups side by side south of the lane (35 tiles placed, VBUSP pour in
-    two); the first pull-up north of the lane (outline kept, but fsw5 turned and the sensors stage closed in U35.4, or,
-    with fsw5 held, failed U15.4). The lane needs 0.61 mm between the column and the pull-ups and the outline gives 0.545."""
+    flt: the face switches, whose two I2C pull-ups stand east of the RILM and output capacitor column and closed FLT in
+    (stage 5 review 2, X1). FLT is drawn out between the column and the pull-ups, then north of them to the tile's east
+    edge. The lane needs 0.6 mm between the pads: the column moves 0.03 mm toward the IC (its courtyard then stands
+    0.005 mm from the IC's; the review's 0.2 mm made 12 courtyard overlaps in DRC) and the pull-ups stand at FLT_PULL_X,
+    0.07 mm further east, which leaves 0.205 mm each side of the lane. Only the six face tiles take it: the payload 3V3
+    switch has a thermometer's capacitor 0.2 mm from the lane's end, and on the 2 A parts the output capacitor fixes
+    the exit row and the clamp diode, whose places have no slack."""
     P = f"{u}."
+    xe = 2.07 if flt else 2.1        # the RILM and output capacitor column
+    xl = xe + 0.32 + 0.305           # FLT's lane: 0.205 mm east of the column's pads
     steps = [
         (cin, P + "3", dict(at=pad_at(u, (-2.1, 0.54), "S"), gnd=P + "9", w=5, max=1.5,
                             rule="input ceramic closest to IN and GND, minimum loop (TPS2595 11.1 p34, Figure 68)")),
-        (rilm, P + "7", dict(at=pad_at(u, (2.1, -0.42), "N"), gnd=P + "8", w=5, max=1.5,
+        (rilm, P + "7", dict(at=pad_at(u, (xe, -0.42), "N"), gnd=P + "8", w=5, max=1.5,
                              rule="RILM close to ILM, other end to the device GND pin (p34)")),
         (ren, P + "2", dict(at=pad_at(u, (-2.1, -0.42), "N"), w=2, max=1.5, rule="EN resistor close to the EN pin (p34)")),
     ]
@@ -55,10 +53,10 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clam
         ("trk", P + "4", [(-0.95, 0.75), (-2.1, 0.75)], 0.25),
         ("trk", P + "3", [(-0.95, 0.25), (-1.5, 0.25), (-1.79, 0.54), (-2.1, 0.54)], 0.25),
         ("trk", P + "2", [(-0.95, -0.25), (-2.0, -0.25)], 0.2),
-        ("trk", P + "7", [(0.95, -0.25), (2.0, -0.25)], 0.2),
+        ("trk", P + "7", [(0.95, -0.25), (xe - 0.1, -0.25)], 0.2),
         # top strap: both resistor returns to GND pin 8, pin 8 into the exposed pad
         ("trk", P + "8", [(-2.1, -1.44), (0.26, -1.44), (0.95, -0.75)], 0.25),
-        ("trk", P + "8", [(2.1, -1.44), (1.64, -1.44), (0.95, -0.75)], 0.25),
+        ("trk", P + "8", [(xe, -1.44), (1.64, -1.44), (0.95, -0.75)], 0.25),
         ("trk", P + "8", [(0.95, -0.75), (0.2, -0.75)], 0.25),
         # bottom strap: capacitor returns into the exposed pad, two vias on the strap, two in the pad
         ("via", P + "9", (0.0, -0.4)), ("via", P + "9", (0.0, 0.4)), ("via", P + "9", (-1.0, 1.5)),
@@ -69,15 +67,15 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clam
         copper += [("trk", P + "9", [(-2.1, 1.5), (-0.4, 1.5), (0.0, 1.1), (0.0, 0.6)], 0.3)]
     keep = [(u, (-2.5, -1.95, 2.5, 1.95))]
     if cout:
-        steps.append((cout, P + "5", dict(at=pad_at(u, (2.1, 0.85), "S"), gnd=P + "9", w=4, max=1.5,
+        steps.append((cout, P + "5", dict(at=pad_at(u, (xe, 0.85), "S"), gnd=P + "9", w=4, max=1.5,
                                           rule="output ceramic at OUT, return on the same ground strap")))
-        copper += [("trk", P + "5", [(0.95, 0.75), (2.1, 0.75)], 0.25),
-                   ("trk", P + "9", [(0.0, 1.5), (1.79, 1.5), (2.1, 1.81)], 0.3), ("via", P + "9", (1.0, 1.5))]
+        copper += [("trk", P + "5", [(0.95, 0.75), (xe, 0.75)], 0.25),
+                   ("trk", P + "9", [(0.0, 1.5), (xe - 0.31, 1.5), (xe, 1.81)], 0.3), ("via", P + "9", (1.0, 1.5))]
         keep.append((u, (-2.5, 1.9, 2.5, 2.3)))
         if hi or out3 or clamp:      # 2 A output: leaves the tile on three vias east of the output capacitor, clear of FLT's lane
             # (y 0.25); the three are joined on F.Cu and on L3, so they share the current whichever layer the run takes
             # stage 5 review m1, m6: the row stands 0.3 mm off FLT's lane, its vias 1.3 mm apart (their plane antipads keep a web)
-            copper += [("trk", P + "5", [(2.1, 0.95), (3.1, 0.95)], 0.5), ("trk", P + "5", [(3.1, 0.95), (3.1, 3.55)], 0.6),
+            copper += [("trk", P + "5", [(xe, 0.95), (3.1, 0.95)], 0.5), ("trk", P + "5", [(3.1, 0.95), (3.1, 3.55)], 0.6),
                        ("trk", P + "5", [(3.1, 0.95), (3.1, 3.55)], 0.6, "L3"),
                        ("via", P + "5", (3.1, 0.95)), ("via", P + "5", (3.1, 2.25)), ("via", P + "5", (3.1, 3.55))]
             keep.append((u, (2.5, 0.45, 3.6, 4.05)))
@@ -90,14 +88,20 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clam
                        ("trk", P + "9", [(-2.1, 3.2), (-2.1, 1.5)], 0.4),           # anode up into the strap at the input capacitor's ground pad
                        ("trk", P + "9", [(-2.01, 3.2), (-0.61, 3.2)], 0.4), ("trk", P + "9", [(-0.61, 2.8), (-0.61, 3.6)], 0.4),
                        ("via", P + "9", (-0.61, 2.8)), ("via", P + "9", (-0.61, 3.6))]     # its own two vias, between the pads
-    if rail:
-        (x1, y1), (x2, y2) = FACE_PULLS
-        ym = (y1 + y2) / 2 + 0.045
-        copper += [("trk", P + "5", [(2.1, 0.85), (x1, 0.85)], 0.5), ("trk", P + "5", [(x1, 0.85), (x1, ym)], 0.5),
-                   ("trk", P + "5", [(x1, ym), (x2, y2)], 0.5), ("via", P + "5", (x1, ym))]
+    if flt:      # FLT's lane closes ILM in on F.Cu (strap north, IC west, lane south and east): ILM leaves on a via in RILM's pad
+        copper += [("trk", P + "6", [(0.95, 0.25), (xl - 0.2, 0.25), (xl, 0.05), (xl, -0.65), (xl + 0.2, -0.85), (FLT_PULL_X + 0.65, -0.85)], 0.2),
+                   ("via", P + "7", (xe, -0.42)),
+                   # the face rail: output capacitor to both pull-ups (tiles.py pins them at FLT_PULL_X), and the via the run to the
+                   # face connector leaves on, between the pull-ups' rail pads: the router found no spot of its own there
+                   # once another net's via row stood east of the tile (F1_PWR came in at 0.4 mm)
+                   ("trk", P + "5", [(xe, 0.85), (FLT_PULL_X, 0.85)], 0.5), ("trk", P + "5", [(FLT_PULL_X, 0.85), (FLT_PULL_X, 1.42)], 0.5),
+                   ("trk", P + "5", [(FLT_PULL_X, 1.42), (FLT_PULL_X, 1.99)], 0.5), ("via", P + "5", (FLT_PULL_X, 1.42))]
     if feed == "plane":
-        copper += [("trk", P + "4", [(-2.1, 0.54), (-2.59, 0.54), (-3.0, 0.95)], 0.7 if hi else 0.5), ("via", P + "4", (-3.0, 0.95))]
-        keep.append((u, (-3.4, 0.2, -2.5, 1.35)))
+        # flt: the tile is as wide as before. The pull-ups took 0.07 mm on the east, the IN via gives 0.07 mm on the west;
+        # 0.07 mm wider, the placer moved fsw1 and ilmadc and the locked sensors stage failed (U15.4, +3V3 pour in two)
+        dw = FLT_PULL_X - 3.25 if flt else 0.0
+        copper += [("trk", P + "4", [(-2.1, 0.54), (-2.59, 0.54), (-3.0 + dw, 0.95 - dw)], 0.7 if hi else 0.5), ("via", P + "4", (-3.0 + dw, 0.95 - dw))]
+        keep.append((u, (-3.4 + dw, 0.2, -2.5, 1.35)))
         if hi:
             copper += [("trk", P + "4", [(-3.0, 0.95), (-3.0, 2.25)], 0.7), ("via", P + "4", (-3.0, 2.25))]
             keep.append((u, (-3.4, 1.35, -2.5, 2.65)))
@@ -131,7 +135,7 @@ def ina219_kelvin(u, rs, cbyp):
     ]
 
 
-def efuse_rpw(u, ren, rilm, cin, cout):
+def efuse_rpw(u, ren, rilm, cin, cout, clamp=None):
     """TPS25947 in RPW-10 (SLVSFC9C 8.4.1-8.4.2 p62-63, Figure 8-22). IN (5) and OUT (6) are the two long centre
     pads; each is entered from one end only, IN from the north, OUT from the south, as in the figure. Input
     capacitor on the IN end, output capacitor on the OUT end. RILM sits between ILM (9) and GND (8), the EN resistor
@@ -161,6 +165,14 @@ def efuse_rpw(u, ren, rilm, cin, cout):
         ("trk", P + "2", [(-0.9, -0.225), (-1.4, -0.225), (-1.945, 0.32), (-2.05, 0.32)], 0.2),
         ("trk", P + "2", [(-2.05, 0.32), (-2.95, 0.32)], 0.3), ("via", P + "2", (-2.95, 0.32)),
     ]
+    if clamp:      # output clamp (SLVSFC9C 8.3.1): SOD-123FL south of the output capacitor, cathode under the OUT copper, anode on the capacitor's ground
+        steps.append((clamp, P + "6", dict(at=pad_at(u, (0.55, 3.65), "W"), gnd=P + "8", w=4,
+                                            rule="clamp Schottky at OUT, short traces (SLVSFC9C 8.3.1 p60-61, 8.4.1 p63)")))
+        copper += [("trk", P + "6", [(0.25, 2.02), (0.55, 2.32), (0.55, 3.65)], 0.6),
+                   ("trk", P + "8", [(-2.25, 3.65), (-2.25, 2.02), (-1.6, 2.02)], 0.4), ("trk", P + "2", [(-2.25, 2.02), (-2.25, 0.52), (-2.05, 0.32)], 0.4),
+                   ("trk", P + "8", [(-2.25, 3.65), (-1.0, 3.65)], 0.4), ("trk", P + "8", [(-1.0, 3.25), (-1.0, 4.05)], 0.4),
+                   ("via", P + "8", (-1.0, 3.25)), ("via", P + "8", (-1.0, 4.05))]
+        return steps, copper, [(u, (-3.1, -3.3, 3.3, 4.75))]
     return steps, copper, [(u, (-3.1, -3.3, 3.3, 2.6))]
 
 

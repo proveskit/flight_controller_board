@@ -19,6 +19,8 @@ for s in $STAGES; do
         $PY $T/routing_debt.py $B --require "$BULK_NEEDS" 2>/dev/null | grep "^required nets"
         $PY $T/routing_debt.py $B --require "$BULK_NEEDS" >/dev/null 2>&1 || { echo "bulk stage refused: power outputs and solar nets first"; exit 1; }
     fi
+    # the board as the locked stages left it, kept for tile_shift_test.py (run on demand)
+    case $s in pack|outputs|feeds) [ -n "$kept" ] || { cp $B /tmp/hubcore_locked.kicad_pcb; for e in kicad_pro kicad_dru; do cp ${B%.kicad_pcb}.$e /tmp/hubcore_locked.$e; done; kept=1; };; esac
     $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > /tmp/hubcore_stage_$s.log
     cat /tmp/hubcore_stage_$s.log
     grep -q " 0 failed" /tmp/hubcore_stage_$s.log || rc=1

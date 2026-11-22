@@ -183,12 +183,8 @@ TILES = [
                     ("trk", "U47.2", [(-2.1, -0.42), (-2.8, -0.42)], 0.2), ("via", "U47.2", (-2.8, -0.42))],
                 keep=[("U45", (2.5, -2.65, 4.8, 4.9))]),
     dict(_efuse_tile("heater", [("U48", "R184", "R172", "C125", "C137", dict(hi=True, clamp="D24"))]), rot=270),
-    # PAYLOAD_BATT's output clamp diode (stage 5 review 2, X6) is not placed. Tried on the placed board: drawn into this
-    # layout, south of the output capacitor and west of the IC, the tile grows 2.1 mm and the placer re-solves mcu_aux (35
-    # tiles keep their shape, not 36); as a tile of its own it goes to the payload connector, 30 mm from OUT, and the
-    # battery sense tile then fails its INA219 rule; held to the nearest free spots (west of U49, south of the radio
-    # module) it finds no room. It needs a tile order or a zone change, a placement decision.
-    _recipe_tile("paybatt", "Load switches", "U49", R.efuse_rpw("U49", "R185", "R173", "C126", "C136"), [],
+    # PAYLOAD_BATT's output clamp diode D25 (stage 5 review 2, X6) is drawn into the layout, south of the output capacitor
+    _recipe_tile("paybatt", "Load switches", "U49", R.efuse_rpw("U49", "R185", "R173", "C126", "C136", clamp="D25"), [],
                  source=[("tps25947", "TPS25947 SLVSFC9C 8.4.1-8.4.2 p62-63, Figure 8-22, land pattern p73")]),
     _recipe_tile("ilmadc", "Load switches", "U50", R.adc_ads7128("U50", "C138", "C139", "C140"),
                  [("R186", "U50.10", dict(w=1))],   # ~{EFUSE_FLT} pull-up, +3V3 side
@@ -248,10 +244,11 @@ _FACE = [("fsw0", "U38", "C115", "C127", "R162", "R174", "R44", "R62", "FE"), ("
          ("fsw4", "U42", "C119", "C131", "R166", "R178", "R57", "R58", "FN"), ("fsw5", "U43", "C120", "C132", "R167", "R179", "R72", "R73", "FE"),
          ("fswp", "U44", "C121", "C133", "R168", "R180", None, None, None)]
 for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
-    _t = _efuse_tile(_n, [(_u, _re, _rl, _ci, _co, dict(rail=bool(_p1)))])
-    if _p1:      # the pull-ups stand where the solver had put them, now as part of the drawn layout (recipes.efuse rail=)
-        _t["steps"] += [(_p1, f"{_co}.1", dict(at=R.pad_at(_u, R.FACE_PULLS[0], "N"), w=1)),
-                        (_p2, f"{_co}.1", dict(at=R.pad_at(_u, R.FACE_PULLS[1], "S"), w=1))]
+    _t = _efuse_tile(_n, [(_u, _re, _rl, _ci, _co, dict(flt=bool(_p1)))])
+    if _p1:      # the pull-ups stand 0.07 mm east of where the solver had put them, now as part of the drawn layout: FLT's
+        # lane (recipes.efuse flt) passes 0.205 mm west and 0.22 mm north of the first one (stage 5 review 2, X1)
+        _t["steps"] += [(_p1, f"{_co}.1", dict(at=R.pad_at(_u, (R.FLT_PULL_X, 0.76), "N"), w=1)),
+                        (_p2, f"{_co}.1", dict(at=R.pad_at(_u, (R.FLT_PULL_X, 1.99), "S"), w=1))]
     if _z:
         _t["region"] = ZONE[_z]
     TILES.append(_t)

@@ -19,8 +19,12 @@ The RF feeds keep 1 mm of extra air on F.Cu. 0.5 mm to the board edge. Wide nets
 the wide track cannot get in. Failures are listed by net and pad.
 The net stages (STAGE_NETS: named nets across the whole board at set widths) share the obstacle map and nothing else
 with the tile stages: they join a net piece by piece from exact anchors to pads (n_connect, further down). A net
-stage first draws its pours (N_POURS), holds a way out for every bare pad of the nets it does not route
-(n_reserve_escapes), keeps out of the courtyards in N_NOGO, then joins the load pieces of all its nets and last the taps.
+stage first drops the plane-net pads that stand under its pours (n_drops_under_pours), draws the pours (N_POURS), holds
+a way out for its own bare pads of the 0.5 mm class and of plane nets, then for every bare pad of the nets it does not
+route (n_reserve_escapes), keeps out of the courtyards in N_NOGO, then joins the load pieces of all its nets, the output
+clamps (N_OUT_CLAMP) and last the taps. A path's end in a pad does not depend on the phase of the search lattice
+against that pad: n_exact moves it onto the pad's own lattice by sliding the corner before the last run.
+tile_shift_test.py (on demand) moves a tile one lattice step and expects the same connections.
 """
 import heapq
 import math
@@ -100,8 +104,13 @@ SLOT_OWN, ROW_NARROW, NEAR_OWN = 2.0, 2.0, 2.0
 # L5 pours a net stage keeps its vias out of, and an antipad clear of, at L5_COST mm of track per via (stage 5 review
 # 2, X2: three via rows of this stage necked the 4 mm VBUSP strip to 1.2 mm). A cost, not a wall: the cell fuses stand
 # on the strip's corner and BM has to go down beside them. The +3V3 background is not listed: it is the board.
+# L5_SHUT: nets that set no via in a kept pour at all. VSOLAR collects six faces and can change layer anywhere; at the
+# cost alone its run to the north connector laid two three-via rows across the VBUSP strip (y 125, x 148.2 to 152.9)
+# once the cell fuses had moved away from there, and the strip's cut fell from 2.1 to 0.6 mm.
+# (A wall for every net with no pad over the pour was tried: Dir_Chrg_In then found no way east of the MCU.)
 L5_KEEP = ("VBUSP", "RF_VCC")
 L5_COST = 15.0
+L5_SHUT = ("VSOLAR",)
 # Vias a net stage sets in a pad before it routes: pad -> how many, in a row along the pad's long axis, VIP_PITCH apart
 # (hole to hole 0.275 mm), joined on B.Cu. The cell side of each string fuse goes down in its pad and leaves on B.Cu,
 # so no copper of a string terminal lies under a fuse body (stage 5 review 2, X4: C12P ran under F2 and F1 as a pour,
@@ -978,6 +987,7 @@ if STAGE in STAGE_NETS:
 nogo = [None] * len(LAYERS)       # per layer: cell -> 1 + index into N_NOGO, where a net stage lays nothing
 N_EXEMPT = {}                     # net code -> the N_NOGO indices it may enter (it has a pad on the part)
 l5keep = None                     # cell -> net code of the L5 pour (L5_KEEP) no other net's via may stand in
+L5_NOVIA = set()                  # net codes of L5_SHUT
 if STAGE in STAGE_NETS:
     for q_, (ref_, lis_, grow_, own_, also_) in enumerate(N_NOGO):
         f_ = b.FindFootprintByReference(ref_)
@@ -1003,6 +1013,7 @@ if STAGE in STAGE_NETS:
             ps_.Inflate(MM(VIA_D / 2 + SLOT_CLR), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
             for k_ in raster(ps_):
                 l5keep[k_] = ncode(z.GetNetname())
+    L5_NOVIA.update(ncode(n_) for n_ in pads_by_net if n_.split("/")[-1] in L5_SHUT)
     SLOTS.extend(array("i", [0]) * N for _ in LAYERS)
     for q_ in range(len(BAR)):
         slot_barrel(q_)
@@ -1015,6 +1026,8 @@ def n_nogo(c, li, k):
 
 def n_via_ok(x, y, c):
     k = K(x, y)
+    if c in L5_NOVIA and l5keep[k] not in (0, c):
+        return False          # L5_SHUT: this net changes layer beside a kept pour, not in it
     return via_ok(x, y, c) and not any(n_nogo(c, li, k) for li in range(len(LAYERS)))
 
 
@@ -1029,6 +1042,58 @@ def n_lcost(x):
 pour_bad = []
 
 
+def n_pour_box(names, grow):
+    """A pour rectangle: the box of the pads named, grown by (west, north, east, south) mm; and the pads."""
+    pr = [next(q for q in b.FindFootprintByReference(nm.split(".")[0]).Pads() if q.GetNumber() == nm.split(".")[1]) for nm in names.split()]
+    bx = [pp.GetBoundingBox() for pp in pr]
+    return (min(mm(q.GetLeft()) for q in bx) - grow[0], min(mm(q.GetTop()) for q in bx) - grow[1],
+            max(mm(q.GetRight()) for q in bx) + grow[2], max(mm(q.GetBottom()) for q in bx) + grow[3]), pr
+
+
+def n_drops_under_pours():
+    """A pad of a plane net (VBUSP, +3V3, RF_VCC) that stands over or under a pour this stage is about to draw on another
+    layer drops to its plane now, before the pour is filled: KiCad's fill then keeps clear of the via. Filled first,
+    the pour took every via spot within reach of the pad, and the stage that routes the plane net (feeds, the last
+    one) found the pad walled: U1.3 and R30.1 of the watchdog over the BM pour between the cell tabs on B.Cu."""
+    boxes = [(("F", "B").index(layer) * 2, n_pour_box(names, grow)[0]) for _, layer, rects in N_POURS.get(STAGE, ()) for names, grow, *_ in rects]
+    table = {k_: w_ for t_ in STAGE_NETS.values() for k_, w_ in t_.items()}
+    S = int(3.0 / G)
+    for ref, p, c, cx, cy, hw, hh in allpads:
+        n = name_of.get(c, "")
+        if n not in L5 or p.GetDrillSize().x > 0 or len(pad_layers(p)) != 1:
+            continue
+        m = VIA_D / 2 + 0.2      # a via beside the pad is still against the pour
+        if not any(li != pad_layers(p)[0] and cx - hw - m < x1 and cx + hw + m > x0 and cy - hh - m < y1 and cy + hh + m > y0 for li, (x0, y0, x1, y1) in boxes):
+            continue
+        idx = next(i for i, it in enumerate(items[c]) if it[0] == "pad" and it[2] is p)
+        piece = tree_of(c, idx)
+        if any(items[c][v][0] == "via" and on_plane(n, items[c][v][1], items[c][v][2]) for v in piece):
+            continue
+        w = table.get(n.split("/")[-1], WIDE.get(n.split("/")[-1], 0.3))
+        got = False
+        if N_LOG:
+            print(f"  drop {ref}.{p.GetNumber()} to its plane before the pours")
+        # only the plain drop: at the pad's width or TAP_W, DROP_LEN at most. A pad with no such drop (R30.1: the way to
+        # a via spot led round R29.2 on 0.2 mm and walled it) is left to its own stage, which joins it to a pad that has one
+        for a in [a_ for a_ in n_anchors(c, piece, w) if a_["kind"] != "tee"][:NCAND]:
+            for x in sorted({min(w, a["top"]), TAP_W}, reverse=True):
+                st = n_starts(c, [a], x, [(a["x"], a["y"], 0.0, 0.0)])
+                if x <= min(w, a["top"]) + 1e-9 and st and n_attempt(c, st[0], set(), set(), [], n_okmap(c, x), x, (-S, -S, S, S), 40000, [], False, plane=n, maxlen=DROP_LEN):
+                    got = True
+                    break
+            if got:
+                break
+        if got:
+            early.append(f"{n.split('/')[-1]} {ref}.{p.GetNumber()}")
+    for it in new_items:      # on the board before the pours are filled
+        b.Add(it)
+    on_board.extend(new_items)
+
+
+early, on_board = [], []
+DROP_LEN = 3.0
+
+
 def n_pours():
     """Draw and fill this stage's pours (N_POURS) and take them into the map as copper of their nets."""
     made = []
@@ -1040,10 +1105,7 @@ def n_pours():
         outline, pl = pcbnew.SHAPE_POLY_SET(), []
         lands = []
         for names, grow, *flag in rects:
-            pr = [next(q for q in b.FindFootprintByReference(nm.split(".")[0]).Pads() if q.GetNumber() == nm.split(".")[1]) for nm in names.split()]
-            bx = [pp.GetBoundingBox() for pp in pr]
-            x0, y0 = min(mm(q.GetLeft()) for q in bx) - grow[0], min(mm(q.GetTop()) for q in bx) - grow[1]
-            x1, y1 = max(mm(q.GetRight()) for q in bx) + grow[2], max(mm(q.GetBottom()) for q in bx) + grow[3]
+            (x0, y0, x1, y1), pr = n_pour_box(names, grow)
             one = pcbnew.SHAPE_POLY_SET()
             one.NewOutline()
             for q in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
@@ -1545,6 +1607,131 @@ def n_plan(c, path, w, mv, ok, head=None, fin=None):
     return segs, vias, thin
 
 
+def n_exact(c, path, segs, vias, w, ok, fin, mv):
+    """A planned path's end at a pad made exact: independent of the phase of the search lattice (anchored on the path's
+    start) against the pad. Returns (segs, vias), changed or as they came.
+    The end is moved onto the lattice anchored on the pad's own centre, and onto the centre itself when the last run
+    then lies on a centre line (within 0.5 mm: a big pad is not run through to its middle); a landing before a narrow
+    pad is moved onto the pad's axis, and its neck with it. No segment is added. Two runs that meet at a corner take
+    the move up: the first is lengthened by a, the second by b, and everything after them (runs, vias, the end) shifts
+    by a u1 + b u2, 0.07 mm at most. The last corner is tried first, then the corners before it (a path that comes
+    into the pad straight from a via has its last corner before that via, which moves too). A path with no corner is
+    one run straight from its anchor: only its length is set, the end is the foot of the pad's centre on it.
+    What moves is tested like what was searched (obstacle map along the runs, n_via_ok at the vias); a move that does
+    not clear, leaves a run under 0.2 mm, or would take a joint off a pad or via that stands, is not made."""
+    if not path or not segs or (fin and fin[0] != "land"):
+        return segs, vias
+    li, end = path[-1][0], (path[-1][1], path[-1][2])
+    j = next((k for k in range(len(segs) - 1, -1, -1) if segs[k][0] == li and math.dist(segs[k][2], end) < 1e-6 and abs(segs[k][3] - w) < 1e-9), None)
+    if j is None:
+        return segs, vias
+    neck = fin[1] if fin else None
+    tip = neck[2] if fin else end          # the point that lies in the pad
+    pad = next((it[2] for it in items[c] if it[0] == "pad" and it[2].IsOnLayer(LAYERS[li]) and it[2].HitTest(pcbnew.VECTOR2I(MM(tip[0]), MM(tip[1])))), None)
+    if pad is None:
+        return segs, vias
+    cx, cy = mm(pad.GetPosition().x), mm(pad.GetPosition().y)
+    A, P = segs[j][1], segs[j][2]
+    Lj = math.dist(A, P)
+    uj = ((P[0] - A[0]) / Lj, (P[1] - A[1]) / Lj)
+    ex, ey = cx - P[0], cy - P[1]
+    if fin:      # the landing goes onto the pad's long axis: only the offset across the axis is taken out
+        t = ex * -uj[1] + ey * uj[0]
+        ex, ey = t * -uj[1], t * uj[0]
+    else:
+        ex, ey = ex - G * round(ex / G), ey - G * round(ey / G)
+    okn = n_okmap(c, neck[3]) if fin else None
+    stands = [(it[1], it[2]) for it in items[c] if it[0] == "via"]
+    ownpads = [it[2] for it in items[c] if it[0] == "pad"]
+
+    def clear(sg, f_):
+        l_, a_, e_ = sg[0], sg[1], sg[2]
+        n_ = max(1, math.ceil(math.dist(a_, e_) / (G / 2)))      # the search tests a run every lattice step
+        return all(K(a_[0] + (e_[0] - a_[0]) * t / n_, a_[1] + (e_[1] - a_[1]) * t / n_) >= 0 and
+                   f_(l_, K(a_[0] + (e_[0] - a_[0]) * t / n_, a_[1] + (e_[1] - a_[1]) * t / n_)) for t in range(n_ + 1))
+
+    def joint(q, l_):
+        """q is a joint with copper that stands: on a via of the net, or in one of its pads other than the goal."""
+        return any(math.dist(q, v) < 0.31 for v in stands) or \
+            any(o is not pad and o.IsOnLayer(LAYERS[l_]) and o.HitTest(pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))) for o in ownpads)
+
+    def moved(k):
+        """segs and vias with the corner between segs[k] and segs[k + 1] taking the move up, or None."""
+        s1, s2 = segs[k], segs[k + 1]
+        if s1[0] != s2[0] or abs(s1[3] - w) > 1e-9 or abs(s2[3] - w) > 1e-9 or math.dist(s1[2], s2[1]) > 1e-6:
+            return None
+        V = s1[2]
+        L1, L2 = math.dist(s1[1], V), math.dist(V, s2[2])
+        u1, u2 = ((V[0] - s1[1][0]) / L1, (V[1] - s1[1][1]) / L1), ((s2[2][0] - V[0]) / L2, (s2[2][1] - V[1]) / L2)
+        den = u1[0] * u2[1] - u1[1] * u2[0]
+        if abs(den) < 0.5 or any(math.dist(v, V) < 0.31 for v in list(vias) + stands) or joint(V, s1[0]):
+            return None
+        a, b_ = (ex * u2[1] - ey * u2[0]) / den, (u1[0] * ey - u1[1] * ex) / den
+        if L1 + a < 0.2 - 1e-9 or L2 + b_ < 0.2 - 1e-9:
+            return None
+        V2 = (V[0] + a * u1[0], V[1] + a * u1[1])
+
+        def sh(q):
+            return (q[0] + ex, q[1] + ey)
+        new = list(segs)
+        new[k] = (s1[0], s1[1], V2, w)
+        new[k + 1] = (s2[0], V2, sh(s2[2]), w)
+        tail = list(range(k + 2, j + 1)) + ([segs.index(neck)] if fin else [])
+        for t in tail:
+            if t <= j and (joint(segs[t][1], segs[t][0]) or abs(segs[t][3] - w) > 1e-9):
+                return None
+            new[t] = (segs[t][0], sh(segs[t][1]), sh(segs[t][2]), segs[t][3])
+        if k + 1 < j and joint(s2[2], s2[0]):
+            return None
+        pts = [s2[2]] + [q for t in tail for q in (segs[t][1], segs[t][2])]
+        nv = [sh(v) if any(math.dist(v, q) < 1e-6 for q in pts) else v for v in vias]
+        if any(v2 is not v and not n_via_ok(v2[0], v2[1], c) for v, v2 in zip(vias, nv)):
+            return None
+        if not all(clear(new[t], okn if (fin and segs[t] is neck) else ok) for t in [k, k + 1] + tail):
+            return None
+        return new, nv
+    out = None
+    if math.hypot(ex, ey) > 1e-6:
+        # a 2 A net's three-via rows are laid along the path's points: only its last corner, clear of them, may slide
+        lo = j - 1 if mv else 0
+        for k in range(j - 1, max(lo, j - 6) - 1, -1):
+            if k < 0 or (mv and any(seg_dist(segs[t][1], segs[t][2], 0)(v[0], v[1]) < 0.31 for t in (k, k + 1) for v in vias)):
+                continue
+            out = moved(k)
+            if out:
+                break
+    if out is None:      # no corner takes it: the end keeps its line
+        t = ex * uj[0] + ey * uj[1]
+        if fin or Lj + t < 0.2 - 1e-9:
+            return segs, vias
+        new = list(segs)
+        new[j] = (li, A, (P[0] + t * uj[0], P[1] + t * uj[1]), w)
+        out = (new, list(vias)) if clear(new[j], ok) else (list(segs), list(vias))
+    new, nv = out
+    if not fin:
+        A2, T = new[j][1], new[j][2]
+        if 1e-6 < math.hypot(cx - T[0], cy - T[1]) <= 0.5 and abs((cx - T[0]) * uj[1] - (cy - T[1]) * uj[0]) < 1e-6 \
+                and (cx - A2[0]) * uj[0] + (cy - A2[1]) * uj[1] >= 0.2 and clear((li, A2, (cx, cy)), ok):
+            new[j] = (li, A2, (cx, cy), w)
+    tip = new[segs.index(neck)][2] if fin else new[j][2]
+    if not pad.HitTest(pcbnew.VECTOR2I(MM(tip[0]), MM(tip[1]))):
+        return segs, vias
+    return new, nv
+
+
+def n_end_phase(c, segs):
+    """Offset of a planned path's last end from the lattice of the pad it lies in, mm, across and along its last
+    segment, and the pad (None: it ends in no pad)."""
+    for li, a, e, w in reversed(segs):
+        for it in items[c]:
+            if it[0] == "pad" and it[2].IsOnLayer(LAYERS[li]) and it[2].HitTest(pcbnew.VECTOR2I(MM(e[0]), MM(e[1]))):
+                dx, dy = mm(it[2].GetPosition().x) - e[0], mm(it[2].GetPosition().y) - e[1]
+                dx, dy = dx - G * round(dx / G), dy - G * round(dy / G)
+                L = math.dist(a, e)
+                return abs(dx * (e[1] - a[1]) - dy * (e[0] - a[0])) / L, abs(dx * (e[0] - a[0]) + dy * (e[1] - a[1])) / L, f"{it[1]}.{it[2].GetNumber()}"
+    return None
+
+
 COS135, COS90 = math.cos(math.radians(134.5)), math.cos(math.radians(89.5))
 
 
@@ -1687,14 +1874,22 @@ def n_goal(c, v, ok):
 
 N_LOAD = ("J", "BT", "F", "L")      # reference prefixes whose pads always carry the net's load current
 n_trace = []         # the searches of the connection in hand: (found, nodes, closest)
+exact = [0, 0, 0]    # paths laid whose end in a pad is on the pad's own lattice / on a line of it / off it (n_exact)
 narrows = []
 
 
 N_SOURCE = {(f_[1], "5") for f_ in T._FACE} | {(u_, "5") for u_ in ("U45", "U46", "U47", "U48")}      # TPS2595 OUT is pin 5
 # part values that never carry a net's load current: zener clamps (gate, supervisor supply), and the Schottky clamps on
-# the e-fuse outputs (DSK24: only the turn-off pulse of the load's inductance; recipes.efuse clamp= joins them. As load
-# pads they drew a second three-via row and a 1.5 mm join each: 3 vias on DEPLOY2, a 1.5 mm loop on L3 at the heater)
+# the e-fuse outputs (DSK24: only the turn-off pulse of the load's inductance. As load pads they drew a second
+# three-via row and a 1.5 mm join each: 3 vias on DEPLOY2, a 1.5 mm loop on L3 at the heater)
 N_CLAMP = ("BZT52", "DSK24")
+# The output clamps are a class of their own (stage 5 review 2, N1): neither a load nor a tap. The reference layouts
+# join them (recipes.efuse clamp=, recipes.efuse_rpw clamp=); a clamp pad that reference copper has not joined is
+# joined right after its net's load pieces, before any tap, at CLAMP_W (CLAMP_MIN where that does not fit, never at
+# TAP_W) and on a path of CLAMP_LEN at most: the diode's branch inductance adds to its forward drop in the turn-off
+# pulse (2.0 to 2.5 nH and about 55 mV on D22 to D24), so a long or thin join is a failure, not a NARROW line.
+N_OUT_CLAMP = ("DSK24",)
+CLAMP_W, CLAMP_MIN, CLAMP_LEN = 0.6, 0.4, 5.0
 
 
 def n_is_load(c, ref, p):
@@ -1711,6 +1906,10 @@ def n_is_load(c, ref, p):
         return False
     return pre in N_LOAD or 2 * min(r[2], r[3]) >= 0.9 - 1e-9 or \
         (pre in ("Q", "D") and sum(1 for r_, _ in pads_by_net[name_of[c]] if r_ == ref) >= 2)
+
+
+def n_is_clamp(p):
+    return p.GetParentFootprint().GetValue().startswith(N_OUT_CLAMP)
 
 
 def n_load_piece(c, side):
@@ -1737,13 +1936,22 @@ def n_attempt(c, st, gc, gz, rects, ok, x, box, max_nodes, ex_rects, mv, plane=N
             segs, vias, thin = n_plan(c, path, x, mv, ok, head, fin)
             if plane:
                 vias.append((path[-1][1], path[-1][2]))
+            if not plane:      # the end made exact where that passes the joint rules too; as searched where not
+                s2, v2 = n_exact(c, path, segs, vias, x, ok, fin, mv)
+                if n_check(c, s2, v2) is None:
+                    segs, vias = s2, v2
             why = n_check(c, segs, vias)
             if why and os.environ.get("MAZE_SEGS"):
                 print("      planned:", " ".join(f"L{sg[0]}({sg[1][0]:.2f},{sg[1][1]:.2f})-({sg[2][0]:.2f},{sg[2][1]:.2f})" for sg in segs), "vias", vias)
             length = sum(math.dist(sg[1], sg[2]) for sg in segs)
             if why is None and maxlen is not None and length > maxlen:
-                why = f"{length:.1f} mm, over the {maxlen:.1f} mm a strap may run"
+                why = f"{length:.1f} mm, over the {maxlen:.1f} mm this join may run"
             if why is None:
+                ph = n_end_phase(c, segs)
+                if ph is not None:
+                    exact[0 if max(ph[:2]) < 2e-3 else 1 if ph[0] < 2e-3 else 2] += 1
+                    if N_LOG and ph[0] >= 2e-3:
+                        print(f"    end at {ph[2]} {ph[0]:.3f} mm across, {ph[1]:.3f} mm along off the pad's lattice")
                 n_commit(c, segs, vias, thin)
                 short = name_of[c].split("/")[-1]
                 necks.extend(f"{short} {t}" for t in ([st[10]] if head else []) + ([fin[2]] if fin and fin[0] == "land" else []) + ([note(length)] if note else []))
@@ -2016,6 +2224,9 @@ def n_escape(c, sides, w, okw, mv, why):
                     bad = "no path"
                     if path:
                         sb, vb, thin = n_plan(c, path, w, mv, okw, None, fin)
+                        s2, v2 = n_exact(c, path, sb, vb, w, okw, fin, mv)
+                        if n_check(c, sa + s2, v2) is None:
+                            sb, vb = s2, v2
                         bad = n_check(c, sa + sb, vb)
                         if bad is None:
                             n_commit(c, sa + sb, vb, thin)
@@ -2070,7 +2281,9 @@ def n_route_group(n, c, w, idxs, phase):
         q = (mm(items[c][i][2].GetPosition().x), mm(items[c][i][2].GetPosition().y))
         return min((n_rdist(n_rect(it[2]), *q) if it[0] == "pad" else math.dist(q, (it[1], it[2])) if it[0] == "via"
                     else seg_dist(it[2], it[3], 0)(*q) if it[0] == "trk" else 1e9) for it in (items[c][v] for v in tree))
-    order = [i for i in sorted(idxs, key=lambda i: (i not in load, far(i))) if plane or (i in load) == (phase == "load")]
+    # an output clamp that reference copper has not joined to a load piece: with the load phase, after the load pieces
+    clamp = set() if plane else {i for i in idxs if i not in load and n_is_clamp(items[c][i][2])}
+    order = [i for i in sorted(idxs, key=lambda i: (i not in load, far(i))) if plane or (i in load or i in clamp) == (phase == "load")]
     if plane and phase == "load":
         return
     while order:
@@ -2081,11 +2294,25 @@ def n_route_group(n, c, w, idxs, phase):
         # a rooted net grows like a spanning tree: the load piece nearest the tree next (review M4)
         i = min(order, key=lambda i: (i not in load, to_tree(i, tree))) if hint else order[0]
         order.remove(i)
-        name = f"{n.split('/')[-1]} {items[c][i][1]}.{items[c][i][2].GetNumber()}"
+        # a load piece goes by a load pad of its own in the lists, not by a clamp or a capacitor that hangs on it
+        j = i
+        if i in load and not n_is_load(c, items[c][i][1], items[c][i][2]):
+            pads_ = [v for v in sorted(tree_of(c, i)) if items[c][v][0] == "pad"]
+            j = next((v for v in pads_ if n_is_load(c, items[c][v][1], items[c][v][2])),
+                     next((v for v in pads_ if items[c][v][1][0] == "U"), i))
+        name = f"{n.split('/')[-1]} {items[c][j][1]}.{items[c][j][2].GetNumber()}"
         if i in load and n_connect_load(c, i, tree, w):
             done += 1
             continue
         why = n_reason(w) if i in load else None
+        if i in clamp:
+            if N_LOG:
+                print(f"  clamp {name}: at {CLAMP_W:.1f} mm ({CLAMP_MIN:.1f} at least), {CLAMP_LEN:.1f} mm at most")
+            if n_connect(c, i, tree, CLAMP_W, floor=CLAMP_MIN, maxlen=CLAMP_LEN):
+                done += 1
+            else:
+                failed.append(name + " (output clamp: no join of 0.4 mm or wider within 5 mm)")
+            continue
         x = n_connect(c, i, tree, w if (i in load or plane) else min(w, TAP_W))
         if x:
             done += 1
@@ -2095,9 +2322,10 @@ def n_route_group(n, c, w, idxs, phase):
             failed.append(name)
 
 
-def n_connect(c, i, tree, w):
+def n_connect(c, i, tree, w, floor=0.0, maxlen=None):
     """Join the piece that holds pad item i to tree, at the widest width the two pieces' ends take (a tap, or a load
-    connection the full width could not make). Returns the width laid, or False."""
+    connection the full width could not make). Returns the width laid, or False. floor, maxlen: an output clamp's
+    join, no thinner and no longer than these."""
     n = name_of[c]
     short = n.split("/")[-1]
     sides = (tree, tree_of(c, i))
@@ -2129,6 +2357,8 @@ def n_connect(c, i, tree, w):
     tops = {a["top"] for r_ in raw for a in r_} | {gtop(v) for g_ in goals for v in g_}
     for x in [wn] + sorted({t for t in tops | {0.4, 0.3} if 0.3 - 1e-9 <= t < wn - 1e-9 and (t in tops or wn < 0.9)}, reverse=True) + \
             ([0.2] if 0.2 + 1e-9 < wn <= TAP_W + 1e-9 else []) + ([x_ for x_ in (TAP_W, 0.2) if x_ < wn - 1e-9] if n in PLANES else []):
+        if x < floor - 1e-9:
+            continue
         ok = n_okmap(c, x)
         mv = short in MULTI_VIA and x >= 1.0
         for src, dst in ((0, 1), (1, 0)):
@@ -2142,7 +2372,7 @@ def n_connect(c, i, tree, w):
                 gz = set().union(*(g_[1] for g_ in near if items[c][g_[0]][0] == "zone"))
                 rects = [g_[2] for g_ in near]
                 ex = [m_ for v, _, r in near if items[c][v][0] == "pad" for m_ in n_pad_margin(c, items[c][v][2], r, x)]
-                if n_attempt(c, st, gc, gz, rects, ok, x, n_box(st, rects), int(N_NODES * (1 + st[0] / 5.0)), ex, mv):
+                if n_attempt(c, st, gc, gz, rects, ok, x, n_box(st, rects), int(N_NODES * (1 + st[0] / 5.0)), ex, mv, maxlen=maxlen):
                     return x
     return False
 
@@ -2201,7 +2431,7 @@ def n_link_rows():
                     n_commit(c, segs, [], [])
 
 
-escapes = [0, []]
+escapes = [0, [], 0]
 
 
 def n_reserve_escapes():
@@ -2212,10 +2442,17 @@ def n_reserve_escapes():
     via spot: a held via on every layer fenced the wide nets out of whole regions. Pads that have no such way
     before the stage are counted, not fixed."""
     mine = {k_ for t_ in STAGE_NETS.values() for k_ in t_}
+    here = STAGE_NETS[STAGE]
     todo = []
     for ref, p, c, cx, cy, hw, hh in allpads:
         n = name_of.get(c, "")
-        own = f"{ref}.{p.GetNumber()}" in N_HOLD.get(STAGE, ())
+        # the stage's own pads that are held, and held first: the ones N_HOLD names, the pads of its plane nets (their
+        # drops) and of its nets of the 0.5 mm class (face and payload rails, USB). A wide net laid earlier in the table
+        # otherwise closes them in (VSOLAR's trunk and via row stood 0.35 mm off the face 0 fingers J40.4), and so did the
+        # escapes held for other nets' pads, which used to be searched before the stage's own drops (R36.2, feeds).
+        # The 1.5 mm nets hold nothing: they go first, and a held via on every layer in their way fenced whole regions.
+        own = c > 0 and (f"{ref}.{p.GetNumber()}" in N_HOLD.get(STAGE, ()) or
+                         (n.split("/")[-1] in here and (n in L5 or here[n.split("/")[-1]] <= INNER_MAX + 1e-9)))
         if not own and (c <= 0 or n == "GND" or n.startswith("unconnected") or (n.split("/")[-1] in mine and n not in L5) or len(pads_by_net.get(n, ())) < 2
                         or n.split("/")[-1] in STAGE_NETS[STAGE]):
             continue          # a pour net that another net stage routes (VBUSP in feeds) is held too: its pads drop to the pour beside these pins
@@ -2227,13 +2464,35 @@ def n_reserve_escapes():
                (it[0] == "zone" and it[1] == li and it[2].Contains(p.GetPosition()))
                for it in items[c]):
             continue          # it has copper of its own already
-        todo.append((4 * hw * hh, ref, p.GetNumber(), p, c, li))
+        todo.append((not own, 4 * hw * hh, ref, p.GetNumber(), p, c, li))
     S = int(4.0 / G)
-    for _, ref, num, p, c, li in sorted(todo, key=lambda t_: t_[:3]):
+    for other, _, ref, num, p, c, li in sorted(todo, key=lambda t_: t_[:4]):
         n = name_of[c]
+        own = not other
         idx = next(i for i, it in enumerate(items[c]) if it[0] == "pad" and it[2] is p)
         ok = n_okmap(c, 0.2)
         got = False
+        # an own pad's lane is held at the width its join will have (a tap's at TAP_W), at 0.2 mm where that finds no way
+        short = n.split("/")[-1]
+        lw = [0.2]
+        if own and short in here:
+            lw = [widths(p, here[short] if (n in L5 or n_is_load(c, ref, p)) else min(here[short], TAP_W))[0], 0.2]
+        for x_ in lw:
+            if x_ <= 0.2 + 1e-9 or got:
+                continue
+            okx = n_okmap(c, x_)
+            for st in n_starts(c, [a for a in n_anchors(c, {idx}, x_) if a["kind"] == "pad"], x_, [(0.0, 0.0, 0.0, 0.0)]):
+                path, _, _, _ = n_search(c, st[2:8], set(), set(), [], okx, (-S, -S, S, S), 40000, [], False, vias=False, lay=(li,),
+                                         stop=lambda l_, x, y, k: n_via_ok(x, y, c) and (n not in L5 or on_plane(n, x, y, new=True)))
+                if path:
+                    for l_, a, e, w_ in n_plan(c, path, x_, False, okx)[0]:
+                        paint(l_, c, seg_dist(a, e, w_ / 2), (min(a[0], e[0]) - w_, min(a[1], e[1]) - w_, max(a[0], e[0]) + w_, max(a[1], e[1]) + w_))
+                    paint_via(c, path[-1][1], path[-1][2], held=True)
+                    got = True
+                    break
+        if got:
+            escapes[2] += 1
+            continue
         # a pour net's pad: the drop to its pour first; where the pad stands off the pour, a plain via spot, which a track
         # on another layer then reaches
         for st, need in [(st_, nd_) for nd_ in ((True, False) if n in L5 else (False,))
@@ -2268,6 +2527,7 @@ if STAGE in STAGE_NETS:
     GNDC = ncode("GND")
     n_fuse_bodies()
     n_vips()
+    n_drops_under_pours()
     n_pours()
     n_link_rows()
     n_reserve_escapes()
@@ -2432,9 +2692,14 @@ for phase, n in ([(ph, n_) for ph in ("load", "tap") for n_ in sorted(nets, key=
 
 
 failed += pour_bad
+done += len(early)
 print(f"stage {STAGE}: {done} connections routed, {straps} GND straps, {len(failed)} failed, {len(necks)} neck-downs: {' '.join(necks)}")
 if STAGE in STAGE_NETS:
-    print(f"escapes held for {escapes[0]} bare pads of other nets; {len(escapes[1])} had none before the stage: {' '.join(escapes[1])}")
+    if early:
+        print(f"dropped to their plane before the pours: {' '.join(early)}")
+    print(f"pad endings: {exact[0]} on the pad's lattice, {exact[1]} on a line of it (a neck, or a pad's axis), {exact[2]} off it")
+    print(f"escapes held for {escapes[2]} bare pads of this stage's nets at their own width, and for {escapes[0]} bare pads at 0.2 mm; "
+          f"{len(escapes[1])} had none before the stage: {' '.join(escapes[1])}")
 for f_ in failed:
     print("FAIL", f_)
 for f_ in thin_changes:
@@ -2443,7 +2708,8 @@ for f_ in narrows:
     print("NARROW", f_)
 if not DRY:
     for it in new_items:
-        b.Add(it)
+        if not any(it is o_ for o_ in on_board):
+            b.Add(it)
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
     b.Save(PCB)
 print(f"{'would add' if DRY else 'added'} {sum(1 for it in new_items if it.GetClass() != 'PCB_VIA')} segments, "
