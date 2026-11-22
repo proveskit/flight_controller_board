@@ -14398,7 +14398,7 @@
 		)
 		(uuid "cf96b2db-6772-45d0-a9f1-13b8f06e7f31")
 	)
-	(text "OUTPUT CLAMP DIODES (required, fitted): D22 on DEPLOY1, D23 on DEPLOY2, D24 on Heater Output. DSK24 Schottky,\nSOD-123FL, 40 V 2 A, 0.55 V at 2 A, JLC C22466352. Cathode on the e-fuse output, anode on GND.\nWhy: the burn wires and the heater hang on harness inductance. When a TPS259570 opens under load (current limit,\nshort circuit, thermal shutdown, EN low) that inductance pulls OUT below ground. OUT may go to -0.3 V, or -1.2 V\nfor under 1 us (SLVSE57C 7.1 p5). TI SLVSE57C 10.1 Transient Protection p33, Figure 67: \"Use a Schottky diode\nacross the output to absorb negative spikes.\" 11.1 Layout Guidelines p34: the diode \"must be physically close to\nthe OUT pins\", on short traces; Figure 68 p35 draws it at OUT.\nLayout: inside the e-fuse reference layout, under the capacitors' ground strap. Cathode on the south end of the\nOUT exit via row, anode straight into the strap at the input capacitor's ground pad, two GND vias between the\ndiode's pads (tools/recipes.py efuse(clamp=); tools/clamp_loop.py measures the loop on the board).\nARM (U45) has no diode: ARM_RAIL ends on the board at the FIRE1 / FIRE2 inputs, under 10 mm of copper away.\nLeakage: a diode's reverse leakage flows only while its e-fuse output is on. At 8.4 V and 85 C it is about\n0.8 mA typical. This is a curve reading: Hongjiacheng DSK22 THRU DSK220 datasheet Rev 2.0, Fig.4 Typical Reverse\nCharacteristics, at 21 % of rated voltage, 0.0065 mA on the 25 C curve and 2.8 mA on the 100 C curve, taken\nbetween them on the log scale (the figure has no 85 C curve). Table limits at 40 V: 0.2 mA at 25 C, 20 mA at 100 C."
+	(text "OUTPUT CLAMP DIODES (required, fitted): D22 on DEPLOY1, D23 on DEPLOY2, D24 on Heater Output (D25 on PAYLOAD_BATT:\nsee the note below). DSK24 Schottky,\nSOD-123FL, 40 V 2 A, 0.55 V at 2 A, JLC C22466352. Cathode on the e-fuse output, anode on GND.\nWhy: the burn wires and the heater hang on harness inductance. When a TPS259570 opens under load (current limit,\nshort circuit, thermal shutdown, EN low) that inductance pulls OUT below ground. OUT may go to -0.3 V, or -1.2 V\nfor under 1 us (SLVSE57C 7.1 p5). TI SLVSE57C 10.1 Transient Protection p33, Figure 67: \"Use a Schottky diode\nacross the output to absorb negative spikes.\" 11.1 Layout Guidelines p34: the diode \"must be physically close to\nthe OUT pins\", on short traces; Figure 68 p35 draws it at OUT.\nLayout: inside the e-fuse reference layout, under the capacitors' ground strap. Cathode on the south end of the\nOUT exit via row, anode straight into the strap at the input capacitor's ground pad, two GND vias between the\ndiode's pads (tools/recipes.py efuse(clamp=); tools/clamp_loop.py measures the loop on the board).\nARM (U45) has no diode: ARM_RAIL ends on the board at the FIRE1 / FIRE2 inputs, under 10 mm of copper away.\nLeakage: a diode's reverse leakage flows only while its e-fuse output is on. At 8.4 V and 85 C it is about\n0.8 mA typical. This is a curve reading: Hongjiacheng DSK22 THRU DSK220 datasheet Rev 2.0, Fig.4 Typical Reverse\nCharacteristics, at 21 % of rated voltage, 0.0065 mA on the 25 C curve and 2.8 mA on the 100 C curve, taken\nbetween them on the log scale (the figure has no 85 C curve). Table limits at 40 V: 0.2 mA at 25 C, 20 mA at 100 C."
 		(exclude_from_sim no)
 		(at 320.04 228.6 0)
 		(effects
@@ -15051,7 +15051,7 @@
 			)
 		)
 	)
-	(text "PAYLOAD_BATT OUTPUT (U49 TPS259470A): C136 is 1 uF 25 V X5R 0402 (JLC C52923); it was 220 nF (layout review 2 of\nstage 5, finding X6). OPEN: the output has no clamp diode yet.\nWhy: TI SLVSFC9C 8.3.1 Transient Protection p60-61: when the device interrupts the current, the output inductance\nmakes a negative spike on OUT. \"Connect a Schottky diode from the OUT pin ground to absorb negative spikes.\"\n\"Connect a low ESR capacitor larger than 1uF at the OUT pin very close to the device.\" 8.4.1 Layout Guidelines p63:\na protection Schottky and \"a ceramic decoupling capacitor of 1uF or greater between OUT and GND\", \"physically close\nto the OUT pins\". OUT may go to -0.3 V, or -0.8 V for under 1 us (6.1 Absolute Maximum Ratings p7).\nThe diode (a fourth DSK24, as D22 to D24) is decided but not on the sheet: the placed board has no free 4.4 x 2.1 mm\nspot within 7 mm of U49's OUT pin, and drawn into U49's layout it costs a placement change (tools/tiles.py).\nStart-up: the dVdt pin is open, so the output rises at 12.1 V/ms (2.7 V in) to 28.1 V/ms (12 V in) (6.7 p11), about\n22 V/ms at 8.4 V. Inrush = slew rate x capacitance (7.3.5.1 equation 3, p29): C136 alone draws 22 to 28 mA. The\ncurrent limit is 1.8 A minimum with RILM 1.65k (6.5 p9); a payload's input capacitance reaches it at about 64 uF\n(28.1 V/ms). Above that the output starts up in current limit: fit a dVdt capacitor (equation 4, p30:\nC pF = 2000 / slew rate in V/ms) before a payload with more input capacitance is connected."
+	(text "PAYLOAD_BATT OUTPUT (U49 TPS259470A): C136 is 1 uF 25 V X5R 0402 (JLC C52923); it was 220 nF (layout review 2 of\nstage 5, finding X6). D25 (DSK24 Schottky, as D22 to D24) clamps OUT to GND: cathode on PAYLOAD_BATT, anode on GND, fitted.\nWhy: TI SLVSFC9C 8.3.1 Transient Protection p60-61: when the device interrupts the current, the output inductance\nmakes a negative spike on OUT. \"Connect a Schottky diode from the OUT pin ground to absorb negative spikes.\"\n\"Connect a low ESR capacitor larger than 1uF at the OUT pin very close to the device.\" 8.4.1 Layout Guidelines p63:\na protection Schottky and \"a ceramic decoupling capacitor of 1uF or greater between OUT and GND\", \"physically close\nto the OUT pins\". OUT may go to -0.3 V, or -0.8 V for under 1 us (6.1 Absolute Maximum Ratings p7).\nLayout: D25 stands inside U49's reference layout, south of C136, cathode under the OUT copper, anode on the\ncapacitor's ground with two GND vias of its own (tools/recipes.py efuse_rpw(clamp=); tools/clamp_loop.py measures it).\nStart-up: the dVdt pin is open, so the output rises at 12.1 V/ms (2.7 V in) to 28.1 V/ms (12 V in) (6.7 p11), about\n22 V/ms at 8.4 V. Inrush = slew rate x capacitance (7.3.5.1 equation 3, p29): C136 alone draws 22 to 28 mA. The\ncurrent limit is 1.8 A minimum with RILM 1.65k (6.5 p9); a payload's input capacitance reaches it at about 64 uF\n(28.1 V/ms). Above that the output starts up in current limit: fit a dVdt capacitor (equation 4, p30:\nC pF = 2000 / slew rate in V/ms) before a payload with more input capacitance is connected."
 		(exclude_from_sim no)
 		(at 320.04 292.1 0)
 		(effects
@@ -15061,5 +15061,219 @@
 			(justify left top)
 		)
 		(uuid "42bcefb7-39b1-4a10-8448-190d051ceef2")
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 520.7 181.61 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board no)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "012f2642-0d6c-4ff5-bd10-94aeac2222d6")
+		(property "Reference" "#PWR0003"
+			(at 520.7 185.42 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 520.7 185.42 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 520.7 181.61 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 520.7 181.61 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "6f3d093b-c406-4272-804b-8d77e2b20bf7")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471/1ac8f3d4-e8b4-451e-be76-8bf59103b6c5"
+					(reference "#PWR0003")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(wire
+		(pts
+			(xy 520.7 179.07) (xy 520.7 181.61)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "62e107a4-9d9f-4b41-9a97-601d04cd2186")
+	)
+	(global_label "PAYLOAD_BATT"
+		(shape passive)
+		(at 520.7 168.91 90)
+		(fields_autoplaced yes)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left)
+		)
+		(uuid "1ba9d13a-d1ac-4ba7-bf25-162d99d8c7e4")
+	)
+	(wire
+		(pts
+			(xy 520.7 171.45) (xy 520.7 168.91)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "6e3fa409-2891-41de-89d2-4ad5f340dd2c")
+	)
+	(symbol
+		(lib_id "Device:D_Schottky")
+		(at 520.7 175.26 270)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "56758f1e-0768-4b40-a9a2-fd7dad36e478")
+		(property "Reference" "D25"
+			(at 524.44 174.21 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "DSK24"
+			(at 527.28 176.31 90)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "FC_DEV_BOARD:D_SOD-123FL_DSK24"
+			(at 520.7 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" "https://datasheet.lcsc.com/datasheet/pdf/9bfcfb61be82dd0a0795b8336c9e8faf.pdf?productCode=C22466352"
+			(at 520.7 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Schottky diode"
+			(at 520.7 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Flight" "DSK24"
+			(at 520.7 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Manufacturer_Name" "Hongjiacheng"
+			(at 520.7 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Manufacturer_Part_Number" "DSK24"
+			(at 515.62 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Proto" "DSK24"
+			(at 520.7 175.26 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "2"
+			(uuid "39576cc0-1b64-4054-be13-cc0b3b802c07")
+		)
+		(pin "1"
+			(uuid "b08a7b0c-6332-4acb-8b4a-6e5ede538f8a")
+		)
+		(instances
+			(project "FC_V3.2_Hub_Core"
+				(path "/c64c0d72-a9f6-4f3a-891e-1f647558f538/7cbc73fc-c188-4597-842f-d15f69db7471/1ac8f3d4-e8b4-451e-be76-8bf59103b6c5"
+					(reference "D25")
+					(unit 1)
+				)
+			)
+		)
 	)
 	)
