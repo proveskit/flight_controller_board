@@ -59,10 +59,11 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False):
         keep.append((u, (-2.5, 1.9, 2.5, 2.3)))
         if hi or out3:      # 2 A output: leaves the tile on three vias east of the output capacitor, clear of FLT's lane
             # (y 0.25); the three are joined on F.Cu and on L3, so they share the current whichever layer the run takes
-            copper += [("trk", P + "5", [(2.1, 0.85), (3.1, 0.85)], 0.5), ("trk", P + "5", [(3.1, 0.85), (3.1, 2.75)], 0.6),
-                       ("trk", P + "5", [(3.1, 0.85), (3.1, 2.75)], 0.6, "L3"),
-                       ("via", P + "5", (3.1, 0.85)), ("via", P + "5", (3.1, 1.8)), ("via", P + "5", (3.1, 2.75))]
-            keep.append((u, (2.5, 0.45, 3.6, 3.25)))
+            # stage 5 review m1, m6: the row stands 0.3 mm off FLT's lane, its vias 1.3 mm apart (their plane antipads keep a web)
+            copper += [("trk", P + "5", [(2.1, 0.95), (3.1, 0.95)], 0.5), ("trk", P + "5", [(3.1, 0.95), (3.1, 3.55)], 0.6),
+                       ("trk", P + "5", [(3.1, 0.95), (3.1, 3.55)], 0.6, "L3"),
+                       ("via", P + "5", (3.1, 0.95)), ("via", P + "5", (3.1, 2.25)), ("via", P + "5", (3.1, 3.55))]
+            keep.append((u, (2.5, 0.45, 3.6, 4.05)))
     if feed == "plane":
         copper += [("trk", P + "4", [(-2.1, 0.54), (-2.59, 0.54), (-3.0, 0.95)], 0.7 if hi else 0.5), ("via", P + "4", (-3.0, 0.95))]
         keep.append((u, (-3.4, 0.2, -2.5, 1.35)))

@@ -9,8 +9,12 @@ rc=0
 export PYTHONHASHSEED=0      # set and dict-of-set iteration order is otherwise random per run: same inputs, different board
 # entry gate of the bulk-signal stage: the high-current outputs, the battery entry and the solar nets are routed first
 # (1.9-2 A on F.Cu or 1.5 mm and wider, three or more vias at Q38), and VSOLAR has its lanes before signals take L3
+# and the pack and solar current loop is whole (stage 5 review B1)
 BULK_NEEDS="DEPLOY1,DEPLOY2,Heater Output,PAYLOAD_BATT,ARM_RAIL,VBUSP,VSOLAR,VSOLAR_INH,V_SOLAR_SENSE"
-for s in ${@:-power}; do
+BULK_NEEDS="$BULK_NEEDS,C11P,C12P,C13P,C14P,BM,VBATT_SENSE,PACK_LS,PROT_MID,INHIB_B,INHIB_MID,INHIB_MID2,SOL_M1,SOL_M2,B-,PACK-,PACK_RAW,Dir_Chrg_In"
+# the pack stage (pack and solar current loop) always goes before outputs, whose copper would stand in its links
+STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; echo $s; done)
+for s in $STAGES; do
     if [ "$s" = bulk ]; then
         $PY $T/routing_debt.py $B --require "$BULK_NEEDS" 2>/dev/null | grep "^required nets"
         $PY $T/routing_debt.py $B --require "$BULK_NEEDS" >/dev/null 2>&1 || { echo "bulk stage refused: power outputs and solar nets first"; exit 1; }
