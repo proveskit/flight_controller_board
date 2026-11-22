@@ -3138,7 +3138,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "220nF"
+		(property "Value" "1uF"
 			(at 513.08 176.53 0)
 			(effects
 				(font
@@ -15050,5 +15050,16 @@
 				)
 			)
 		)
+	)
+	(text "PAYLOAD_BATT OUTPUT (U49 TPS259470A): C136 is 1 uF 25 V X5R 0402 (JLC C52923); it was 220 nF (layout review 2 of\nstage 5, finding X6). OPEN: the output has no clamp diode yet.\nWhy: TI SLVSFC9C 8.3.1 Transient Protection p60-61: when the device interrupts the current, the output inductance\nmakes a negative spike on OUT. \"Connect a Schottky diode from the OUT pin ground to absorb negative spikes.\"\n\"Connect a low ESR capacitor larger than 1uF at the OUT pin very close to the device.\" 8.4.1 Layout Guidelines p63:\na protection Schottky and \"a ceramic decoupling capacitor of 1uF or greater between OUT and GND\", \"physically close\nto the OUT pins\". OUT may go to -0.3 V, or -0.8 V for under 1 us (6.1 Absolute Maximum Ratings p7).\nThe diode (a fourth DSK24, as D22 to D24) is decided but not on the sheet: the placed board has no free 4.4 x 2.1 mm\nspot within 7 mm of U49's OUT pin, and drawn into U49's layout it costs a placement change (tools/tiles.py).\nStart-up: the dVdt pin is open, so the output rises at 12.1 V/ms (2.7 V in) to 28.1 V/ms (12 V in) (6.7 p11), about\n22 V/ms at 8.4 V. Inrush = slew rate x capacitance (7.3.5.1 equation 3, p29): C136 alone draws 22 to 28 mA. The\ncurrent limit is 1.8 A minimum with RILM 1.65k (6.5 p9); a payload's input capacitance reaches it at about 64 uF\n(28.1 V/ms). Above that the output starts up in current limit: fit a dVdt capacitor (equation 4, p30:\nC pF = 2000 / slew rate in V/ms) before a payload with more input capacitance is connected."
+		(exclude_from_sim no)
+		(at 320.04 292.1 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "42bcefb7-39b1-4a10-8448-190d051ceef2")
 	)
 	)

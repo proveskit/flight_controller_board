@@ -30,4 +30,7 @@ $PY $T/rf_feed_check.py $B 2>/dev/null > /tmp/hubcore_rf.log || rc=1
 grep -E "^FAIL|^rf feed" /tmp/hubcore_rf.log
 $PY $T/layer_plan.py $B --check 2>/dev/null > /tmp/hubcore_l5.log || rc=1
 grep "^L5" /tmp/hubcore_l5.log
+# no track of another net over or under a slot of merged antipads in L2, L4 or an L5 pour (stage 5 review 2, X3)
+$PY $T/plane_slot_check.py $B 2>/dev/null > /tmp/hubcore_slots.log || rc=1
+grep -E "^FAIL|^WARN|^plane slot" /tmp/hubcore_slots.log
 exit $rc

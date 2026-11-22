@@ -84,7 +84,38 @@ TAP_W = 0.25         # a tap (no load current: sense, gate reference, clamp, pul
 # A net stage keeps out of these courtyards on the layers named (0 F.Cu, 1 L3, 2 B.Cu), vias included; a net with a
 # pad on the part is excepted. U13: nothing under the radio module on F.Cu (stage 5 review M1). U18: no wall through
 # the MCU on L3 or B.Cu, where its own signals fan out (M2).
-N_NOGO = {"U13": (0,), "U18": (1, 2)}
+# Each entry: part, layers, courtyard grown by (west, north, east, south) mm, whether the part's own nets may enter,
+# and the other nets that may. The 3 mm east of U18 on L3 and B.Cu are the lanes its east pin rows escape through;
+# Dir_Chrg_In and VBATT_SENSE ran 0.8 and 1.0 mm outside the courtyard there and closed them (stage 5 review 2, X5).
+# F.Cu stays open. The heater e-fuse stands against the MCU and its exit row is inside the strip: Heater Output leaves it there.
+N_NOGO = [("U13", (0,), (0, 0, 0, 0), True, ()), ("U18", (1, 2), (0, 0, 0, 0), True, ()),
+          ("U18", (1, 2), (0, 0, 3.0, 0), False, ("Heater Output",))]
+# Plane slots (stage 5 review 2, X3). Two barrels whose antipads merge in a plane leave a slot there. A net stage lays
+# no track centre line over a slot that holds no barrel of its net, pays SLOT_OWN per mm inside a slot of its own (it
+# ends on the barrel, it does not cross), ROW_NARROW for a three-via row at the narrow pitch (its antipads merge) and
+# NEAR_OWN for a single via that would merge with a barrel already standing.
+SLOT_CLR = 0.25      # clearance of the plane zones (layer_plan.py): antipad radius = land radius + this
+SLOT_WEB = 0.19      # antipads closer than this merge (the zones' minimum width is 0.2 mm)
+SLOT_OWN, ROW_NARROW, NEAR_OWN = 2.0, 2.0, 2.0
+# L5 pours a net stage keeps its vias out of, and an antipad clear of, at L5_COST mm of track per via (stage 5 review
+# 2, X2: three via rows of this stage necked the 4 mm VBUSP strip to 1.2 mm). A cost, not a wall: the cell fuses stand
+# on the strip's corner and BM has to go down beside them. The +3V3 background is not listed: it is the board.
+L5_KEEP = ("VBUSP", "RF_VCC")
+L5_COST = 15.0
+# Vias a net stage sets in a pad before it routes: pad -> how many, in a row along the pad's long axis, VIP_PITCH apart
+# (hole to hole 0.275 mm), joined on B.Cu. The cell side of each string fuse goes down in its pad and leaves on B.Cu,
+# so no copper of a string terminal lies under a fuse body (stage 5 review 2, X4: C12P ran under F2 and F1 as a pour,
+# the C13P and C14P via rows stood against and under F3 and F4). F2.1 and F1.1 stand over the gap between the RF_VCC
+# and VBUSP pours, so neither row stands in the VBUSP strip any more (X2). A net stage lays nothing between the pads
+# of a fuse (n_fuse_bodies); tile_rule_check.py fails the build on copper there.
+# Tap pads of a stage's own nets that keep a way out like the bare pads of other nets do (n_reserve_escapes), via spot
+# held on every layer: R139.1, the gate resistor of Q4 on VSOLAR, which VSOLAR's own trunk at Q4 closed in.
+N_HOLD = {"outputs": ("R139.1",)}
+# R131.1, BM's filter resistor at the protector, takes one via in its pad: the B- tap laid before BM's closed the pad in
+# once its line moved 0.35 mm, and a held escape did not help (the PACK_LS run on B.Cu then boxed the held spot in).
+# Set before anything is routed, the via is the tap's way down and the rest goes round it.
+N_VIP = {"pack": {"F2.1": 3, "F1.1": 3, "F3.1": 3, "F4.1": 3, "R131.1": 1}}
+VIP_PITCH = 0.575
 # Pours a net stage draws before it routes: (net, layer, [rectangle, ...]); a rectangle is the box of the pads named,
 # grown by (west, north, east, south) mm. KiCad's fill keeps the clearance to everything else; the pour then is copper
 # of its net like a reference pour (zone name recipe:net:<stage>). Facing source or drain pads of series FETs are
@@ -101,15 +132,16 @@ N_POURS = {"pack": [("PACK-", "F", [("Q41.1 Q41.3 Q3.1 Q3.3", (0, 0, 0, 0))]),
                     # (wider between the tabs, where the vias of the face 2 switch stand in the strip)
                     ("B-", "B", [("BT11.2 BT12.2", (0, 0, 0, 0)), ("BT11.2 BT12.2", (-8.6, 1.0, -8.6, 3.0))]),
                     ("BM", "B", [("BT13.2 BT14.2", (0, 0, 0, 0))]),      # cell tab to cell tab, under the watchdog
-                    # C12P: fuse pad F2.1 is closed in on F.Cu (L5, R45, R163, F1): out under the two fuse bodies, between
-                    # their pads, to a land south of F1 where the full width starts
-                    ("C12P", "F", [("F2.1", (0, 0, 1.36, 0)), ("F2.1 F1.1", (-1.45, -1.0, 1.36, 0.2)), ("F1.1", (-1.45, -1.9, 1.36, 2.2), "land")]),
                     ("PACK_RAW", "F", [("F3.2 F5.1", (0, 0, 0, 0)), ("F4.2 F3.2", (0, 0, 0, 0))]),
                     ("Dir_Chrg_In", "F", [("F5.2 R109.1", (0, 0, 0, 0))])],
            "outputs": []}
 # The piece a net's tree grows from (the sink every branch should reach by a short way): with it, the load pieces are
 # joined nearest-to-the-tree first, so a far connector meets the trunk and is not chained through another connector.
 N_ROOT = {"VSOLAR": "Q4.3"}
+# Search window margin, mm, beyond the box of the start and its goals (8 by default for a load connection): a net whose
+# straight line is shut needs the room to go round. Dir_Chrg_In runs from J16 in the north to the shunt south of the MCU
+# on one x, and has to pass east of the lanes kept free beside U18 (N_NOGO).
+N_WINDOW = {"Dir_Chrg_In": 18.0}
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
 PCB, STAGE = sys.argv[1], sys.argv[2]
@@ -143,6 +175,12 @@ tk = [array("i", [0]) * N for _ in LAYERS]     # tracks only, grown 0.25 mm: a n
 padf = [bytearray(N) for _ in LAYERS]          # non-thermal SMD pad copper: no via here
 ovr = [bytearray(N) for _ in LAYERS]           # pad centreline cells forced over a neighbour's inflation: 0.2 mm only
 holes = {}
+BAR = []                                       # barrels: (x, y, land radius, net code)
+BARG = {}                                      # the same by 2 mm square, for slot_near
+HELD = set()                                   # (net code, x, y) of via spots held for a pad
+SLOTS = []           # per track layer: cell -> index into SLOT_NETS (0: no slot); empty outside the net stages
+SLOT_NETS = [frozenset()]
+_slot_id = {}
 
 
 def K(x, y):
@@ -232,6 +270,8 @@ for f in FPS:
         allpads.append((f.GetReference(), p, c, cx, cy, hw, hh))
         if p.GetDrillSize().x > 0:
             add_hole(mm(p.GetPosition().x), mm(p.GetPosition().y), mm(p.GetDrillSize().x) / 2, c)
+            BAR.append((mm(p.GetPosition().x), mm(p.GetPosition().y), min(hw, hh), c))
+            BARG.setdefault((int(BAR[-1][0] // 2), int(BAR[-1][1] // 2)), []).append(BAR[-1])
         # a pad with a clearance of its own (the fiducials: 0.6 mm, the bare ring the camera needs inside the 2 mm mask
         # opening) keeps it; at the board's 0.2 mm DEPLOY1 ran 0.40 mm from FID1, inside the opening
         lc = p.GetLocalClearance()
@@ -279,11 +319,18 @@ def paint_track(li, c, a, e, w, extra=0.0):
     paint(li, c, seg_dist(a, e, r), (min(a[0], e[0]) - r, min(a[1], e[1]) - r, max(a[0], e[0]) + r, max(a[1], e[1]) + r), extra=extra)
 
 
-def paint_via(c, x, y):
+def paint_via(c, x, y, held=False):
     for li in range(len(LAYERS)):
         r = VIA_D / 2
         paint(li, c, lambda px, py: math.hypot(px - x, py - y) - r, (x - r, y - r, x + r, y + r))
     add_hole(x, y, VIA_DR / 2, c)
+    if held:              # a held via (n_reserve_escapes) is room kept, not a barrel: its own net may set its via there
+        HELD.add((c, round(x, 3), round(y, 3)))
+    else:
+        BAR.append((x, y, VIA_D / 2, c))
+        BARG.setdefault((int(x // 2), int(y // 2)), []).append(BAR[-1])
+        if SLOTS:
+            slot_barrel(len(BAR) - 1)
 
 
 items = {}       # net code -> [("pad", ref, pad) | ("trk", li, a, e, w) | ("via", x, y) | ("zone", li, fill)]
@@ -403,7 +450,58 @@ PRING = [(0, 0)] + ring(0.15, 8) + ring(0.3, 16)
 GNDC = None
 
 
+def slot_planes(q):
+    """The plane groups a barrel has an antipad in: 0 the ground planes L2 / L4 (any net but GND), 1 the L5 pours (any
+    barrel that does not stand in its own net's pour)."""
+    n = name_of.get(q[3], "")
+    return (q[3] != GNDC, not (n in L5 and on_plane(n, q[0], q[1])))
+
+
+def slot_barrel(i):
+    """Take barrel BAR[i] into the slot maps: with every barrel whose antipad merges with its own, the strip between
+    the two is a slot of their nets. Ground-plane slots count on every track layer, L5 slots under B.Cu only."""
+    q = BAR[i]
+    pq = slot_planes(q)
+    for j, o in enumerate(BAR):
+        if j == i or abs(o[0] - q[0]) > 3.0 or abs(o[1] - q[1]) > 3.0:
+            continue
+        d = math.hypot(o[0] - q[0], o[1] - q[1])
+        if d < 1e-6 or d >= q[2] + o[2] + 2 * SLOT_CLR + SLOT_WEB:
+            continue
+        po = slot_planes(o)
+        nets = frozenset((q[3], o[3]))
+        r = max(q[2], o[2]) + SLOT_CLR
+        f = seg_dist(q[:2], o[:2], r)
+        for g, lis in ((0, (0, 1, 2)), (1, (2,))):
+            if not (pq[g] and po[g]):
+                continue
+            for k, x, y in cells((min(q[0], o[0]) - r, min(q[1], o[1]) - r, max(q[0], o[0]) + r, max(q[1], o[1]) + r), 0.0):
+                if f(x, y) <= 0:
+                    for li in lis:
+                        cur = SLOTS[li][k]
+                        ns = nets | SLOT_NETS[cur]
+                        if ns not in _slot_id:
+                            _slot_id[ns] = len(SLOT_NETS)
+                            SLOT_NETS.append(ns)
+                        SLOTS[li][k] = _slot_id[ns]
+
+
+def slot_near(x, y, c, skip=()):
+    """Would a via of net c here merge antipads with a barrel that stands (the points in skip left out)?"""
+    gx, gy = int(x // 2), int(y // 2)
+    for ax in (gx - 1, gx, gx + 1):
+        for ay in (gy - 1, gy, gy + 1):
+            for o in BARG.get((ax, ay), ()):
+                if o[3] != GNDC:
+                    d = math.hypot(o[0] - x, o[1] - y)
+                    if 1e-6 < d < VIA_D / 2 + o[2] + 2 * SLOT_CLR + SLOT_WEB and not any(math.hypot(o[0] - u[0], o[1] - u[1]) < 1e-6 for u in skip):
+                        return True
+    return False
+
+
 def via_ok(x, y, c):
+    if (c, round(x, 3), round(y, 3)) in HELD:      # the spot held for this net: tracks laid since stand a clearance from its land, inside this test's margin
+        return True
     for li in range(len(LAYERS)):
         for dx, dy in VRING:
             kk = K(x + dx, y + dy)
@@ -418,6 +516,8 @@ def via_ok(x, y, c):
         for ay in (gy - 1, gy, gy + 1):
             for hx, hy, hr, hc in holes.get((ax, ay), ()):
                 dd = math.hypot(hx - x, hy - y)
+                if dd < 0.01 and hc == c and (c, round(hx, 3), round(hy, 3)) in HELD:
+                    continue
                 if dd < hr + VIA_DR / 2 + HOLE_CLR:
                     return False
                 if hc != c and hc > 0 and c != GNDC and hc != GNDC and dd < VIA_SEP:
@@ -877,18 +977,35 @@ if STAGE in STAGE_NETS:
                     paint(li, zc, seg_dist(a, e, sw / 2), (min(a[0], e[0]) - sw / 2, min(a[1], e[1]) - sw / 2, max(a[0], e[0]) + sw / 2, max(a[1], e[1]) + sw / 2), copper=False)
 nogo = [None] * len(LAYERS)       # per layer: cell -> 1 + index into N_NOGO, where a net stage lays nothing
 N_EXEMPT = {}                     # net code -> the N_NOGO indices it may enter (it has a pad on the part)
+l5keep = None                     # cell -> net code of the L5 pour (L5_KEEP) no other net's via may stand in
 if STAGE in STAGE_NETS:
-    for q_, (ref_, lis_) in enumerate(N_NOGO.items()):
+    for q_, (ref_, lis_, grow_, own_, also_) in enumerate(N_NOGO):
         f_ = b.FindFootprintByReference(ref_)
         cb_ = f_.GetCourtyard(pcbnew.F_CrtYd).BBox()
+        for n_ in pads_by_net:
+            if n_.split("/")[-1] in also_:
+                N_EXEMPT.setdefault(ncode(n_), set()).add(q_ + 1)
         for p_ in f_.Pads():
-            if p_.GetNetname():
+            if p_.GetNetname() and own_:
                 N_EXEMPT.setdefault(ncode(p_.GetNetname()), set()).add(q_ + 1)
         for li_ in lis_:
             if nogo[li_] is None:
                 nogo[li_] = bytearray(N)
-            for k_, _, _ in cells((mm(cb_.GetLeft()), mm(cb_.GetTop()), mm(cb_.GetRight()), mm(cb_.GetBottom())), 0.0):
-                nogo[li_][k_] = q_ + 1
+            for k_, _, _ in cells((mm(cb_.GetLeft()) - grow_[0], mm(cb_.GetTop()) - grow_[1], mm(cb_.GetRight()) + grow_[2], mm(cb_.GetBottom()) + grow_[3]), 0.0):
+                if not nogo[li_][k_]:          # an earlier entry (the courtyard itself) keeps its cells
+                    nogo[li_][k_] = q_ + 1
+    GNDC = ncode("GND")
+    l5keep = array("i", [0]) * N
+    for z in ZNS:
+        if z.GetLayer() == pcbnew.In4_Cu and z.GetZoneName().startswith("plan:") and z.IsFilled() and z.GetNetname().split("/")[-1] in L5_KEEP:
+            ps_ = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
+            ps_.Unfracture()
+            ps_.Inflate(MM(VIA_D / 2 + SLOT_CLR), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
+            for k_ in raster(ps_):
+                l5keep[k_] = ncode(z.GetNetname())
+    SLOTS.extend(array("i", [0]) * N for _ in LAYERS)
+    for q_ in range(len(BAR)):
+        slot_barrel(q_)
 
 
 def n_nogo(c, li, k):
@@ -1034,6 +1151,8 @@ def n_okmap(c, w):
             g = nogo[li] if (nogo[li] is not None and ex != ALLEX) else None
             if o[k] not in (0, c):
                 v = 1 if (cu[li][k] == c and not offs) else 0
+            elif SLOTS[li][k] and c not in SLOT_NETS[SLOTS[li][k]] and cu[li][k] != c:
+                v = 0          # over a plane slot of other nets
             elif offs and ov[k]:
                 v = 0
             elif g is not None and g[k] and g[k] not in ex:
@@ -1205,6 +1324,19 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
         if v is None:
             v = vcache[(i, j)] = n_via_ok(ax + i * G, ay + j * G, c)
         return v
+    ncache = {}
+
+    def vnear(pts):
+        """What the vias at these lattice points cost beyond VIA_COST: L5_COST for each that stands in or against another
+        net's L5 pour (L5_KEEP), NEAR_OWN once when one would merge antipads with a barrel that stands."""
+        cost, near = 0.0, False
+        for i, j in pts:
+            v = ncache.get((i, j))
+            if v is None:
+                v = ncache[(i, j)] = (c != GNDC and slot_near(ax + i * G, ay + j * G, c), l5keep[K(ax + i * G, ay + j * G)] not in (0, c))
+            near = near or v[0]
+            cost += L5_COST if v[1] else 0.0
+        return cost + (NEAR_OWN if near else 0.0)
     best, prev, q, cnt = {}, {}, [], 0
     landed = {}
     closest = (1e9, 0, 0.0, 0.0)
@@ -1282,6 +1414,8 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
         for k, steps in ([(k_, MINRUN) for k_ in range(8)] if d == 8 else ((d, MINRUN if term else 1), ((d + 1) % 8, MINRUN), ((d + 7) % 8, MINRUN))):
             di, dj = DIRS[k]
             sc = G * (1.41421 if k % 2 else 1.0) * lcost[li]
+            so = G * (1.41421 if k % 2 else 1.0) * SLOT_OWN
+            sl = SLOTS[li]
             ng = g + (TURN if d not in (8, k) else 0.0)
             ii, jj = i, j
             for s_ in range(1, steps + 1):
@@ -1293,7 +1427,7 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
                 kk = free(li, nx_, ny_)
                 if kk < 0 or (square[0] >= 0 and k % 4 != square[0]):
                     break
-                ng += sc
+                ng += sc + (so if sl[kk] else 0.0)      # inside a slot of its own net (one of another net is shut)
                 last = s_ == steps
                 if last or (li, kk) in gc:      # a path may end inside its pad before the run is complete, at a price
                     t = (li, ii, jj, k, 0 if last else 1)
@@ -1310,7 +1444,7 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
                     # a wide track's round end at the via reaches past the via's land: it must be clear on the new layer too
                     if free(lj, x, y) >= 0:
                         t = (lj, i, j, 8, 0)
-                        ng = g + VIA_COST
+                        ng = g + VIA_COST + vnear(((i, j),))
                         if ng < best.get(t, 1e18):
                             best[t] = ng
                             cnt += 1
@@ -1325,7 +1459,8 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
                         if all(free(li, ax + (i + s_ * di) * G, ay + (j + s_ * dj) * G) >= 0 and free(lj, ax + (i + s_ * di) * G, ay + (j + s_ * dj) * G) >= 0
                                for s_ in range(0, 2 * P + 1)):
                             t = (lj, i + 2 * P * di, j + 2 * P * dj, d, 0)
-                            ng = g + 2 * VIA_COST + 2 * P * G * (1.41421 if d % 2 else 1.0) * lcost[lj]
+                            ng = g + 2 * VIA_COST + 2 * P * G * (1.41421 if d % 2 else 1.0) * lcost[lj] + (ROW_NARROW if P != N_PITCH[d % 2][0] else 0.0) \
+                                + vnear(((i, j), (i + P * di, j + P * dj), (i + 2 * P * di, j + 2 * P * dj)))
                             if ng < best.get(t, 1e18):
                                 best[t] = ng
                                 cnt += 1
@@ -1454,6 +1589,20 @@ def n_check(c, segs, vias):
         for q in list(vias[i_ + 1:]) + vv[:len(vv) - len(vias)]:
             if 1e-6 < math.dist(p, q) < VIA_DR + HOLE_CLR + 0.01:
                 return f"vias too close at ({(p[0] + q[0]) / 2:.2f},{(p[1] + q[1]) / 2:.2f})"
+    if c != GNDC:       # a new via whose antipad merges with a neighbour's: no other net's copper may lie over the slot they make
+        for i_, p in enumerate(vias):
+            for o in [(q[0], q[1], VIA_D / 2, c) for q in vias[i_ + 1:]] + [o_ for o_ in BAR if o_[3] != GNDC and abs(o_[0] - p[0]) < 3.0 and abs(o_[1] - p[1]) < 3.0]:
+                L = math.dist(p, o[:2])
+                if not (1e-6 < L < VIA_D / 2 + o[2] + 2 * SLOT_CLR + SLOT_WEB):
+                    continue
+                ux, uy = (o[0] - p[0]) / L, (o[1] - p[1]) / L
+                for t_ in range(int(L / 0.1) + 1):
+                    for off in (-0.45, -0.3, -0.15, 0.0, 0.15, 0.3, 0.45):
+                        x_, y_ = p[0] + ux * t_ * 0.1 - uy * off, p[1] + uy * t_ * 0.1 + ux * off
+                        k_ = K(x_, y_)
+                        for li in range(len(LAYERS)):
+                            if k_ >= 0 and cu[li][k_] not in (0, c, o[3]) and not padf[li][k_]:
+                                return f"slot over {name_of.get(cu[li][k_], '?').split('/')[-1]} at ({x_:.2f},{y_:.2f})"
     every = old + list(segs)
     for n_, (li, a, e, w) in enumerate(segs):
         if any(l2 == li and ((same(a, c_) and same(e, d_)) or (same(a, d_) and same(e, c_))) for l2, c_, d_, _ in old + list(segs[:n_])):
@@ -1819,7 +1968,7 @@ def n_connect_load(c, i, tree, w):
             rects = [g_["rect"] for g_ in near]
             ex = [m_ for g_ in near if g_["kind"] == "pad" for m_ in n_pad_margin(c, g_["pad"], g_["rect"], w)] + \
                  [m_ for g_ in near if g_["kind"] == "land" for m_ in g_["margin"]]
-            if n_attempt(c, st, gc, gz, rects, okw, w, n_box(st, rects, 8.0), int(N_NODES * (1 + (st[0] % 100.0) / 5.0)), ex, mv,
+            if n_attempt(c, st, gc, gz, rects, okw, w, n_box(st, rects, N_WINDOW.get(short, 8.0)), int(N_NODES * (1 + (st[0] % 100.0) / 5.0)), ex, mv,
                          tees=[g_ for g_ in near if g_["kind"] == "tee"], lands=[g_ for g_ in near if g_["kind"] == "land"]):
                 return True
             if n_trace[-1][2][0] < 0.3:
@@ -2000,6 +2149,35 @@ def n_connect(c, i, tree, w):
 
 
 
+def n_fuse_bodies():
+    """Shut the strip between the two pads of every fuse, on the fuse's layer, to tracks and vias of every net."""
+    for f in FPS:
+        ref = f.GetReference()
+        if not (ref[0] == "F" and ref[1:].isdigit()) or len(f.Pads()) != 2 or f.GetLayer() not in LAYERS:
+            continue
+        bx = [p.GetBoundingBox() for p in f.Pads()]
+        x0, x1 = sorted((min(q.GetRight() for q in bx), max(q.GetLeft() for q in bx)))
+        y0, y1 = max(q.GetTop() for q in bx), min(q.GetBottom() for q in bx)
+        if min(q.GetBottom() for q in bx) < max(q.GetTop() for q in bx):          # pads one above the other
+            y0, y1 = sorted((min(q.GetBottom() for q in bx), max(q.GetTop() for q in bx)))
+            x0, x1 = max(q.GetLeft() for q in bx), min(q.GetRight() for q in bx)
+        o = cl[LAYERS.index(f.GetLayer())]
+        for k, _, _ in cells((mm(x0), mm(y0), mm(x1), mm(y1)), 0.1):
+            o[k] = -1
+
+
+def n_vips():
+    """Set this stage's vias in pads (N_VIP) and join each row on B.Cu."""
+    for name, count in N_VIP.get(STAGE, {}).items():
+        ref, num = name.split(".")
+        p = next(q for q in b.FindFootprintByReference(ref).Pads() if q.GetNumber() == num)
+        c = ncode(p.GetNetname())
+        senses, _, r = n_axis(p)
+        ux, uy = DIRS[senses[0]]
+        row = [(round(r[0] + ux * VIP_PITCH * (k - (count - 1) / 2), 4), round(r[1] + uy * VIP_PITCH * (k - (count - 1) / 2), 4)) for k in range(count)]
+        n_commit(c, [(2, a, e, VIA_D) for a, e in zip(row, row[1:])], row, [])
+
+
 def n_link_rows():
     """A three-via row that reference copper left for a 2 A net (the e-fuse exits) is joined along its length on each
     outer layer too, so a run that leaves it on B.Cu is fed by all three barrels and not by the last one alone."""
@@ -2037,8 +2215,9 @@ def n_reserve_escapes():
     todo = []
     for ref, p, c, cx, cy, hw, hh in allpads:
         n = name_of.get(c, "")
-        if c <= 0 or n == "GND" or n.startswith("unconnected") or (n.split("/")[-1] in mine and n not in L5) or len(pads_by_net.get(n, ())) < 2 \
-                or n.split("/")[-1] in STAGE_NETS[STAGE]:
+        own = f"{ref}.{p.GetNumber()}" in N_HOLD.get(STAGE, ())
+        if not own and (c <= 0 or n == "GND" or n.startswith("unconnected") or (n.split("/")[-1] in mine and n not in L5) or len(pads_by_net.get(n, ())) < 2
+                        or n.split("/")[-1] in STAGE_NETS[STAGE]):
             continue          # a pour net that another net stage routes (VBUSP in feeds) is held too: its pads drop to the pour beside these pins
         if p.GetDrillSize().x > 0 or len(pad_layers(p)) != 1:
             continue
@@ -2068,10 +2247,13 @@ def n_reserve_escapes():
             if path:
                 segs, _, _ = n_plan(c, path, 0.2, False, ok)
                 for l_, a, e, w_ in segs:
-                    paint_track(l_, c, a, e, w_)
+                    if n.split("/")[-1] in STAGE_NETS[STAGE]:      # a net of this stage: its own copper to walk on, but no track its own search would shun
+                        paint(l_, c, seg_dist(a, e, w_ / 2), (min(a[0], e[0]) - w_, min(a[1], e[1]) - w_, max(a[0], e[0]) + w_, max(a[1], e[1]) + w_))
+                    else:
+                        paint_track(l_, c, a, e, w_)
                 vx, vy = path[-1][1], path[-1][2]      # the via's land on the pad's layer: no other net's via or track there
-                if n in L5:
-                    paint_via(c, vx, vy)             # a pour net's pad needs the via itself: held on every layer, hole and all
+                if n in L5 or own:
+                    paint_via(c, vx, vy, held=True)  # a pour net's pad needs the via itself: held on every layer, hole and all
                 else:
                     paint(li, c, lambda px, py: math.hypot(px - vx, py - vy) - VIA_D / 2, (vx - VIA_D / 2, vy - VIA_D / 2, vx + VIA_D / 2, vy + VIA_D / 2))
                 got = True
@@ -2084,6 +2266,8 @@ def n_reserve_escapes():
 
 if STAGE in STAGE_NETS:
     GNDC = ncode("GND")
+    n_fuse_bodies()
+    n_vips()
     n_pours()
     n_link_rows()
     n_reserve_escapes()

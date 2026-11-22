@@ -1,13 +1,17 @@
 """Output clamp diodes on the three e-fuse outputs that drive inductive off-board loads, on load_switches.kicad_sch:
   D22  DEPLOY1 (U46 FIRE1)      D23  DEPLOY2 (U47 FIRE2)      D24  Heater Output (U48)
-Each is a DSK24 Schottky (Hongjiacheng, SOD-123FL, 40 V 2 A, JLC C22466352), cathode on the output, anode on GND,
+and the PAYLOAD_BATT output capacitor C136 raised from 220 nF to 1 uF (CAPS; stage 5 review 2, X6: TI SLVSFC9C 8.3.1
+p60-61 and 8.4.1 p63 ask for 1 uF or more and a Schottky at the TPS25947's OUT). The Schottky for PAYLOAD_BATT is not
+in PARTS: on the board as placed no 4.4 x 2.1 mm spot is free within 7 mm of U49's OUT pin (see NOTE_PAYBATT). To add
+it, put ("D25", "PAYLOAD_BATT", (520.7, 175.26)) in PARTS: the script adds any part that is not on the sheet yet.
+Each diode is a DSK24 Schottky (Hongjiacheng, SOD-123FL, 40 V 2 A, JLC C22466352), cathode on the output, anode on GND,
 fitted. TI SLVSE57C 10.1 p33 and 11.1 p34: a Schottky across the output absorbs the negative spike the load
 inductance makes when the e-fuse opens, and it must sit close to the OUT pins.
 The script also writes the footprint footprints.pretty/D_SOD-123FL_DSK24.kicad_mod (KiCad's Diode_SMD:D_SOD-123F
 with the pads 1.5 mm high instead of 1.1: the DSK24 datasheet's suggested pad layout asks J >= 1.00, K <= 1.90,
 M >= 1.50 mm, and the lead is up to 1.10 mm wide; courtyard 2.1 mm across instead of 2.3: the body is 1.90 mm at most,
 0.1 mm excess each side, which is what lets the diode stand between the heater's output capacitor and the MCU) and
-the three rows of jlcpcb/project.db. Idempotent.
+the rows of jlcpcb/project.db. Idempotent: a part that is on the sheet already is left alone.
 Usage: add_output_clamps.py <board_dir>"""
 import glob
 import re
@@ -25,6 +29,9 @@ LCSC, STOCK = "C22466352", 2423207      # stock as read from the JLC parts API o
 DATASHEET = "https://datasheet.lcsc.com/datasheet/pdf/9bfcfb61be82dd0a0795b8336c9e8faf.pdf?productCode=C22466352"
 # ref, net on the cathode, (x, y) on the sheet: 10.16 mm right of that channel's output capacitor
 PARTS = [("D22", "DEPLOY1", (256.54, 175.26)), ("D23", "DEPLOY2", (388.62, 175.26)), ("D24", "Heater Output", (520.7, 114.3))]
+# capacitors changed: ref -> (old value, new value, project.db footprint, LCSC, stock as read from the JLC parts API 2026-11-22).
+# C52923: Samsung CL05A105KA5NQNC, 1 uF 25 V X5R +-10 % 0402, JLC Basic, already six times on this board
+CAPS = {"C136": ("220nF", "1uF", "C_0402_1005Metric", "C52923", 9141262)}
 FIELDS = {"Value": "DSK24", "Footprint": f"FC_DEV_BOARD:{FP_NAME}", "Datasheet": DATASHEET, "Flight": "DSK24",
           "Manufacturer_Name": "Hongjiacheng", "Manufacturer_Part_Number": "DSK24", "Proto": "DSK24"}
 NOTE = (
@@ -43,6 +50,23 @@ NOTE = (
     "0.8 mA typical. This is a curve reading: Hongjiacheng DSK22 THRU DSK220 datasheet Rev 2.0, Fig.4 Typical Reverse\n"
     "Characteristics, at 21 % of rated voltage, 0.0065 mA on the 25 C curve and 2.8 mA on the 100 C curve, taken\n"
     "between them on the log scale (the figure has no 85 C curve). Table limits at 40 V: 0.2 mA at 25 C, 20 mA at 100 C.")
+
+
+NOTE_PAYBATT = (
+    "PAYLOAD_BATT OUTPUT (U49 TPS259470A): C136 is 1 uF 25 V X5R 0402 (JLC C52923); it was 220 nF (layout review 2 of\n"
+    "stage 5, finding X6). OPEN: the output has no clamp diode yet.\n"
+    "Why: TI SLVSFC9C 8.3.1 Transient Protection p60-61: when the device interrupts the current, the output inductance\n"
+    "makes a negative spike on OUT. \"Connect a Schottky diode from the OUT pin ground to absorb negative spikes.\"\n"
+    "\"Connect a low ESR capacitor larger than 1uF at the OUT pin very close to the device.\" 8.4.1 Layout Guidelines p63:\n"
+    "a protection Schottky and \"a ceramic decoupling capacitor of 1uF or greater between OUT and GND\", \"physically close\n"
+    "to the OUT pins\". OUT may go to -0.3 V, or -0.8 V for under 1 us (6.1 Absolute Maximum Ratings p7).\n"
+    "The diode (a fourth DSK24, as D22 to D24) is decided but not on the sheet: the placed board has no free 4.4 x 2.1 mm\n"
+    "spot within 7 mm of U49's OUT pin, and drawn into U49's layout it costs a placement change (tools/tiles.py).\n"
+    "Start-up: the dVdt pin is open, so the output rises at 12.1 V/ms (2.7 V in) to 28.1 V/ms (12 V in) (6.7 p11), about\n"
+    "22 V/ms at 8.4 V. Inrush = slew rate x capacitance (7.3.5.1 equation 3, p29): C136 alone draws 22 to 28 mA. The\n"
+    "current limit is 1.8 A minimum with RILM 1.65k (6.5 p9); a payload's input capacitance reaches it at about 64 uF\n"
+    "(28.1 V/ms). Above that the output starts up in current limit: fit a dVdt capacitor (equation 4, p30:\n"
+    "C pF = 2000 / slew rate in V/ms) before a payload with more input capacitance is connected.")
 
 
 def footprint():
@@ -66,25 +90,35 @@ def footprint():
 
 def project_db():
     db = sqlite3.connect(f"{B}/jlcpcb/project.db")
-    for ref, _, _ in PARTS:
-        row = (ref, FIELDS["Value"], FP_NAME, LCSC, STOCK, 0, 0)
-        if db.execute("select * from part_info where reference=?", (ref,)).fetchone() != row:
+    rows = [(ref, FIELDS["Value"], FP_NAME, LCSC, STOCK, 0, 0) for ref, _, _ in PARTS]
+    rows += [(ref, new, fp, lcsc, stock, 0, 0) for ref, (_, new, fp, lcsc, stock) in CAPS.items()]
+    for row in rows:
+        if db.execute("select * from part_info where reference=?", (row[0],)).fetchone() != row:
             db.execute("insert or replace into part_info values (?,?,?,?,?,?,?)", row)
-            print("project.db row", ref)
+            print("project.db row", row[0])
     db.commit()
 
 
 def schematic():
     s = open(F).read()
-    if '(property "Reference" "D22"' in s:
-        print("schematic: already applied")
-        return
+    todo = [p for p in PARTS if f'(property "Reference" "{p[0]}"' not in s]
     refs = set()
     for f in glob.glob(f"{B}/*.kicad_sch"):
         refs |= set(re.findall(r'\(property "Reference" "([^"]+)"', open(f).read()))
-    assert not refs & {p[0] for p in PARTS}, "a clamp diode reference is taken on another sheet"
+    assert not refs & {p[0] for p in todo}, "a clamp diode reference is taken on another sheet"
     eps = Sheet(f"{B}/eps_side.kicad_sch")
     sh = Sheet(F)
+    for ref, (old, new, _, _, _) in CAPS.items():
+        node = sh.sym(ref)
+        t = sh.src(node)
+        if f'(property "Value" "{new}"' not in t:
+            assert t.count(f'(property "Value" "{old}"') == 1, f"{ref} is not {old}"
+            sh.queue(node.start, node.end, t.replace(f'(property "Value" "{old}"', f'(property "Value" "{new}"'))
+            sh.commit()
+            print("changed", ref, old, "->", new)
+    if not todo and "PAYLOAD_BATT OUTPUT (U49" in s:
+        print("schematic: already applied")
+        return
     # the sheet has no diode symbol yet: bring the library symbol over from eps_side
     lib = sh.root.get("lib_symbols")
     if not any(unq(x[1]) == "Device:D_Schottky" for x in lib.all("symbol")):
@@ -95,7 +129,7 @@ def schematic():
     src = eps.sym("D15")
     ox, oy = float(src.get("at")[1]), float(src.get("at")[2])
     pwr = 0
-    for ref, net, (x, y) in PARTS:
+    for ref, net, (x, y) in todo:
         t = eps.src(src)
         t = re.sub(r"\(at ([\d\.\-]+) ([\d\.\-]+)( [\d\.\-]+)?\)",
                    lambda m: f"(at {fmt(float(m.group(1)) - ox + x)} {fmt(float(m.group(2)) - oy + y)}{m.group(3) or ''})", t)
@@ -132,7 +166,10 @@ def schematic():
                 a = {(1, 0): 0, (-1, 0): 180, (0, -1): 90, (0, 1): 270}[(round(dx), round(dy))]
                 sh.append_top(label(net, ex, ey, a, kind="global_label" if net in globals_ else "label", shape="passive"))
         print("added", ref)
-    sh.append_top(text_note(NOTE, 320.04, 228.6))
+    if "OUTPUT CLAMP DIODES (required, fitted)" not in s:
+        sh.append_top(text_note(NOTE, 320.04, 228.6))
+    if "PAYLOAD_BATT OUTPUT (U49" not in s:
+        sh.append_top(text_note(NOTE_PAYBATT, 320.04, 292.1))
     sh.commit()
 
 

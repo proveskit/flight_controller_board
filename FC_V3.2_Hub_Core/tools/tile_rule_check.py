@@ -158,6 +158,46 @@ for t_ in T.TEMP:
             d = math.hypot(cen[t_][0] - cen[h][0], cen[t_][1] - cen[h][1])
             if d < T.KEEP_T - 0.5:
                 fails.append(f"{t_} is {d:.1f} mm from e-fuse {h}, cell thermometers keep {T.KEEP_T} mm (tiles.py)")
+# fuses (stage 5 review 2, X4): no copper between the two pads of a fuse on its own layer, of any net. A track, via or
+# pour under the body is one solder bridge away from by-passing the fuse or joining what it separates.
+MM = pcbnew.FromMM
+fuses = 0
+for f in sorted(b.GetFootprints(), key=lambda f_: f_.GetReference()):
+    ref = f.GetReference()
+    if not (ref[0] == "F" and ref[1:].isdigit()) or len(f.Pads()) != 2:
+        continue
+    checked += 1
+    fuses += 1
+    bx = [p.GetBoundingBox() for p in f.Pads()]
+    x0, x1 = sorted((min(q.GetRight() for q in bx), max(q.GetLeft() for q in bx)))
+    y0, y1 = max(q.GetTop() for q in bx), min(q.GetBottom() for q in bx)
+    if min(q.GetBottom() for q in bx) < max(q.GetTop() for q in bx):          # pads one above the other
+        y0, y1 = sorted((min(q.GetBottom() for q in bx), max(q.GetTop() for q in bx)))
+        x0, x1 = max(q.GetLeft() for q in bx), min(q.GetRight() for q in bx)
+    x0, y0, x1, y1 = mm(x0), mm(y0), mm(x1), mm(y1)
+    body = pcbnew.SHAPE_POLY_SET()
+    body.NewOutline()
+    for q in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        body.Append(MM(q[0]), MM(q[1]))
+    under = set()
+    for t in b.GetTracks():
+        via = t.GetClass() == "PCB_VIA"
+        if not via and t.GetLayer() != f.GetLayer():
+            continue
+        a_, e_ = (mm(t.GetStart().x), mm(t.GetStart().y)), (mm(t.GetEnd().x), mm(t.GetEnd().y))
+        r = mm(t.GetWidth(f.GetLayer()) if via else t.GetWidth()) / 2
+        n_ = max(1, int(math.dist(a_, e_) / 0.05))
+        if any(x0 - r < a_[0] + (e_[0] - a_[0]) * k / n_ < x1 + r and y0 - r < a_[1] + (e_[1] - a_[1]) * k / n_ < y1 + r for k in range(n_ + 1)):
+            under.add(f"{'via' if via else 'track'} of {short(t.GetNetname())}")
+    for z in b.Zones():
+        if not z.GetIsRuleArea() and z.IsOnLayer(f.GetLayer()) and z.IsFilled():
+            cut = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(f.GetLayer()))
+            cut.BooleanIntersection(body)
+            if cut.Area() > 1e6:          # over 0.001 mm2
+                under.add(f"pour of {short(z.GetNetname())}")
+    if under:
+        fails.append(f"fuse {ref}: copper between its pads ({x0:.2f}..{x1:.2f}, {y0:.2f}..{y1:.2f}): {', '.join(sorted(under))}")
+print(f"fuse bodies: {fuses} fuses, {sum(1 for x in fails if x.startswith('fuse '))} with copper between their pads")
 for line in fails:
     print("FAIL rule", line)
 print(f"tile rule check: {checked} rules ({loops} decoupling loops), {len(fails)} failures")
