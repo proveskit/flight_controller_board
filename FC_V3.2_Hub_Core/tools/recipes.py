@@ -19,11 +19,12 @@ def pad_at(u, xy, other):
     return dict(rel=u, xy=xy, other=other)
 
 
-def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False):
+def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False):
     """TPS259570 in DSG-8 (SLVSE57C 11.1-11.2 p34-35, Figure 68). Pins 3-4 IN on the west, 5 OUT 6 FLT 7 ILM 8 GND
     on the east, exposed pad 9 GND. Input capacitor from IN straight down to a ground strap that runs under the
     package into the exposed pad (the figure's power ground); RILM and the EN resistor return on a top strap to
-    GND pin 8; EN leaves west, FLT and ILM leave east. feed="plane": IN drops to its L5 pour (two vias when hi,
+    GND pin 8; EN leaves west, FLT and ILM leave east. hi or out3 with an output capacitor: OUT drops to three vias east of
+    that capacitor (stage 5: the output pad was closed in on F.Cu wherever the tile stood against other parts). feed="plane": IN drops to its L5 pour (two vias when hi,
     for the 2 A parts); feed="rail": IN is fed by copper the tile adds."""
     P = f"{u}."
     steps = [
@@ -56,6 +57,12 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False):
         copper += [("trk", P + "5", [(0.95, 0.75), (2.1, 0.75)], 0.25),
                    ("trk", P + "9", [(0.0, 1.5), (1.79, 1.5), (2.1, 1.81)], 0.3), ("via", P + "9", (1.0, 1.5))]
         keep.append((u, (-2.5, 1.9, 2.5, 2.3)))
+        if hi or out3:      # 2 A output: leaves the tile on three vias east of the output capacitor, clear of FLT's lane
+            # (y 0.25); the three are joined on F.Cu and on L3, so they share the current whichever layer the run takes
+            copper += [("trk", P + "5", [(2.1, 0.85), (3.1, 0.85)], 0.5), ("trk", P + "5", [(3.1, 0.85), (3.1, 2.75)], 0.6),
+                       ("trk", P + "5", [(3.1, 0.85), (3.1, 2.75)], 0.6, "L3"),
+                       ("via", P + "5", (3.1, 0.85)), ("via", P + "5", (3.1, 1.8)), ("via", P + "5", (3.1, 2.75))]
+            keep.append((u, (2.5, 0.45, 3.6, 3.25)))
     if feed == "plane":
         copper += [("trk", P + "4", [(-2.1, 0.54), (-2.59, 0.54), (-3.0, 0.95)], 0.7 if hi else 0.5), ("via", P + "4", (-3.0, 0.95))]
         keep.append((u, (-3.4, 0.2, -2.5, 1.35)))

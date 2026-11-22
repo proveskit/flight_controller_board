@@ -167,8 +167,8 @@ TILES = [
              ("Q9", "R140.2", {}), ("Q10", "R151.2", {}), ("Q11", "R152.2", {}),
          ], rest=[]),
     _efuse_tile("deploy", [("U45", "R181", "R169", "C122", None, dict(hi=True)),      # ARM, then FIRE1 / FIRE2 on ARM_RAIL
-                           ("U46", "R182", "R170", "C123", "C134", dict(feed="rail", pose=(7.3, 0.0, 0))),
-                           ("U47", "R183", "R171", "C124", "C135", dict(feed="rail", pose=(7.3, 4.5, 0)))],
+                           ("U46", "R182", "R170", "C123", "C134", dict(feed="rail", out3=True, pose=(7.3, 0.0, 0))),
+                           ("U47", "R183", "R171", "C124", "C135", dict(feed="rail", out3=True, pose=(7.3, 4.5, 0)))],
                 copper=[   # ARM_RAIL: U45 OUT to both FIRE input capacitors on F.Cu; the trunk walls off the FIRE EN
                            # pins on the west, so each gets its via beside the EN resistor
                     ("trk", "U45.5", [(0.95, 0.75), (1.4, 0.75), (1.65, 1.0)], 0.25),

@@ -1,6 +1,7 @@
 """Grid maze router for what the reference layouts leave open (layer plan F).
 
-KiCad python: maze_route.py <board.kicad_pcb> <stage> [--dry]     (MAZE_ONLY=text routes only the nets holding it)
+KiCad python: maze_route.py <board.kicad_pcb> <stage> [--dry]     (MAZE_ONLY=text routes only the nets holding it;
+                                                                    MAZE_LOG=1 prints every search of a net stage)
 The locked reference copper (recipes.py, laid by route_recipes.py) is taken as given: its tracks, vias and pours are
 obstacles to other nets and part of their own net's tree. For the stage's tiles (STAGES):
   - GND pads, and rail pads over their own L5 pour, drop a via to the plane (shortest legal stub)
@@ -14,11 +15,15 @@ leaves a fine-pitch pad exactly on its centreline. Moves are 0/45/90 degrees and
 carry no tracks. Vias 0.6 / 0.3 mm keep 0.25 mm hole spacing and stay out of SMD pads (IC thermal pads excepted).
 The RF feeds keep 1 mm of extra air on F.Cu. 0.5 mm to the board edge. Wide nets (WIDE) fall back to 0.2 mm when
 the wide track cannot get in. Failures are listed by net and pad.
+The net stages (STAGE_NETS: named nets across the whole board at set widths) share the obstacle map and nothing else
+with the tile stages: they join a net piece by piece from exact anchors to pads (n_connect, further down).
 """
 import heapq
 import math
 import os
+import re
 import sys
+import time
 from array import array
 
 import pcbnew
@@ -51,8 +56,11 @@ STAGES = {"power": ["buck3v3", "buck5v", "charger", "deploy", "heater", "paybatt
           "sensors": ["i2cmux", "imu", "mag", "tmp_bt11", "tmp_bt12", "tmp_bt13", "tmp_bt14", "ntc_bt11", "rtc", "coin", "qwiic", "ilmadc"]}
 # Stages that route named nets across the whole board (connector stage): net short name -> track width, mm. The 2 A
 # outputs and the battery path run at 1.5 mm (stage 1 review: F.Cu or 1.5 mm and wider) and change layer on three
-# vias (MULTI_VIA); face power and USB at 0.5 mm; VSOLAR collects six faces at 0.8 mm.
-STAGE_NETS = {"outputs": {"VSOLAR": 0.8, "VSOLAR_INH": 1.5, "DEPLOY1": 1.5, "DEPLOY2": 1.5, "Heater Output": 1.5, "PAYLOAD_BATT": 1.5,
+# vias (MULTI_VIA); face power and USB at 0.5 mm; VSOLAR collects six faces at 0.8 mm. A net stage routes its nets in
+# the order its table lists them.
+# "feeds": VBUSP pads that stand off their L5 pour (watchdog, battery entry Q38, D15) drop to it.
+STAGE_NETS = {"feeds": {"VBUSP": 0.5},
+              "outputs": {"VSOLAR": 0.8, "VSOLAR_INH": 1.5, "DEPLOY1": 1.5, "DEPLOY2": 1.5, "Heater Output": 1.5, "PAYLOAD_BATT": 1.5,
                           "PACK_RAW": 1.5, "B-": 1.5, "PACK-": 1.5, "Dir_Chrg_In": 1.0, "PAYLOAD_PWR": 0.5, "VBUS": 0.5,
                           "F0_PWR": 0.5, "F1_PWR": 0.5, "F2_PWR": 0.5, "F3_PWR": 0.5, "F4_PWR": 0.5, "F5_PWR": 0.5}}
 MULTI_VIA = {"VSOLAR_INH", "DEPLOY1", "DEPLOY2", "Heater Output", "PAYLOAD_BATT", "PACK_RAW", "B-", "PACK-"}
@@ -434,18 +442,6 @@ def lay(c, path, w):
         li, x, y = path[k]
         if path[k + 1][0] != li:
             add_via(c, x, y)
-            if STAGE in STAGE_NETS and name_of[c].split("/")[-1] in MULTI_VIA:      # only in a net stage: earlier stages stay as they were
-                # a 2 A net changes layer on three vias: two more along the run it continues on, 0.9 and 1.8 mm on,
-                # with the track of the layer it leaves carried over them
-                lj, extra = path[k + 1][0], []
-                for step in (9, 18):
-                    m2 = k + 1 + step
-                    if m2 < len(path) and all(q[0] == lj for q in path[k + 1:m2 + 1]) and via_ok(path[m2][1], path[m2][2], c):
-                        extra.append(m2)
-                for m2 in extra:
-                    add_via(c, path[m2][1], path[m2][2])
-                if extra:
-                    lay(c, [(li, q[1], q[2]) for q in path[k + 1:extra[-1] + 1]], w)
             k += 1
             continue
         m = k + 1
@@ -786,6 +782,1013 @@ def rollback(c, mark):
     del necks[mark[2]:]
 
 
+# --- net stages (STAGE in STAGE_NETS): anchor-to-pad joins -------------------------------------------------------
+# Two pieces of a net are joined by a search that STARTS on an exact point of one piece (an anchor: a via centre, a
+# pad centre, a free track end, or a T point on a track's centreline) and ENDS inside a pad of the other piece. The
+# lattice origin is the anchor, so the joint at the start is exact, and the far end lies in pad copper, where there
+# is no corner to get wrong. A path never runs on or beside a track of its own net (no shadowing, no duplicate
+# segments), except where it leaves its anchor and where it enters its goal pad. A turn is one move of MINRUN steps,
+# so no bend follows another within 0.3 mm and the straight-run count is not part of the search state. Before any
+# copper is laid the planned segments are held against the angle gate's own rules (n_check).
+# Width model: a net has load pads (n_is_load) and tap pads. The load pieces are joined first, at the net's table
+# width for the whole length (n_connect_load): a pad narrower than that is left on a straight neck at its own width
+# along its long axis, 2.0 mm at most, or joined to a neighbouring load pad by a short strap; a trunk is met at a T.
+# A 2 A net (MULTI_VIA) changes layer on three vias. What cannot be made that way is laid narrower and printed as
+# NARROW with the reason. Taps follow at their pad's width (n_connect).
+if STAGE in STAGE_NETS:
+    # A pad that joins its pour through thermal spokes (the card-edge GND fingers on the L6 pour) keeps the lane out of
+    # each end of its long axis: a track across it starves the relief (DRC starved_thermal). The lane is held as copper
+    # of the pour's net, spoke wide, as long as the relief gap plus 0.5 mm of pour to land on.
+    for z in b.Zones():
+        if z.GetLayer() not in LAYERS or not z.IsFilled() or z.GetPadConnection() != pcbnew.ZONE_CONNECTION_THERMAL or not z.GetNetname():
+            continue
+        li, zc = LAYERS.index(z.GetLayer()), ncode(z.GetNetname())
+        sw, sl = mm(z.GetThermalReliefSpokeWidth()), mm(z.GetThermalReliefGap()) + 0.5
+        zb = z.GetBoundingBox()
+        for ref, p, c, cx, cy, hw, hh in allpads:
+            if c != zc or p.GetDrillSize().x > 0 or not p.IsOnLayer(z.GetLayer()) or not zb.Contains(p.GetPosition()):
+                continue
+            for sg in (1, -1):
+                a = (cx, cy + sg * hh) if hh >= hw else (cx + sg * hw, cy)
+                e = (cx, cy + sg * (hh + sl)) if hh >= hw else (cx + sg * (hw + sl), cy)
+                if cu[li][K(*e)] in (0, zc) and cu[li][K((a[0] + e[0]) / 2, (a[1] + e[1]) / 2)] in (0, zc):      # not into a facing pad
+                    paint(li, zc, seg_dist(a, e, sw / 2), (min(a[0], e[0]) - sw / 2, min(a[1], e[1]) - sw / 2, max(a[0], e[0]) + sw / 2, max(a[1], e[1]) + sw / 2), copper=False)
+MINRUN = 3           # lattice steps in the run that follows a turn
+NCAND = 4            # anchors tried per piece and width
+N_NODES = 60000      # search budget: this many nodes, plus as many again per 5 mm to go
+STUB = 0.3           # cost of ending in a pad on a run cut short (a bend 0.1 or 0.2 mm before the end)
+N_HW = 1.1           # weight on the distance still to go: keeps a long search on its line
+N_LOG = bool(os.environ.get("MAZE_ONLY") or os.environ.get("MAZE_LOG"))
+thin_changes = []    # layer changes of a 2 A net that got fewer than three vias
+_ncells = {}
+
+
+def widths(p, w):
+    """Track widths to try at pad p for a net routed at w. There is no 0.2 mm fallback: full width at a pad that takes
+    it, and at a small pad (a sense tap, a pull resistor, a gate, a card-edge finger) the pad's own width, which is that
+    connection's bottleneck anyway, then 0.4 and 0.3 mm where a fine-pitch pad does not clear its neighbours."""
+    bb_ = p.GetBoundingBox()
+    d = min(mm(bb_.GetWidth()), mm(bb_.GetHeight()))
+    if d >= 0.9 or w <= 0.2:
+        return [w]
+    top = max(0.2, min(w, math.floor(d * 10 + 1e-6) / 10))
+    return [x for x in (top, 0.4, 0.3) if x <= top] or [top]
+
+
+def n_rect(p):
+    pb = p.GetBoundingBox()
+    return (mm(pb.GetCenter().x), mm(pb.GetCenter().y), mm(pb.GetWidth()) / 2, mm(pb.GetHeight()) / 2)
+
+
+def n_rdist(r, x, y):
+    return math.hypot(max(abs(x - r[0]) - r[2], 0.0), max(abs(y - r[1]) - r[3], 0.0))
+
+
+def n_okmap(c, w):
+    """ok(li, cell) for a track of width w centred on a map cell: 0 blocked, 1 free, 2 free but on or beside a track
+    of its own net. Cached per cell (the map does not change while one connection is searched); the edge samples sit
+    R/2 further out than ok_at's because the centre is snapped to its cell."""
+    r = (w - 0.2) / 2
+    offs = []
+    if w > 0.2 + 1e-9:
+        for dx, dy in ring(r + R / 2, max(16, math.ceil(2 * math.pi * r / 0.12))) + ring(r / 2, max(8, math.ceil(math.pi * r / 0.12))):
+            o = int(round(dy / R)) * NX + int(round(dx / R))
+            if o not in offs:
+                offs.append(o)
+    cache = [{} for _ in LAYERS]
+
+    def ok(li, k):
+        v = cache[li].get(k)
+        if v is None:
+            o, t, ov = cl[li], tk[li], ovr[li]
+            if o[k] not in (0, c):
+                v = 1 if (cu[li][k] == c and not offs) else 0
+            elif offs and ov[k]:
+                v = 0
+            else:
+                v = 2 if t[k] == c else 1
+                for d in offs:
+                    kk = k + d
+                    if o[kk] not in (0, c) or ov[kk]:
+                        v = 0
+                        break
+                    if t[kk] == c:
+                        v = 2
+            cache[li][k] = v
+        return v
+    return ok
+
+
+def n_attached(c, x, y, pad=None):
+    """Widest track of the net with an end on this via (or in this pad); 0 when there is none."""
+    wmax = 0.0
+    for it in items[c]:
+        if it[0] == "trk":
+            for e in (it[2], it[3]):
+                if (pad.IsOnLayer(LAYERS[it[1]]) and pad.HitTest(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))) if pad is not None \
+                        else math.hypot(e[0] - x, e[1] - y) <= VIA_D / 2:
+                    wmax = max(wmax, it[4])
+    return wmax
+
+
+def n_anchors(c, side, w):
+    """The exact points a search may start from on one piece (a set of item indices) of net c."""
+    its = [items[c][v] for v in side]
+    out = []
+    for it in its:
+        if it[0] == "via":
+            # the layers this net's tracks already reach the via on: a 2 A net leaves it on those only, since one via
+            # alone is no layer change for it
+            on = tuple(sorted({o2[1] for o2 in its if o2[0] == "trk" and min(math.hypot(o2[2][0] - it[1], o2[2][1] - it[2]),
+                                                                              math.hypot(o2[3][0] - it[1], o2[3][1] - it[2])) <= VIA_D / 2}))
+            out.append(dict(kind="via", x=it[1], y=it[2], layers=(0, 1, 2), on=on, d0=8, top=w, wt=n_attached(c, it[1], it[2])))
+        elif it[0] == "pad":
+            pos = it[2].GetPosition()
+            out.append(dict(kind="pad", x=mm(pos.x), y=mm(pos.y), layers=tuple(pad_layers(it[2])), d0=8, top=widths(it[2], w)[0],
+                            wt=n_attached(c, 0, 0, it[2]), pad=it[2]))
+        elif it[0] == "trk":
+            li, a, e, wt = it[1], it[2], it[3], it[4]
+            L = math.dist(a, e)
+            if L < 1e-6:
+                continue
+            top = w if wt >= 0.4 - 1e-9 else max(0.2, math.floor(wt * 10 + 1e-6) / 10)     # a thin lane is not widened
+            ang = math.atan2(e[1] - a[1], e[0] - a[0]) / (math.pi / 4)
+            if abs(ang - round(ang)) > 0.01:
+                continue
+            for q, o_ in ((a, e), (e, a)):
+                if not any((o2[0] == "via" and math.hypot(o2[1] - q[0], o2[2] - q[1]) < 0.31) or
+                           (o2[0] == "trk" and o2 is not it and o2[1] == li and seg_dist(o2[2], o2[3], o2[4] / 2)(q[0], q[1]) <= 0.02) or
+                           (o2[0] == "pad" and o2[2].HitTest(pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))))
+                           for o2 in its):
+                    out.append(dict(kind="end", x=q[0], y=q[1], layers=(li,), top=top, wt=wt,
+                                    d0=round(math.atan2(q[1] - o_[1], q[0] - o_[0]) / (math.pi / 4)) % 8))
+            out.append(dict(kind="tee", a=a, e=e, L=L, layers=(li,), d0=round(ang) % 8, top=top, wt=wt))
+    return out
+
+
+def n_starts(c, raw, x, rects, mv=False):
+    """Anchors that take width x, as search starts (dist, rank, x, y, layers, d0, forced steps, exempt radius, kind),
+    the nearest to the goal pads first. A via or pad is left in any direction, a track end within 45 degrees of
+    straight on, a T point square to its track and at least a track width from the track's ends."""
+    out, seen = [], set()
+
+    def add(kind, px, py, layers, d0, force, exr):
+        key = (round(px, 3), round(py, 3), layers, d0)
+        if key not in seen:
+            seen.add(key)
+            out.append((min(n_rdist(r, px, py) for r in rects), ("via", "pad", "end", "tee").index(kind), px, py, layers, d0, force, exr, kind))
+    for a in raw:
+        if a["top"] < x - 1e-9:
+            continue
+        wt = a["wt"]
+        if a["kind"] in ("via", "pad"):
+            # two tracks leave one via or pad side by side until they are clear of each other
+            add(a["kind"], a["x"], a["y"], (mv and a.get("on")) or a["layers"], 8, 0, max(0.8, 1.45 * (wt / 2 + x / 2 + 0.15) + 0.1) if wt else 0.8)
+        elif a["kind"] == "end":
+            add("end", a["x"], a["y"], a["layers"], a["d0"], 0, wt / 2 + x / 2 + 0.3)
+        else:
+            m = max(wt, x / 2) + 0.1
+            if a["L"] < 2 * m:
+                continue
+            ux, uy = DIRS[a["d0"]]
+            un = math.hypot(ux, uy)
+            for r in sorted(rects, key=lambda r_: seg_dist(a["a"], a["e"], 0)(r_[0], r_[1]))[:3]:
+                t = max(m, min(a["L"] - m, ((r[0] - a["a"][0]) * ux + (r[1] - a["a"][1]) * uy) / un))
+                s_ = round(t / un, 3)
+                px, py = a["a"][0] + ux * s_, a["a"][1] + uy * s_
+                q = pcbnew.VECTOR2I(MM(px), MM(py))
+                if any((o2[0] == "via" and math.hypot(o2[1] - px, o2[2] - py) < 0.3 + x / 2) or
+                       (o2[0] == "pad" and o2[2].IsOnLayer(LAYERS[a["layers"][0]]) and o2[2].HitTest(q)) or
+                       (o2[0] == "trk" and o2[1] == a["layers"][0] and min(math.dist((px, py), o2[2]), math.dist((px, py), o2[3])) < max(o2[4], x) / 2 + 0.1)
+                       for o2 in items[c]):
+                    continue          # a T is not stacked on a via, a pad, or another track's end
+                for pd in ((a["d0"] + 2) % 8, (a["d0"] + 6) % 8):
+                    if DIRS[pd][0] * (r[0] - px) + DIRS[pd][1] * (r[1] - py) > 1e-6:
+                        step = G * (1.41421 if pd % 2 else 1.0)
+                        force = max(MINRUN, math.ceil((wt / 2 + x / 2 + 0.15) / step) + 1)
+                        add("tee", px, py, a["layers"], pd, force, force * step + 0.01)
+    return sorted(out)
+
+
+def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None, tees=(), lands=(), stop=None, vias=True, ban=()):
+    """A* from an anchor on the lattice (ax + i*G, ay + j*G) to a pad cell of gc, a pour cell of gz or, plane given, a
+    spot where a via reaches that pour. Only inside a pad may a path end short of a complete run: anywhere else a
+    segment under 0.15 mm is the near-end joint the angle gate rejects. Returns (path [(li, x, y)], nodes, closest):
+    path None when there is none, nodes negative when the budget ran out, closest the point reached nearest the goal.
+    Load connections add two goals. tees: trunk tracks, met square on and ended exactly on the centreline (the last
+    run is stretched to it). lands: strips on the long axis of a narrow pad, entered heading for the pad, from where a
+    straight neck at the pad's width finishes the path. The fourth value is None, ("tee", point) or ("land", neck
+    segment, text). stop(li, x, y, cell): a goal by predicate, searched without a heuristic (an escape)."""
+    ax, ay, layers0, d0, force, exr = st
+    ex2 = exr * exr
+    i0, j0, i1, j1 = box
+    vcache = {}
+
+    square = [-1]
+
+    def free(li, px, py):
+        square[0] = -1
+        k = K(px, py)
+        if k < 0 or any((px - q[0]) ** 2 + (py - q[1]) ** 2 < 0.2 for q in ban):      # around a joint n_check turned down
+            return -1
+        v = ok(li, k)
+        if v == 1:
+            return k
+        if v == 0:
+            return -1
+        if (px - ax) ** 2 + (py - ay) ** 2 <= ex2 or (li, k) in gc:
+            return k
+        for r in ex_rects:
+            if abs(px - r[0]) <= r[2] and abs(py - r[1]) <= r[3]:
+                return k
+        for t in tees:          # the margin of a goal trunk is crossed square to it only
+            if t["li"] == li and seg_dist(t["a"], t["e"], 0)(px, py) <= t["reach"]:
+                square[0] = t["perp"]
+                return k
+        return -1
+
+    def h(px, py):
+        if plane or stop:
+            return 0.0
+        best = 1e9
+        for r in rects:
+            dx, dy = abs(px - r[0]) - r[2], abs(py - r[1]) - r[3]
+            if dx < 0:
+                dx = 0.0
+            if dy < 0:
+                dy = 0.0
+            v = dx + 0.41421 * dy if dx > dy else dy + 0.41421 * dx
+            if v < best:
+                best = v
+        return best * N_HW
+
+    def viaok(i, j):
+        v = vcache.get((i, j))
+        if v is None:
+            v = vcache[(i, j)] = via_ok(ax + i * G, ay + j * G, c)
+        return v
+    best, prev, q, cnt = {}, {}, [], 0
+    landed = {}
+    closest = (1e9, 0, 0.0, 0.0)
+    for li in layers0:
+        if ok(li, K(ax, ay)) == 0:
+            continue
+        s = (li, 0, 0, d0, 0 if d0 == 8 or force else 2)      # 2: a track end, where even straight on starts with a complete run
+        if force:
+            di, dj = DIRS[d0]
+            if all(free(li, ax + s_ * di * G, ay + s_ * dj * G) >= 0 for s_ in range(1, force + 1)):
+                prev[s] = None
+                t = (li, force * di, force * dj, d0, 0)
+                best[t] = force * G * (1.41421 if d0 % 2 else 1.0) * LCOST[li]
+                heapq.heappush(q, (best[t] + h(ax + t[1] * G, ay + t[2] * G), 0, t, s))
+            continue
+        best[s] = 0.0
+        heapq.heappush(q, (h(ax, ay), 0, s, None))
+    n = 0
+    while q:
+        f, _, s, p = heapq.heappop(q)
+        if s in prev:
+            continue
+        prev[s] = p
+        li, i, j, d, term = s
+        x, y = ax + i * G, ay + j * G
+        g = best[s]
+        fin = landed.get(s)
+        if p is not None and not term and d != 8:
+            for t in tees:
+                if t["li"] != li or d % 4 != t["perp"]:
+                    continue
+                u = (x - t["a"][0]) * t["u"][0] + (y - t["a"][1]) * t["u"][1]
+                off = (x - t["a"][0]) * t["u"][1] - (y - t["a"][1]) * t["u"][0]
+                if abs(off) <= G * (0.70711 if d % 2 else 0.5) + 1e-6 and t["m"] <= u <= t["L"] - t["m"]:
+                    foot = (round(t["a"][0] + u * t["u"][0], 6), round(t["a"][1] + u * t["u"][1], 6))
+                    if t["clear"](foot):
+                        fin = ("tee", foot)
+                        break
+            if fin is None:
+                for ld in lands:
+                    if ld["li"] == li and ld["d"] == d and ld["x0"] <= x <= ld["x1"] and ld["y0"] <= y <= ld["y1"]:
+                        neck = ld["neck"](x, y)
+                        t = (li, i, j, d, 3)
+                        if neck and g + 3 * neck[2] < best.get(t, 1e18):
+                            best[t] = g + 3 * neck[2]      # the shortest neck that clears wins
+                            landed[t] = ("land", neck[0], neck[1])
+                            cnt += 1
+                            heapq.heappush(q, (best[t] + h(x, y), cnt, t, s))
+        if p is not None and (fin or (stop and not term and d != 8 and stop(li, x, y, K(x, y))) or (li, K(x, y)) in gc or (not term and (li, K(x, y)) in gz) or (plane and d != 8 and viaok(i, j) and on_plane(plane, x, y, new=True))):
+            chain = []
+            while s is not None:
+                chain.append(s)
+                s = prev[s]
+            chain.reverse()
+            pts = [(chain[0][0], ax + chain[0][1] * G, ay + chain[0][2] * G)]
+            for a, e in zip(chain, chain[1:]):
+                if e[4] == 3:
+                    continue
+                if (a[1], a[2]) == (e[1], e[2]):
+                    pts.append((e[0], ax + e[1] * G, ay + e[2] * G))
+                    continue
+                m = max(abs(e[1] - a[1]), abs(e[2] - a[2]))
+                di, dj = (e[1] - a[1]) // m, (e[2] - a[2]) // m
+                if a[0] != e[0]:          # a three-via change: the new layer starts at the first via
+                    pts.append((e[0], ax + a[1] * G, ay + a[2] * G))
+                pts += [(e[0], ax + (a[1] + s_ * di) * G, ay + (a[2] + s_ * dj) * G) for s_ in range(1, m + 1)]
+            return pts, n, closest, fin
+        if term in (1, 3):
+            continue
+        if f - g < closest[0]:
+            closest = (f - g, li, x, y)
+        n += 1
+        if n > max_nodes:
+            return None, -n, closest, None
+        for k, steps in ([(k_, MINRUN) for k_ in range(8)] if d == 8 else ((d, MINRUN if term else 1), ((d + 1) % 8, MINRUN), ((d + 7) % 8, MINRUN))):
+            di, dj = DIRS[k]
+            sc = G * (1.41421 if k % 2 else 1.0) * LCOST[li]
+            ng = g + (TURN if d not in (8, k) else 0.0)
+            ii, jj = i, j
+            for s_ in range(1, steps + 1):
+                ii += di
+                jj += dj
+                if not (i0 <= ii <= i1 and j0 <= jj <= j1):
+                    break
+                nx_, ny_ = ax + ii * G, ay + jj * G
+                kk = free(li, nx_, ny_)
+                if kk < 0 or (square[0] >= 0 and k % 4 != square[0]):
+                    break
+                ng += sc
+                last = s_ == steps
+                if last or (li, kk) in gc:      # a path may end inside its pad before the run is complete, at a price
+                    t = (li, ii, jj, k, 0 if last else 1)
+                    tg = ng if last else ng + STUB
+                    if tg < best.get(t, 1e18):
+                        best[t] = tg
+                        cnt += 1
+                        heapq.heappush(q, (tg + h(nx_, ny_), cnt, t, s))
+        if vias and viaok(i, j):
+            for lj in range(len(LAYERS)):
+                if lj == li:
+                    continue
+                if not mv:
+                    # a wide track's round end at the via reaches past the via's land: it must be clear on the new layer too
+                    if free(lj, x, y) >= 0:
+                        t = (lj, i, j, 8, 0)
+                        ng = g + VIA_COST
+                        if ng < best.get(t, 1e18):
+                            best[t] = ng
+                            cnt += 1
+                            heapq.heappush(q, (ng + h(x, y), cnt, t, s))
+                elif d != 8 and not term:
+                    # a 2 A net changes layer on three vias 0.9 mm apart along a straight run that both layers carry
+                    di, dj = DIRS[d]
+                    if not (i0 <= i + 18 * di <= i1 and j0 <= j + 18 * dj <= j1) or not (viaok(i + 9 * di, j + 9 * dj) and viaok(i + 18 * di, j + 18 * dj)):
+                        continue
+                    if all(free(li, ax + (i + s_ * di) * G, ay + (j + s_ * dj) * G) >= 0 and free(lj, ax + (i + s_ * di) * G, ay + (j + s_ * dj) * G) >= 0
+                           for s_ in range(0, 19)):
+                        t = (lj, i + 18 * di, j + 18 * dj, d, 0)
+                        ng = g + 2 * VIA_COST + 18 * G * (1.41421 if d % 2 else 1.0) * LCOST[lj]
+                        if ng < best.get(t, 1e18):
+                            best[t] = ng
+                            cnt += 1
+                            heapq.heappush(q, (ng + h(ax + t[1] * G, ay + t[2] * G), cnt, t, s))
+    return None, n, closest, None
+
+
+def n_plan(c, path, w, mv, ok, head=None, fin=None):
+    """The segments [(li, a, e, w)] and vias [(x, y)] a path stands for, laid by n_commit once n_check passes them."""
+    segs, vias, thin = [], [], []
+    pads = [it[2] for it in items[c] if it[0] == "pad"]
+    stops = [("pad", p, n_rect(p)) for p in pads] + [("via", None, (it[1], it[2], 0.2, 0.2)) for it in items[c] if it[0] == "via"]
+
+    def run(pts, li):
+        k = 0
+        while k < len(pts) - 1:
+            d = (round((pts[k + 1][0] - pts[k][0]) / G), round((pts[k + 1][1] - pts[k][1]) / G))
+            m = k + 1
+            while m + 1 < len(pts) and (round((pts[m + 1][0] - pts[m][0]) / G), round((pts[m + 1][1] - pts[m][1]) / G)) == d:
+                m += 1
+            # a straight run is cut where it passes through a pad or a via of its net, so that copper is joined by an
+            # end point there (tree_of and the whole-net check go by end points); no piece under 0.2 mm
+            cut = {k, m}
+            for kind, o, r in stops:
+                if kind == "pad" and not o.IsOnLayer(LAYERS[li]):
+                    continue
+                inside = [t for t in range(k, m + 1) if abs(pts[t][0] - r[0]) <= r[2] and abs(pts[t][1] - r[1]) <= r[3]
+                          and (kind == "via" or o.HitTest(pcbnew.VECTOR2I(MM(pts[t][0]), MM(pts[t][1]))))]
+                if inside and k not in inside and m not in inside:
+                    t = min(inside, key=lambda t_: math.dist(pts[t_], r[:2]))
+                    if all(abs(t - u) >= 2 for u in cut):
+                        cut.add(t)
+            cut = sorted(cut)
+            for u, v in zip(cut, cut[1:]):
+                qa, qe = pcbnew.VECTOR2I(MM(pts[u][0]), MM(pts[u][1])), pcbnew.VECTOR2I(MM(pts[v][0]), MM(pts[v][1]))
+                if not any(p.IsOnLayer(LAYERS[li]) and p.HitTest(qa) and p.HitTest(qe) for p in pads):      # both ends in one pad: nothing to add
+                    segs.append((li, pts[u], pts[v], w))
+            k = m
+    cuts = [k for k in range(len(path) - 1) if path[k + 1][0] != path[k][0]]
+    lo = 0
+    for k in cuts + [len(path) - 1]:
+        run([(q[1], q[2]) for q in path[lo:k + 1]], path[lo][0])
+        lo = k + 1
+    if fin and fin[0] == "tee":
+        segs[-1] = (segs[-1][0], segs[-1][1], fin[1], w)
+    elif fin:
+        segs.append(fin[1])
+    if head:
+        segs.insert(0, head)
+    for k in cuts:
+        li, lj = path[k][0], path[k + 1][0]
+        vias.append((path[k][1], path[k][2]))
+        if not mv:
+            continue
+        fwd, back = [], []
+        for step in (9, 18):
+            m2, m3 = k + 1 + step, k - step
+            if (m2 < len(path) and all(q[0] == lj for q in path[k + 1:m2 + 1]) and via_ok(path[m2][1], path[m2][2], c)
+                    and all(ok(li, K(q[1], q[2])) for q in path[k + 1:m2 + 1])):
+                fwd.append(m2)
+            if (m3 >= 0 and all(q[0] == li for q in path[m3:k + 1]) and via_ok(path[m3][1], path[m3][2], c)
+                    and all(ok(lj, K(q[1], q[2])) for q in path[m3:k + 1])):
+                back.append(m3)
+        if len(fwd) == 2 or len(fwd) >= len(back):
+            vias += [(path[m2][1], path[m2][2]) for m2 in fwd]
+            if fwd:
+                run([(q[1], q[2]) for q in path[k + 1:fwd[-1] + 1]], li)
+            got = 1 + len(fwd)
+        else:
+            vias += [(path[m3][1], path[m3][2]) for m3 in back]
+            run([(q[1], q[2]) for q in path[back[-1]:k + 1]], lj)
+            got = 1 + len(back)
+        if got < 3:
+            thin.append(f"{name_of[c].split('/')[-1]} changes layer on {got} via(s) at ({path[k][1]:.2f},{path[k][2]:.2f})")
+    return segs, vias, thin
+
+
+COS135, COS90 = math.cos(math.radians(134.5)), math.cos(math.radians(89.5))
+
+
+def n_check(c, segs, vias):
+    """The angle gate's rules (routing_debt.py) and the no-duplicate rule, applied to planned segments against the
+    net's laid tracks. Returns the first fault as text, or None."""
+    vv = [(it[1], it[2]) for it in items[c] if it[0] == "via"] + list(vias)
+    pads = [it[2] for it in items[c] if it[0] == "pad"]
+    old = [(it[1], it[2], it[3], it[4]) for it in items[c] if it[0] == "trk"]
+
+    def covered(p, li):
+        return any(math.hypot(p[0] - vx, p[1] - vy) <= VIA_D / 2 - 0.1 for vx, vy in vv) or \
+            any(pd.IsOnLayer(LAYERS[li]) and pd.HitTest(pcbnew.VECTOR2I(MM(p[0]), MM(p[1]))) for pd in pads)
+
+    def cos(u, v):
+        return (u[0] * v[0] + u[1] * v[1]) / (math.hypot(*u) * math.hypot(*v) + 1e-12)
+
+    def same(p, q):
+        return abs(p[0] - q[0]) < 0.0015 and abs(p[1] - q[1]) < 0.0015
+
+    def end_rule(p, q, li, others):
+        """End p of a segment p-q against the other segments of its layer."""
+        for l2, c_, d_, w_ in others:
+            if l2 != li:
+                continue
+            near = min(math.dist(p, c_), math.dist(p, d_))
+            if near < w_ / 2 + 0.02:
+                if 0.005 < near <= 0.15:
+                    h0, h1 = (c_, d_) if math.dist(p, c_) < math.dist(p, d_) else (d_, c_)
+                    if cos((q[0] - p[0], q[1] - p[1]), (h1[0] - h0[0], h1[1] - h0[1])) > COS90:
+                        return f"near ends at ({p[0]:.2f},{p[1]:.2f})"
+                continue
+            L = math.dist(c_, d_)
+            if L < 1e-4:
+                continue
+            u = ((p[0] - c_[0]) * (d_[0] - c_[0]) + (p[1] - c_[1]) * (d_[1] - c_[1])) / (L * L)
+            off = abs((p[0] - c_[0]) * (d_[1] - c_[1]) - (p[1] - c_[1]) * (d_[0] - c_[0])) / L
+            if 0 < u < 1 and off < 0.02 and COS90 < abs(cos((q[0] - p[0], q[1] - p[1]), (d_[0] - c_[0], d_[1] - c_[1]))) < 0.999:
+                return f"mid-span join at ({p[0]:.2f},{p[1]:.2f})"
+        return None
+    every = old + list(segs)
+    for n_, (li, a, e, w) in enumerate(segs):
+        if any(l2 == li and ((same(a, c_) and same(e, d_)) or (same(a, d_) and same(e, c_))) for l2, c_, d_, _ in old + list(segs[:n_])):
+            return f"duplicate segment at ({a[0]:.2f},{a[1]:.2f})"
+        for l2, c_, d_, w_ in old:
+            # lying along a laid track outside a pad or via: an overlay
+            if l2 == li and abs(cos((e[0] - a[0], e[1] - a[1]), (d_[0] - c_[0], d_[1] - c_[1]))) > 0.99:
+                for t in (0.25, 0.5, 0.75):
+                    m = (a[0] + (e[0] - a[0]) * t, a[1] + (e[1] - a[1]) * t)
+                    if seg_dist(c_, d_, 0)(m[0], m[1]) < 0.05 and not covered(m, li):
+                        return f"overlay at ({m[0]:.2f},{m[1]:.2f})"
+        for l2, c_, d_, w_ in old + list(segs[:n_]):
+            if l2 == li:
+                d1 = (e[0] - a[0], e[1] - a[1])
+                d2 = (d_[0] - c_[0], d_[1] - c_[1])
+                den = d1[0] * d2[1] - d1[1] * d2[0]
+                if abs(den) > 1e-9:
+                    t1 = ((c_[0] - a[0]) * d2[1] - (c_[1] - a[1]) * d2[0]) / den
+                    t2 = ((c_[0] - a[0]) * d1[1] - (c_[1] - a[1]) * d1[0]) / den
+                    x_ = (a[0] + t1 * d1[0], a[1] + t1 * d1[1])
+                    if 0.02 < t1 < 0.98 and 0.02 < t2 < 0.98 and not covered(x_, li) and \
+                            not any(pd.IsOnLayer(LAYERS[li]) and n_rdist(n_rect(pd), x_[0], x_[1]) <= 0.15 for pd in pads):
+                        return f"crossing at ({x_[0]:.2f},{x_[1]:.2f})"
+        for p, q in ((a, e), (e, a)):
+            if covered(p, li):
+                continue
+            vs = [(d_[0] - c_[0], d_[1] - c_[1]) if same(p, c_) else (c_[0] - d_[0], c_[1] - d_[1])
+                  for l2, c_, d_, _ in every if l2 == li and (same(p, c_) or same(p, d_)) and math.dist(c_, d_) > 1e-4]
+            lim = COS135 if len(vs) == 2 else COS90
+            if any(cos(vs[i_], vs[j_]) > lim for i_ in range(len(vs)) for j_ in range(i_ + 1, len(vs))):
+                return f"corner at ({p[0]:.2f},{p[1]:.2f})"
+            bad = end_rule(p, q, li, [s_ for s_ in every if not (s_[0] == li and s_[1] is a and s_[2] is e)])
+            if bad:
+                return bad
+    for li, a, e, w in old:
+        for p, q in ((a, e), (e, a)):
+            if not covered(p, li):
+                bad = end_rule(p, q, li, segs)
+                if bad:
+                    return bad
+    return None
+
+
+def n_commit(c, segs, vias, thin):
+    for x, y in vias:
+        add_via(c, x, y)
+    for li, a, e, w in segs:
+        tr = pcbnew.PCB_TRACK(b)
+        tr.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1])))
+        tr.SetEnd(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))
+        tr.SetWidth(MM(w))
+        tr.SetLayer(LAYERS[li])
+        tr.SetNet(b.FindNet(name_of[c]))
+        new_items.append(tr)
+        paint_track(li, c, a, e, w)
+        items[c].append(("trk", li, a, e, w))
+    thin_changes.extend(thin)
+
+
+def n_goal(c, v, ok):
+    """Cells of a goal item (a pad, or a pour) and its rectangle; a small pad keeps only the cells the track fits on."""
+    it = items[c][v]
+    if (c, v) not in _ncells:
+        cells_ = goal_cells(c, {v})
+        if it[0] == "pad":
+            # a lattice point lies up to half a cell from its cell's centre: at the pad's rim (a rounded corner) the
+            # whole cell must be in the pad, or the track's end is not
+            r, hit = n_rect(it[2]), it[2].HitTest
+            cells_ = {(li, k) for li, k in cells_ if (lambda x, y: (abs(x - r[0]) < r[2] - 0.3 and abs(y - r[1]) < r[3] - 0.3) or all(
+                hit(pcbnew.VECTOR2I(MM(x + dx), MM(y + dy))) for dx in (-R / 2, R / 2) for dy in (-R / 2, R / 2)))(X0 + (k % NX) * R, Y0 + (k // NX) * R)}
+        _ncells[(c, v)] = cells_
+    cells_ = _ncells[(c, v)]
+    if it[0] == "zone":
+        bx = it[2].BBox()
+        # a track ends in a pour clear of the pour's own tracks, so its end makes no joint with theirs
+        return {(li, k) for li, k in cells_ if tk[li][k] != c}, (mm(bx.GetCenter().x), mm(bx.GetCenter().y), mm(bx.GetWidth()) / 2, mm(bx.GetHeight()) / 2)
+    r = n_rect(it[2])
+    if 4 * r[2] * r[3] < 4.0:
+        cells_ = {(li, k) for li, k in cells_ if ok(li, k)}
+    return cells_, r
+
+
+N_LOAD = ("J", "BT", "F", "L")      # reference prefixes whose pads always carry the net's load current
+n_trace = []         # the searches of the connection in hand: (found, nodes, closest)
+narrows = []
+
+
+N_SOURCE = {(f_[1], "5") for f_ in T._FACE} | {(u_, "5") for u_ in ("U45", "U46", "U47", "U48")}      # TPS2595 OUT is pin 5
+
+
+def n_is_load(c, ref, p):
+    """A load pad: a connector, battery tab, fuse or inductor pad; a FET or diode pad whose part ties two or more pins
+    to this net (a power package; a SOT-23 with one pin on the net is a pull-down, not a load); any pad 0.9 mm and
+    wider; the OUT pin of a load switch (N_SOURCE). The rest (0402 / 0603 R and C, IC pins, single-pin transistors)
+    are taps."""
+    r = n_rect(p)
+    pre = ref.rstrip("0123456789")
+    if (ref, p.GetNumber()) in N_SOURCE:      # a load switch's OUT pin is where the net's current comes from
+        return True
+    return pre in N_LOAD or 2 * min(r[2], r[3]) >= 0.9 - 1e-9 or \
+        (pre in ("Q", "D") and sum(1 for r_, _ in pads_by_net[name_of[c]] if r_ == ref) >= 2)
+
+
+def n_load_piece(c, side):
+    """A piece carries load current if it holds a load pad, a pour, or a three-via exit group of a 2 A net."""
+    its = [items[c][v] for v in side]
+    return any((it[0] == "pad" and n_is_load(c, it[1], it[2])) or it[0] == "zone" for it in its) or \
+        any(it[0] == "via" and n_group(c, it[1], it[2]) >= 3 for it in its)
+
+
+def n_group(c, x, y):
+    """Vias of the net within two via pitches of this one, itself included (a three-via group counts 3)."""
+    return sum(1 for it in items[c] if it[0] == "via" and math.hypot(it[1] - x, it[2] - y) <= 2.7)
+
+
+def n_attempt(c, st, gc, gz, rects, ok, x, box, max_nodes, ex_rects, mv, plane=None, tees=(), lands=(), maxlen=None, note=None):
+    """One search from one start; what it finds is planned, checked and laid. note(length) names a strap for necks."""
+    ban = []
+    for _ in range(3):      # a path n_check turns down is searched again with the faulty spot shut
+        t0 = time.time()
+        path, nodes, closest, fin = n_search(c, st[2:8], gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane, tees, lands, ban=ban)
+        why = None
+        if path:
+            head = st[9] if len(st) > 9 else None
+            segs, vias, thin = n_plan(c, path, x, mv, ok, head, fin)
+            if plane:
+                vias.append((path[-1][1], path[-1][2]))
+            why = n_check(c, segs, vias)
+            length = sum(math.dist(sg[1], sg[2]) for sg in segs)
+            if why is None and maxlen is not None and length > maxlen:
+                why = f"{length:.1f} mm, over the {maxlen:.1f} mm a strap may run"
+            if why is None:
+                n_commit(c, segs, vias, thin)
+                short = name_of[c].split("/")[-1]
+                necks.extend(f"{short} {t}" for t in ([st[10]] if head else []) + ([fin[2]] if fin and fin[0] == "land" else []) + ([note(length)] if note else []))
+        n_trace.append((bool(path), nodes, closest, why))
+        if N_LOG:
+            print(f"    {st[8]} ({st[2]:.2f},{st[3]:.2f}) w{x:.1f}{' to plane' if plane else ''}: {abs(nodes)} nodes, {time.time() - t0:.1f} s, "
+                  + ((("no path" if nodes >= 0 else "over budget") + ", closest L%d (%.2f,%.2f)" % (closest[1] + 1, closest[2], closest[3])) if not path else why or f"laid {len(segs)} segments, {len(vias)} vias"))
+        at = re.search(r"at \(([-\d.]+),([-\d.]+)\)", why or "")
+        if not at:
+            break
+        ban.append((float(at.group(1)), float(at.group(2))))
+    return bool(path) and why is None
+
+
+def n_box(st, rects, m=4.0):
+    xs_ = [st[2]] + [r[0] - r[2] for r in rects] + [r[0] + r[2] for r in rects]
+    ys_ = [st[3]] + [r[1] - r[3] for r in rects] + [r[1] + r[3] for r in rects]
+    return (int((min(xs_) - m - st[2]) / G), int((min(ys_) - m - st[3]) / G), int((max(xs_) + m - st[2]) / G) + 1, int((max(ys_) + m - st[3]) / G) + 1)
+
+
+def n_pad_margin(c, p, r, x):
+    """Where a path enters a pad it may cross the margin of the tracks already on that pad: the rectangle it may do so in."""
+    wt = n_attached(c, 0, 0, p)
+    return [(r[0], r[1], r[2] + wt / 2 + x / 2 + 0.2, r[3] + wt / 2 + x / 2 + 0.2)] if wt else []
+
+
+def n_in(rs, x, y):
+    return any(abs(x - r[0]) <= r[2] and abs(y - r[1]) <= r[3] for r in rs)
+
+
+def n_axis(p):
+    """A pad's long axis: (the two senses as DIRS indices, half length, rect)."""
+    r = n_rect(p)
+    return ((0, 4), r[2], r) if r[2] >= r[3] else ((2, 6), r[3], r)
+
+
+def n_neck_starts(c, ref, p, w, okw, rects):
+    """Starts for a load connection at a pad narrower than the net: a straight neck at the pad's width along its long
+    axis, as short as lets the full width start (never over 2.0 mm past the pad), then the full width from its end."""
+    out = []
+    if len(pad_layers(p)) != 1:
+        return out
+    li = pad_layers(p)[0]
+    senses, half, r = n_axis(p)
+    pos = (mm(p.GetPosition().x), mm(p.GetPosition().y))
+    for nw in widths(p, w):
+        okn = n_okmap(c, nw)
+        mg = n_pad_margin(c, p, r, nw)
+        for d in senses:
+            nxt = 0.0
+            for s_ in range(1, int((half + 2.0) / G) + 2):
+                x, y = pos[0] + s_ * G * DIRS[d][0], pos[1] + s_ * G * DIRS[d][1]
+                k = K(x, y)
+                past = max(abs(x - r[0]) - r[2], abs(y - r[1]) - r[3])
+                if k < 0 or past > 2.0 + 1e-9:
+                    break
+                v = okn(li, k)
+                if v == 0 or (v == 2 and past > 0 and not n_in(mg, x, y)):
+                    break
+                if past >= 0.1 - 1e-9 and okw(li, k) and past >= nxt - 1e-9:      # the shortest, then 0.5 mm steps: a pocket may not let the full width out
+                    out.append((min(n_rdist(g, x, y) for g in rects) + (100.0 if nxt else 0.0), 2, x, y, (li,), d, 0, w / 2 + 0.5, "neck",
+                                (li, pos, (x, y), nw), f"{ref}.{p.GetNumber()} neck {past:.2f} mm at {nw:.1f}"))
+                    nxt = past + 0.5
+        if out:
+            break
+    return out
+
+
+def n_load_goals(c, side, w, okw):
+    """What a load connection may end on: a load pad where the full width fits, a landing before a narrower load pad,
+    a pour, or a T on a trunk track of the full width."""
+    out = []
+    for v in side:
+        it = items[c][v]
+        if it[0] == "zone":
+            cells_, r = n_goal(c, v, okw)
+            if cells_:
+                out.append(dict(kind="zone", rect=r, cells=cells_))
+        elif it[0] == "pad" and n_is_load(c, it[1], it[2]):
+            p = it[2]
+            cells_, r = n_goal(c, v, okw)
+            if cells_:
+                out.append(dict(kind="pad", rect=r, cells=cells_, pad=p))
+            if widths(p, w)[0] < w - 1e-9 and len(pad_layers(p)) == 1:
+                li, nw = pad_layers(p)[0], widths(p, w)[0]
+                okn = n_okmap(c, nw)
+                senses, half, _ = n_axis(p)
+                mg = n_pad_margin(c, p, r, w)
+                for sense in senses:
+                    d = (sense + 4) % 8          # the path arrives heading for the pad
+                    ux, uy = DIRS[sense]
+                    lo, hi = half + 0.1, half + 2.0
+                    xa, xb = sorted((r[0] + ux * lo, r[0] + ux * hi))
+                    ya, yb = sorted((r[1] + uy * lo, r[1] + uy * hi))
+
+                    def neck(x, y, p=p, li=li, d=d, okn=okn, r=r, nw=nw, ref=it[1], mg=mg):
+                        """The neck from a landing at (x, y) into the pad: (segment, text, length past the pad) or None."""
+                        past = max(abs(x - r[0]) - r[2], abs(y - r[1]) - r[3])
+                        q = None
+                        for s_ in range(0, 26):
+                            px, py = x + s_ * G * DIRS[d][0], y + s_ * G * DIRS[d][1]
+                            inside = p.HitTest(pcbnew.VECTOR2I(MM(px), MM(py)))
+                            v = okn(li, K(px, py))
+                            if v == 0 or (v == 2 and not inside and not n_in(mg, px, py)):
+                                return None
+                            if inside:
+                                if q is not None:
+                                    return ((li, (x, y), (px, py), nw), f"{ref}.{p.GetNumber()} neck {past:.2f} mm at {nw:.1f}", past)
+                                q = (px, py)
+                        return None
+                    out.append(dict(kind="land", rect=r, li=li, d=d, margin=mg, x0=xa - (0.05 + 1e-6) * abs(uy), x1=xb + (0.05 + 1e-6) * abs(uy),
+                                    y0=ya - (0.05 + 1e-6) * abs(ux), y1=yb + (0.05 + 1e-6) * abs(ux), neck=neck))
+        elif it[0] == "trk" and it[4] >= w - 1e-9:
+            li, a, e, wt = it[1], it[2], it[3], it[4]
+            L = math.dist(a, e)
+            ang = math.atan2(e[1] - a[1], e[0] - a[0]) / (math.pi / 4) if L > 1e-6 else 0.5
+            m = max(wt, w / 2) + 0.1
+            if abs(ang - round(ang)) > 0.01 or L < 2 * m:
+                continue
+
+            def clear(q, li=li, it=it):
+                """No T on a via, a pad, or another track's end."""
+                v = pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))
+                return not any((o2[0] == "via" and math.hypot(o2[1] - q[0], o2[2] - q[1]) < 0.3 + w / 2) or
+                               (o2[0] == "pad" and o2[2].IsOnLayer(LAYERS[li]) and o2[2].HitTest(v)) or
+                               (o2[0] == "trk" and o2 is not it and o2[1] == li and min(math.dist(q, o2[2]), math.dist(q, o2[3])) < max(o2[4], w) / 2 + 0.1)
+                               for o2 in items[c])
+            out.append(dict(kind="tee", rect=((a[0] + e[0]) / 2, (a[1] + e[1]) / 2, abs(e[0] - a[0]) / 2, abs(e[1] - a[1]) / 2), li=li, a=a, e=e, L=L,
+                            u=((e[0] - a[0]) / L, (e[1] - a[1]) / L), m=m, perp=(round(ang) + 2) % 4, reach=wt / 2 + w / 2 + 0.25, clear=clear))
+    return out
+
+
+def n_load_starts(c, side, w, okw, rects, mv):
+    """Where a load connection may start: a load pad that takes the full width, a neck out of a narrower one, a via the
+    trunk reaches or one of a three-via group, an end or a T of a full-width track."""
+    its = [items[c][v] for v in side]
+    pads = {id(it[2]): it[1] for it in its if it[0] == "pad"}
+    raw = []
+    for a in n_anchors(c, side, w):
+        if a["kind"] == "via":
+            if a["wt"] >= w - 1e-9 or n_group(c, a["x"], a["y"]) >= 3:
+                raw.append(a)
+        elif a["kind"] == "pad":
+            if n_is_load(c, pads[id(a["pad"])], a["pad"]) and a["top"] >= w - 1e-9:
+                raw.append(a)
+        elif a["wt"] >= w - 1e-9:
+            raw.append(a)
+    out = n_starts(c, raw, w, rects, mv)
+    for it in its:
+        if it[0] == "pad" and n_is_load(c, it[1], it[2]) and widths(it[2], w)[0] < w - 1e-9:
+            out += n_neck_starts(c, it[1], it[2], w, okw, rects)
+    return sorted(out, key=lambda st: st[:2])
+
+
+def n_strap(c, sides, w):
+    """Two load pads within 2.0 mm of each other, one of them narrower than the net (neighbouring pins of a part, the
+    two faces of a card-edge finger): joined at the pad's width, each pad's share of the strap within the 2.0 mm a neck
+    may run."""
+    pairs = []
+    for u in sides[0]:
+        for v in sides[1]:
+            a, e = items[c][u], items[c][v]
+            if a[0] == "pad" and e[0] == "pad" and n_is_load(c, a[1], a[2]) and n_is_load(c, e[1], e[2]):
+                x = min(widths(a[2], w)[0], widths(e[2], w)[0])
+                dist = n_rdist(n_rect(e[2]), mm(a[2].GetPosition().x), mm(a[2].GetPosition().y))
+                if x < w - 1e-9 and dist <= 2.0:
+                    pairs.append((dist, u, v, x))
+    for dist, u, v, x in sorted(pairs)[:NCAND]:
+        a, e = items[c][u], items[c][v]
+        ok = n_okmap(c, x)
+        cells_, r = n_goal(c, v, ok)
+        raw = [q for q in n_anchors(c, {u}, w) if q["kind"] == "pad"]
+        for st in n_starts(c, raw, x, [r]):
+            if cells_ and n_attempt(c, st, cells_, set(), [r], ok, x, n_box(st, [r], 2.5), 20000, n_pad_margin(c, e[2], r, x), False, maxlen=4.0,
+                                    note=lambda L, a=a, e=e, x=x: f"{a[1]}.{a[2].GetNumber()}-{e[1]}.{e[2].GetNumber()} strap {L:.2f} mm at {x:.1f}"):
+                return True
+    return False
+
+
+def n_connect_load(c, i, tree, w):
+    """Join the load piece that holds pad item i to tree at the net's full width: a short strap between neighbouring
+    narrow pads, else from the piece toward the tree, then the reverse."""
+    short = name_of[c].split("/")[-1]
+    sides = (tree_of(c, i), tree)
+    del n_trace[:]
+    if N_LOG:
+        p = items[c][i][2]
+        print(f"  load {items[c][i][1]}.{p.GetNumber()} ({len(sides[0])} items) to tree ({len(tree)} items) at {w:.1f} mm")
+    if n_strap(c, sides, w) or n_strap(c, sides[::-1], w):
+        return True
+    del n_trace[:]
+    okw = n_okmap(c, w)
+    mv = short in MULTI_VIA and w >= 1.0
+    for src, dst in ((0, 1), (1, 0)):
+        goals = n_load_goals(c, sides[dst], w, okw)
+        if not goals:
+            continue
+        for st in n_load_starts(c, sides[src], w, okw, [g_["rect"] for g_ in goals], mv)[:NCAND]:
+            near = sorted(goals, key=lambda g_: n_rdist(g_["rect"], st[2], st[3]))[:4]
+            gc = set().union(*(g_["cells"] for g_ in near if g_["kind"] == "pad"))
+            gz = set().union(*(g_["cells"] for g_ in near if g_["kind"] == "zone"))
+            rects = [g_["rect"] for g_ in near]
+            ex = [m_ for g_ in near if g_["kind"] == "pad" for m_ in n_pad_margin(c, g_["pad"], g_["rect"], w)] + \
+                 [m_ for g_ in near if g_["kind"] == "land" for m_ in g_["margin"]]
+            if n_attempt(c, st, gc, gz, rects, okw, w, n_box(st, rects, 8.0), int(N_NODES * (1 + (st[0] % 100.0) / 5.0)), ex, mv,
+                         tees=[g_ for g_ in near if g_["kind"] == "tee"], lands=[g_ for g_ in near if g_["kind"] == "land"]):
+                return True
+            if n_trace[-1][2][0] < 0.3:
+                break          # it stood at the goal and could not end there: another start changes nothing
+    return n_escape(c, sides, w, okw, mv, n_reason(w))
+
+
+def n_escape(c, sides, w, okw, mv, why):
+    """A narrow load pad the full width cannot reach or leave along its axis (power FET pins boxed in by their own
+    package): the shortest way out at the pad's width to where the full width fits, then the full width. Listed as
+    NARROW with the length that stays narrow."""
+    short = name_of[c].split("/")[-1]
+    for src, dst in ((0, 1), (1, 0)):
+        goals = n_load_goals(c, sides[dst], w, okw)
+        if not goals:
+            continue
+        cand = [(min(n_rdist(g_["rect"], *n_rect(it[2])[:2]) for g_ in goals), v) for v in sides[src] for it in [items[c][v]]
+                if it[0] == "pad" and n_is_load(c, it[1], it[2]) and [x for x in widths(it[2], w) if x < w - 1e-9] and len(pad_layers(it[2])) == 1]
+        for _, v in sorted(cand)[:NCAND]:
+            ref, p = items[c][v][1], items[c][v][2]
+            for nw in [x for x in widths(p, w) if x < w - 1e-9]:
+                okn = n_okmap(c, nw)
+                st = n_starts(c, [a for a in n_anchors(c, {v}, w) if a["kind"] == "pad"], nw, [g_["rect"] for g_ in goals])[0]
+                banned = []
+                for _ in range(3):
+                    S = int(3.0 / G)
+                    out, _, _, _ = n_search(c, st[2:8], set(), set(), [], okn, (-S, -S, S, S), 40000, [], False, vias=False,
+                                            stop=lambda li, x, y, k: okw(li, k) == 1 and not p.HitTest(pcbnew.VECTOR2I(MM(x), MM(y)))
+                                            and all(math.hypot(x - q[0], y - q[1]) > 1.0 for q in banned))
+                    if not out:
+                        break
+                    end = out[-1]
+                    banned.append(end[1:])
+                    d = DIRS.index((round((end[1] - out[-2][1]) / G), round((end[2] - out[-2][2]) / G)))
+                    sa, _, _ = n_plan(c, out, nw, False, okn)
+                    st2 = (0.0, 2, end[1], end[2], (end[0],), d, 0, w / 2 + 0.5, "escape")
+                    near = sorted(goals, key=lambda g_: n_rdist(g_["rect"], end[1], end[2]))[:4]
+                    rects = [g_["rect"] for g_ in near]
+                    ex = [m_ for g_ in near if g_["kind"] == "pad" for m_ in n_pad_margin(c, g_["pad"], g_["rect"], w)] + \
+                         [m_ for g_ in near if g_["kind"] == "land" for m_ in g_["margin"]]
+                    path, nodes, closest, fin = n_search(c, st2[2:8], set().union(*(g_["cells"] for g_ in near if g_["kind"] == "pad")),
+                                                         set().union(*(g_["cells"] for g_ in near if g_["kind"] == "zone")), rects, okw, n_box(st2, rects, 8.0),
+                                                         int(N_NODES * (1 + min(n_rdist(r, end[1], end[2]) for r in rects) / 5.0)), ex, mv,
+                                                         tees=[g_ for g_ in near if g_["kind"] == "tee"], lands=[g_ for g_ in near if g_["kind"] == "land"])
+                    bad = "no path"
+                    if path:
+                        sb, vb, thin = n_plan(c, path, w, mv, okw, None, fin)
+                        bad = n_check(c, sa + sb, vb)
+                        if bad is None:
+                            n_commit(c, sa + sb, vb, thin)
+                            if fin and fin[0] == "land":
+                                necks.append(f"{short} {fin[2]}")
+                            narrows.append(f"{short} {ref}.{p.GetNumber()} {nw:.1f} mm for {sum(math.dist(g_[1], g_[2]) for g_ in sa):.2f} mm then {w:.1f} mm, {why}")
+                    if N_LOG:
+                        print(f"    escape {ref}.{p.GetNumber()} to ({end[1]:.2f},{end[2]:.2f}) at {nw:.1f}, then w{w:.1f}: {bad or 'laid'}")
+                    if path and bad is None:
+                        return True
+    return False
+
+
+def n_reason(w):
+    """Why the full width did not get through, from the searches just made."""
+    tried = [t for t in n_trace if not t[0] and t[2][0] < 1e8]
+    if n_trace and all(not t[0] and t[2][0] >= 1e8 for t in n_trace):
+        return f"a {w:.1f} mm track clears the neighbours at none of the starts"
+    if not n_trace:
+        return f"nothing on either piece starts or ends a {w:.1f} mm track"
+    if not tried:
+        return "every path found broke a joint rule: " + "; ".join(sorted({t[3] for t in n_trace if t[3]}))
+    t = min(tried, key=lambda t_: t_[2][0])
+    return (f"{len(tried)} searches at {w:.1f} mm, " + ("window searched out" if all(t_[1] >= 0 for t_ in tried) else "budget spent")
+            + f", nearest approach L{t[2][1] + 1} ({t[2][2]:.2f},{t[2][3]:.2f}), {t[2][0] / N_HW:.1f} mm short")
+
+
+def n_route_group(n, c, w, idxs):
+    """A net stage's order: the load pieces first, nearest first from the biggest load pad, so the trunk stands before
+    any tap; then the taps. A plane net (feeds) has no trunk: its pads drop to the pour."""
+    global done
+    if len(idxs) < 2 and n not in PLANES:
+        return
+    plane = n in PLANES
+    area = {i: items[c][i][2].GetBoundingBox().GetArea() for i in idxs}
+    load = set() if plane else {i for i in idxs if n_load_piece(c, tree_of(c, i))}
+    first = sorted(idxs, key=lambda i: (i not in load or not n_is_load(c, items[c][i][1], items[c][i][2]), -area[i]))[0]
+    root = first
+    if plane:
+        vias = [i for i, it in enumerate(items[c]) if it[0] == "via" and on_plane(n, it[1], it[2])]
+        root = vias[0] if vias else root
+
+    def far(i):
+        return math.dist((mm(items[c][i][2].GetPosition().x), mm(items[c][i][2].GetPosition().y)),
+                         (mm(items[c][first][2].GetPosition().x), mm(items[c][first][2].GetPosition().y)))
+    for i in sorted(idxs, key=lambda i: (i not in load, far(i))):
+        tree = tree_of(c, root)
+        if i in tree:
+            continue
+        name = f"{n.split('/')[-1]} {items[c][i][1]}.{items[c][i][2].GetNumber()}"
+        if i in load and n_connect_load(c, i, tree, w):
+            done += 1
+            continue
+        why = n_reason(w) if i in load else None
+        x = n_connect(c, i, tree, w)
+        if x:
+            done += 1
+            if why and x < w - 1e-9:
+                narrows.append(f"{name} {x:.1f} mm, {why}")
+        else:
+            failed.append(name)
+
+
+def n_connect(c, i, tree, w):
+    """Join the piece that holds pad item i to tree, at the widest width the two pieces' ends take (a tap, or a load
+    connection the full width could not make). Returns the width laid, or False."""
+    n = name_of[c]
+    short = n.split("/")[-1]
+    sides = (tree, tree_of(c, i))
+    raw = [n_anchors(c, s_, w) for s_ in sides]
+    goals = [[v for v in s_ if items[c][v][0] in ("pad", "zone")] for s_ in sides]
+
+    def gtop(v):
+        return widths(items[c][v][2], w)[0] if items[c][v][0] == "pad" else w
+
+    def natural(src, dst):
+        return min(max((a["top"] for a in raw[src]), default=0.0), max((gtop(v) for v in goals[dst]), default=0.0))
+    wn = max(natural(0, 1), natural(1, 0))
+    if N_LOG:
+        p = items[c][i][2]
+        print(f"  connect {items[c][i][1]}.{p.GetNumber()} ({len(sides[1])} items) to tree ({len(tree)} items) at {wn:.1f} mm")
+    if wn <= 0:
+        return False
+
+    if n in PLANES:
+        # a plane net's piece first tries the short drop to its pour from its own pads, vias and track ends
+        for a in [a_ for a_ in raw[1] if a_["kind"] != "tee"][:NCAND]:
+            x = min(w, a["top"])
+            st = n_starts(c, [a], x, [(a["x"], a["y"], 0.0, 0.0)])[0]
+            S = int(3.0 / G)
+            if n_attempt(c, st, set(), set(), [], n_okmap(c, x), x, (-S, -S, S, S), 40000, [], False, plane=n):
+                return x
+    # the widest width first; then the widths the smaller pads of the two pieces take, and the fine-pitch steps
+    # (widths()) below a small pad's own; never 0.2 mm unless that is all the ends take
+    tops = {a["top"] for r_ in raw for a in r_} | {gtop(v) for g_ in goals for v in g_}
+    for x in [wn] + sorted({t for t in tops | {0.4, 0.3} if 0.3 - 1e-9 <= t < wn - 1e-9 and (t in tops or wn < 0.9)}, reverse=True):
+        ok = n_okmap(c, x)
+        mv = short in MULTI_VIA and x >= 1.0
+        for src, dst in ((0, 1), (1, 0)):
+            gl = [(v,) + n_goal(c, v, ok) for v in goals[dst] if gtop(v) >= x - 1e-9]
+            gl = [g_ for g_ in gl if g_[1]]
+            if not gl:
+                continue
+            for st in n_starts(c, raw[src], x, [g_[2] for g_ in gl], mv)[:NCAND]:
+                near = sorted(gl, key=lambda g_: n_rdist(g_[2], st[2], st[3]))[:3]
+                gc = set().union(*(g_[1] for g_ in near if items[c][g_[0]][0] == "pad"))
+                gz = set().union(*(g_[1] for g_ in near if items[c][g_[0]][0] == "zone"))
+                rects = [g_[2] for g_ in near]
+                ex = [m_ for v, _, r in near if items[c][v][0] == "pad" for m_ in n_pad_margin(c, items[c][v][2], r, x)]
+                if n_attempt(c, st, gc, gz, rects, ok, x, n_box(st, rects), int(N_NODES * (1 + st[0] / 5.0)), ex, mv):
+                    return x
+    return False
+
+
+
+
+def n_reserve():
+    """A pour net that another net stage routes (VBUSP in feeds) keeps, through this stage, the via site of each pad that
+    has no way to its pour yet: the drop is searched now and held in the obstacle map only, so this stage's tracks
+    do not build over the one spot a pad can reach its plane from (U1.3 under a VSOLAR lane on L3)."""
+    for other, table in STAGE_NETS.items():
+        for n in [k for k in pads_by_net if other != STAGE and k.split("/")[-1] in table and k in L5 and k.split("/")[-1] not in STAGE_NETS[STAGE]]:
+            c, w = ncode(n), table[n.split("/")[-1]]
+            vias = [i for i, it in enumerate(items[c]) if it[0] == "via" and on_plane(n, it[1], it[2])]
+            tree = tree_of(c, vias[0]) if vias else set()
+            for i, it in enumerate(items[c]):
+                if it[0] != "pad" or i in tree or len(pad_layers(it[2])) != 1:
+                    continue
+                x = min(w, widths(it[2], w)[0])
+                S = int(3.0 / G)
+                for st in n_starts(c, [a for a in n_anchors(c, {i}, w) if a["kind"] == "pad"], x, [(0.0, 0.0, 0.0, 0.0)]):
+                    path, _, _, _ = n_search(c, st[2:8], set(), set(), [], n_okmap(c, x), (-S, -S, S, S), 40000, [], False, plane=n)
+                    if path:
+                        segs, vias_, _ = n_plan(c, path, x, False, n_okmap(c, x))
+                        for li, a, e, w_ in segs:
+                            paint_track(li, c, a, e, w_)
+                        for vx, vy in vias_ + [(path[-1][1], path[-1][2])]:
+                            paint_via(c, vx, vy)
+
+
+if STAGE in STAGE_NETS:
+    n_reserve()
 if os.environ.get("MAZE_MAP"):           # debug: ASCII centreline map around REF.PAD on F.Cu
     ref, num = os.environ["MAZE_MAP"].split(".")
     p = next(q for q in b.FindFootprintByReference(ref).Pads() if q.GetNumber() == num)
@@ -857,8 +1860,8 @@ for ref, target, opt in STEPS:           # GND straps first, where no reference 
         straps += strap(ref, target)
 hot = {ref for ref, target, opt in STEPS if opt.get("gnd") and any(k in opt.get("rule", "").lower() for k in HOT)}
 for n in nets:
-    if n.startswith("unconnected") or n not in PLANES:
-        continue
+    if n.startswith("unconnected") or n not in PLANES or STAGE in STAGE_NETS:
+        continue                            # a net stage drops a plane net's pads to the pour in n_connect, from an exact anchor
     c = ncode(n)
     w = 0.4 if n == "GND" else WIDE.get(n, 0.3)
     for ref, p in sorted(pads_by_net.get(n, []), key=lambda rp: rp[0][0] != "C"):     # capacitors first: the shared plane via lands at the capacitor
@@ -916,7 +1919,8 @@ def route_group(n, c, w, idxs):
 
 ONLY = os.environ.get("MAZE_ONLY")        # debug: route only the nets whose name holds this text
 # signals first, on 0.2 mm; the wide joins of plane-net pads that stand off their pour go last, around them
-for n in sorted(nets, key=lambda n_: (n_ in PLANES, n_.split("/")[-1] in WIDE, n_)):
+for n in (sorted(nets, key=lambda n_: (n_ in PLANES, list(STAGE_NETS[STAGE]).index(n_.split("/")[-1]), n_)) if STAGE in STAGE_NETS
+          else sorted(nets, key=lambda n_: (n_ in PLANES, n_.split("/")[-1] in WIDE, n_))):
     if n == "GND" or n.startswith("unconnected") or (ONLY and ONLY not in n):
         continue
     # a net that leaves the stage is joined among its in-stage pads here and finished with its own stage
@@ -937,12 +1941,16 @@ for n in sorted(nets, key=lambda n_: (n_ in PLANES, n_.split("/")[-1] in WIDE, n
     else:
         groups = [allidx]
     for idxs in groups:
-        route_group(n, c, w, idxs)
+        (n_route_group if STAGE in STAGE_NETS else route_group)(n, c, w, idxs)
 
 
 print(f"stage {STAGE}: {done} connections routed, {straps} GND straps, {len(failed)} failed, {len(necks)} neck-downs: {' '.join(necks)}")
 for f_ in failed:
     print("FAIL", f_)
+for f_ in thin_changes:
+    print("THIN", f_)
+for f_ in narrows:
+    print("NARROW", f_)
 if not DRY:
     for it in new_items:
         b.Add(it)

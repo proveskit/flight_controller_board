@@ -274,6 +274,12 @@ if "--require" in sys.argv:
             pieces = len({find(i) for i, (k_, _) in enumerate(its) if k_ == "pad"})
             if pieces > 1:
                 open_nets.append(f"{want} ({pieces} pieces)")
+                groups = {}
+                for i, (k_, o_) in enumerate(its):
+                    if k_ == "pad":
+                        groups.setdefault(find(i), []).append(f"{o_.GetParentFootprint().GetReference()}.{o_.GetNumber()}")
+                for g_ in sorted(groups.values(), key=len)[:-1]:
+                    print(f"  {want}: apart from the main piece: {' '.join(g_[:12])}")
     print(f"required nets: {len(open_nets)} not whole" + (": " + ", ".join(open_nets) if open_nets else ""))
 print(f"angle gate: {len(bad_angle)} segments off 45-degree multiples, {len(acute)} acute or right-angle joints")
 for x in bad_angle[:20] + acute[:20]:
