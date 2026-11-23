@@ -34,12 +34,7 @@ VIA_WAIVER = {
 }
 # Bus nets the mcubus stage does not route yet: net -> why. bus_report.py lists them as left open and does not fail on
 # them. A bus is routed whole or left whole.
-_RADIO = ("not drawn yet. SPI0 is (recipes.spi0_bus) and keeps their ways free: L3 lanes at y 168.05, 169.2 and 169.6 out of "
-          "the MCU's south-west corner, the via sites (147.3, 160.75), (147.3, 166.05) and (147.3, 167.35) between BM and "
-          "PAYLOAD_BATT, the L3 lane at y 160.85 west of BM. Not solved: RF1_IO1 and RF1_RST have their module pins east of "
-          "MISO's and must reach them from the north or on the top layer (RF1_RST leaves the MCU at pin 2, north of the "
-          "crystals), RF_CE goes to the module's north row, and RF1_IO0's branch to TP8 runs 50 mm north through the charger")
-LEFT_OPEN = {n_: _RADIO for n_ in BUSES["RADIO"]["nets"]}
+LEFT_OPEN = {}
 FAN = "U18"      # the part the buses fan out from: its pin order sets the routing order (maze_route.n_river)
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
 PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper is closer than this

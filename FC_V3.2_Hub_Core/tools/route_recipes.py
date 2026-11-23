@@ -4,6 +4,8 @@ KiCad python: route_recipes.py <board.kicad_pcb> [--late]
 --late lays the copper a tile names copper_late= and nothing else: buses drawn across the trunks of the pack, output
 and feed stages, laid once those stand (route.sh, before the first signal stage). Nothing is removed, and an item
 that is on the board already is not laid again.
+--late also moves the test points of tiles.LATE_MOVE to the pin they probe (a courtyard that then overlaps another
+part's is a drawing error).
 Each item is in the frame of the part its pad names, so it lands wherever the tile placer put and turned that part.
 Tracks and vias are locked; zones are named recipe:<tile>. Rerunning replaces them (anything locked or named
 recipe:* is removed first). Every polyline is checked to be H, V or 45 degrees, and every track is checked to
@@ -34,6 +36,26 @@ for z in removed:
 fps = {f.GetReference(): f for f in b.GetFootprints()}
 bad, n_trk, n_via, n_zone = [], 0, 0, 0
 have = {(t.GetNetname(), t.GetClass(), t.GetLayer(), t.GetStart().x, t.GetStart().y, t.GetEnd().x, t.GetEnd().y) for t in b.GetTracks() if t.IsLocked()}
+
+
+def court(f):
+    bb = f.GetCourtyard(pcbnew.B_CrtYd if f.IsFlipped() else pcbnew.F_CrtYd).BBox()
+    return bb.GetLeft(), bb.GetTop(), bb.GetRight(), bb.GetBottom()
+
+
+n_moved = 0
+for ref, (u, at) in (T.LATE_MOVE if LATE else {}).items():
+    f, a = fps[ref], fps[u]
+    x, y = rot(at[0], at[1], int(round(a.GetOrientationDegrees())) % 360)
+    to = pcbnew.VECTOR2I(MM(round(mm(a.GetPosition().x) + x, 4)), MM(round(mm(a.GetPosition().y) + y, 4)))
+    if f.GetPosition() != to:
+        f.SetPosition(to)
+        n_moved += 1
+    c = court(f)
+    for o in b.GetFootprints():
+        q = court(o)
+        if o is not f and o.GetReference() != ref and o.IsFlipped() == f.IsFlipped() and c[0] < q[2] and q[0] < c[2] and c[1] < q[3] and q[1] < c[3]:
+            bad.append(f"{ref} moved to ({mm(to.x):.3f}, {mm(to.y):.3f}) overlaps the courtyard of {o.GetReference()}")
 
 
 def frame(spec):
@@ -133,6 +155,8 @@ for t in b.GetTracks():
                 bad.append(f"{t.GetNetname()} copper at ({mm(q.x):.2f}, {mm(q.y):.2f}) lands on {p.GetParentFootprint().GetReference()}.{p.GetNumber()} ({pn})")
 pcbnew.ZONE_FILLER(b).Fill([z for z in b.Zones() if not z.GetIsRuleArea()])
 b.Save(PCB)
+if LATE and T.LATE_MOVE:
+    print(f"late moves: {n_moved} of {len(T.LATE_MOVE)} moved now ({', '.join(sorted(T.LATE_MOVE))})")
 print(f"reference copper{', late pass' if LATE else ''}: {n_trk} segments, {n_via} vias, {n_zone} zones, all locked; {len(bad)} drawing errors")
 for x in bad:
     print("FAIL", x)

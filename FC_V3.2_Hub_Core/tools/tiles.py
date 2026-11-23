@@ -87,7 +87,7 @@ TILES = [
                                  c_1011="C71", c_vbat="C2", c_nrst="C94", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
                                  c_usb="C78", c_75="C74", c_100="C76", c_100b="C75", far=R.psram_landing("U5")),
                  [("R1", "U18.14", {})],
-                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18"),
+                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18") + R.radio_control("U18"),
                  source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
@@ -318,6 +318,14 @@ TILES.append(dict(name="ntc_bt11", subsystem="Solar charger", anchor="TH1", over
 FIXED = {"J40", "J41", "J42", "J43", "J1", "J2", "J6", "J9", "J11", "J13", "J21", "J24", "J8", "J29", "J30", "J15",
          "J12", "U13", "J16", "J18", "J4", "TP2", "TP5", "TP6", "TP8", "BT11", "BT12", "BT13", "BT14",
          "H1", "H2", "H3", "H4", "RF1", "RF2", "BT1"}
+
+# Test points that leave their strip for the pin they probe: ref -> (part, (x, y) of the pad in that part's frame at
+# rotation 0). route_recipes.py --late moves them, with the late copper: the power, pack, output and feed stages are
+# routed with the test point in its strip, so their copper is what it was (a trial with TP8 placed in the radio tile
+# from the start re-routed VSOLAR, DEPLOY1 and F1_PWR at the charger and left two ground drops of J41 open). TP8
+# (RF1_IO0, the LR1121's BUSY) stands between the keep columns of R110 and MOSI, 3.4 mm south of the module's pin 14
+# and 2 mm outside the module: its branch is 1.6 mm (recipes.radio_control), not 50 mm through the charger.
+LATE_MOVE = {"TP8": ("U13", (-1.965, -13.22))}
 
 # Parts a person plugs, inserts or pulls by hand after assembly. ring: clear mm around the part's outline, so a
 # plug, a latch, a shunt or fingers fit. mouth: the side the plug or cell goes in, as a unit vector in the

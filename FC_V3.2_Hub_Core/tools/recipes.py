@@ -856,6 +856,53 @@ def spi0_bus(u):
     ]
 
 
+def radio_control(u):
+    """The radio module's control lines from the MCU (frame of u at rotation 0), drawn whole and laid late like SPI0
+    (tiles copper_late=). Two ways across the trunks west of the MCU:
+      - RF_CE (pin 26) and RF1_RST (pin 2) go north on L3 under the west pad row (x 153.9 and 154.9 on the board), cross
+        BM where it runs north-south on 1.6 and 3.1 mm of top layer (over solid L2; RST's hop passes over RF_CE's
+        lane), and run west on L3 at y 145.6 and 148.6 under Dir_Chrg_In and the module. RF_CE ends on a via in its
+        own pad (pin 5, like the module's ground pins: filled and capped), RST on a via beside its pull-up's pad.
+      - RF1_IO0 (pin 34) and RF1_IO1 (pin 35) take the two L3 lanes south of MOSI out of the MCU's corner to the via
+        sites (147.3, 166.05) and (147.3, 167.35), pass under BM on 3.3 and 2.0 mm of B.Cu to vias west of it, run north
+        on L3 between SPI0's vias and BM and end on vias beside their pull-downs, outside the module's courtyard.
+        IO0 passes south of the RST and IO1 landings and north of the MISO and MOSI ones.
+    The test point TP8 stands beside IO0's landing (tiles.LATE_MOVE): its branch is 1.6 mm of top layer.
+    Vias pad to pad: 4 on each line (buses.py: 4). The top layer carries the two hops, 0.85 mm at each landing and the
+    branch; nothing inside the module's courtyard but the via in pin 5. Left free: the L3 lane at x 154.5 between the
+    two northern lanes, the lane at y 168.05 with the via site (147.3, 160.75)."""
+    return [
+        # RF_CE
+        ("trk", f"{u}.26", [(-6, 6.375), (-6.85, 6.375), (-8.35, 4.875), (-8.35, -8.55)], 0.15, "L3"),
+        ("trk", f"{u}.26", [(-8.35, -8.55), (-8.35, -14.75)], 0.2, "L3"),
+        ("trk", f"{u}.26", [(-8.35, -14.75), (-9.9, -14.75)], 0.2),
+        ("trk", f"{u}.26", [(-9.9, -14.75), (-10.3, -15.15), (-26.6, -15.15), (-36.755, -25.305), (-36.755, -26.305)], 0.2, "L3"),
+        ("via", f"{u}.26", (-8.35, -14.75)), ("via", f"{u}.26", (-9.9, -14.75)), ("via", f"{u}.26", (-36.755, -26.305)),
+        # RF1_RST
+        ("trk", f"{u}.2", [(-6.375, -5.5), (-7.35, -6.475), (-7.35, -8.55)], 0.15, "L3"),
+        ("trk", f"{u}.2", [(-7.35, -8.55), (-7.35, -13.55)], 0.2, "L3"),
+        ("trk", f"{u}.2", [(-7.35, -13.55), (-8.75, -12.15), (-9.85, -12.15)], 0.2),
+        ("trk", f"{u}.2", [(-9.85, -12.15), (-16.315, -12.15), (-24.115, -4.35)], 0.2, "L3"),
+        ("trk", f"{u}.2", [(-24.115, -4.35), (-24.965, -4.35)], 0.2),
+        ("via", f"{u}.2", (-7.35, -13.55)), ("via", f"{u}.2", (-9.85, -12.15)), ("via", f"{u}.2", (-24.115, -4.35)),
+        # RF1_IO0
+        ("trk", f"{u}.34", [(-2, 6.375), (-2, 7.8), (-2.65, 8.45), (-8.55, 8.45)], 0.15, "L3"),
+        ("trk", f"{u}.34", [(-8.55, 8.45), (-12.666, 8.45), (-14.25, 6.866), (-14.25, 6), (-14.95, 5.3)], 0.2, "L3"),
+        ("trk", f"{u}.34", [(-14.95, 5.3), (-16.25, 4), (-17.75, 4)], 0.2, "B"),
+        ("trk", f"{u}.34", [(-17.75, 4), (-17.5, 3.75), (-17.5, 0.25), (-21.1, -3.35), (-25.25, -3.35), (-26.75, -4.85), (-35.405, -4.85), (-35.905, -4.35)], 0.2, "L3"),
+        ("trk", f"{u}.34", [(-35.905, -4.35), (-36.755, -4.35)], 0.2),
+        ("trk", f"{u}.34", [(-35.905, -4.35), (-34.79, -3.235)], 0.2),
+        ("via", f"{u}.34", (-14.95, 5.3)), ("via", f"{u}.34", (-17.75, 4)), ("via", f"{u}.34", (-35.905, -4.35)),
+        # RF1_IO1
+        ("trk", f"{u}.35", [(-1.5, 5.375), (-1.5, 8.2)], 0.15, "L3"),
+        ("trk", f"{u}.35", [(-1.5, 8.2), (-2.15, 8.85), (-12.85, 8.85), (-14.95, 6.75), (-14.95, 6.6)], 0.2, "L3"),
+        ("trk", f"{u}.35", [(-14.95, 6.6), (-16.35, 5.2)], 0.2, "B"),
+        ("trk", f"{u}.35", [(-16.35, 5.2), (-16.9, 4.65), (-16.9, -1.065), (-20.185, -4.35)], 0.2, "L3"),
+        ("trk", f"{u}.35", [(-20.185, -4.35), (-21.035, -4.35)], 0.2),
+        ("via", f"{u}.35", (-14.95, 6.6)), ("via", f"{u}.35", (-16.35, 5.2)), ("via", f"{u}.35", (-20.185, -4.35)),
+    ]
+
+
 def watchdog_tlv1704(u, ser7=None, ser10=None, keep=()):
     """External watchdog on a TLV1704 in TSSOP-14 (TLV170x 11.1-11.2 p15: input networks at the pins, short leads), drawn
     whole: every part of the sheet at a fixed place and every net of the tile as locked copper. The arrangement follows
