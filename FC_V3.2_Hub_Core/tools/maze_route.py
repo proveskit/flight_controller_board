@@ -35,6 +35,9 @@ import os
 import re
 import sys
 import time
+import ctypes
+import itertools
+import weakref
 from array import array
 
 import pcbnew
@@ -216,6 +219,26 @@ N_WINDOW = {"Dir_Chrg_In": 18.0}
 N_SIG_WINDOW = 6.0   # the same for a signal stage's joins
 DIRS = [(1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1)]
 
+# MAZE_TIMING=1 prints where the stage's wall time went: board load, map set-up, the searches, fill and save
+_TIMING = bool(os.environ.get("MAZE_TIMING"))
+_T = {"start": time.perf_counter()}
+_CALLS = {}
+
+
+def _timed(name, fn):
+    if not _TIMING:
+        return fn
+
+    def run(*a, **k):
+        t = time.perf_counter()
+        try:
+            return fn(*a, **k)
+        finally:
+            _T[name] = _T.get(name, 0.0) + time.perf_counter() - t
+            _CALLS[name] = _CALLS.get(name, 0) + 1
+    return run
+
+
 PCB, STAGE = sys.argv[1], sys.argv[2]
 N_SIG = STAGE in STAGE_NETS and STAGE not in N_LOCKED
 if N_SIG:
@@ -231,6 +254,28 @@ def n_tables():
     return [STAGE_NETS[s_] for s_ in N_LOCKED] if STAGE in N_LOCKED else list(STAGE_NETS.values())
 DRY = "--dry" in sys.argv
 b = pcbnew.LoadBoard(PCB)
+_T["loaded"] = time.perf_counter()
+# The net stages' A* (n_search) runs in Rust (tools/maze_rs, built by build_maze_rs.sh): the same board as the Python
+# search, bit for bit (same board hash on all nine stages, and no search of outputs, drops or mcubus differs in compare
+# mode). Rust is the default when the library is built; without it the Python search runs. MAZE_RUST=0 keeps the
+# Python search, 1 insists on Rust, 2 runs both on every search and names any difference.
+MAZE_RUST = os.environ.get("MAZE_RUST", "")
+_RS = None
+if STAGE in STAGE_NETS:
+    if MAZE_RUST != "0":
+        import maze_rs_glue as RS  # noqa: E402
+        try:
+            _RS = RS.load()
+        except RuntimeError as e_:
+            print("FAIL", e_)
+            sys.exit(1)
+        if _RS is None and MAZE_RUST:
+            print("FAIL MAZE_RUST=%s but %s is not built: run tools/build_maze_rs.sh" % (MAZE_RUST, RS.LIB))
+            sys.exit(1)
+        if _RS is not None:
+            assert _RS.mz_slot_nets(0, None, 0) == 0      # SLOT_NETS[0], the empty set
+    print("n_search: %s" % ("Python (MAZE_RUST=0)" if MAZE_RUST == "0" else "Python (maze_rs is not built: tools/build_maze_rs.sh)" if _RS is None
+                            else "Rust and Python compared" if MAZE_RUST == "2" else "Rust"))
 # the board's items in a fixed order, not the order KiCad saved them in (that order changes from save to save and decided
 # equal-cost choices: two from-scratch builds gave different copper)
 FPS = sorted(b.GetFootprints(), key=lambda f_: f_.GetReference())
@@ -573,6 +618,9 @@ def slot_barrel(i):
                         if ns not in _slot_id:
                             _slot_id[ns] = len(SLOT_NETS)
                             SLOT_NETS.append(ns)
+                            if _RS is not None:
+                                _nets = array("i", sorted(ns))
+                                assert _RS.mz_slot_nets(len(SLOT_NETS) - 1, _nets.buffer_info()[0], len(_nets)) == 0
                         SLOTS[li][k] = _slot_id[ns]
 
 
@@ -674,6 +722,7 @@ def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=15000
     return None
 
 
+search = _timed("search", search)
 new_items = []
 
 
@@ -1431,6 +1480,19 @@ def n_rdist(r, x, y):
     return math.hypot(max(abs(x - r[0]) - r[2], 0.0), max(abs(y - r[1]) - r[3], 0.0))
 
 
+def _rs_maps():
+    """Hand maze_rs the obstacle maps as they stand (addresses only: the arrays stay here)."""
+    m = RS.Maps(X0, Y0, R, G, NX, NY)
+    for li in range(len(LAYERS)):
+        m.cl[li], m.cu[li], m.tk[li] = RS.addr(cl[li]), RS.addr(cu[li]), RS.addr(tk[li])
+        m.padf[li], m.ovr[li] = RS.addr(padf[li]), RS.addr(ovr[li])
+        m.slots[li] = RS.addr(SLOTS[li]) if SLOTS else None
+        m.nogo[li] = RS.addr(nogo[li]) if nogo[li] is not None else None
+    m.l5keep = RS.addr(l5keep) if l5keep is not None else None
+    m.pow = RS.LIBM_POW
+    _RS.mz_set_maps(ctypes.byref(m))
+
+
 def n_okmap(c, w):
     """ok(li, cell) for a track of width w centred on a map cell: 0 blocked, 1 free, 2 free but on or beside a track
     of its own net. Cached per cell (the map does not change while one connection is searched); the edge samples sit
@@ -1469,7 +1531,25 @@ def n_okmap(c, w):
                         v = 2
             cache[li][k] = v
         return v
-    return ok
+    if _RS is None or not SLOTS:
+        return ok
+    _rs_maps()
+    _offs = array("i", offs)
+    h = _RS.mz_okmap_new(c, _offs.buffer_info()[0], len(_offs), sum(1 << e for e in ex))
+    if MAZE_RUST == "2":
+        ok._rs = h
+        weakref.finalize(ok, _RS.mz_okmap_free, h)
+        return ok
+    mz_ok = _RS.mz_ok
+
+    def ok_rs(li, k):
+        v = mz_ok(h, li, k)
+        if v < 0:
+            raise IndexError("ok(%d, %d) off the map" % (li, k))
+        return v
+    ok_rs._rs = h
+    weakref.finalize(ok_rs, _RS.mz_okmap_free, h)
+    return ok_rs
 
 
 def n_attached(c, x, y, pad=None):
@@ -1568,8 +1648,25 @@ def n_starts(c, raw, x, rects, mv=False):
     return sorted(out)
 
 
-def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None, tees=(), lands=(), stop=None, vias=True, ban=(), lay=(0, 1, 2), lcost=LCOST,
-             maxvia=None):
+def n_path(chain, ax, ay):
+    """The lattice points [(li, x, y)] a chain of search states (li, i, j, d, term) runs through."""
+    pts = [(chain[0][0], ax + chain[0][1] * G, ay + chain[0][2] * G)]
+    for a, e in zip(chain, chain[1:]):
+        if e[4] & 3 == 3:
+            continue
+        if (a[1], a[2]) == (e[1], e[2]):
+            pts.append((e[0], ax + e[1] * G, ay + e[2] * G))
+            continue
+        m = max(abs(e[1] - a[1]), abs(e[2] - a[2]))
+        di, dj = (e[1] - a[1]) // m, (e[2] - a[2]) // m
+        if a[0] != e[0]:          # a three-via change: the new layer starts at the first via
+            pts.append((e[0], ax + a[1] * G, ay + a[2] * G))
+        pts += [(e[0], ax + (a[1] + s_ * di) * G, ay + (a[2] + s_ * dj) * G) for s_ in range(1, m + 1)]
+    return pts
+
+
+def n_search_py(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None, tees=(), lands=(), stop=None, vias=True, ban=(), lay=(0, 1, 2), lcost=LCOST,
+                maxvia=None):
     """A* from an anchor on the lattice (ax + i*G, ay + j*G) to a pad cell of gc, a pour cell of gz or, plane given, a
     spot where a via reaches that pour. Only inside a pad may a path end short of a complete run: anywhere else a
     segment under 0.15 mm is the near-end joint the angle gate rejects. Returns (path [(li, x, y)], nodes, closest):
@@ -1695,19 +1792,7 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
                 chain.append(s)
                 s = prev[s]
             chain.reverse()
-            pts = [(chain[0][0], ax + chain[0][1] * G, ay + chain[0][2] * G)]
-            for a, e in zip(chain, chain[1:]):
-                if e[4] & 3 == 3:
-                    continue
-                if (a[1], a[2]) == (e[1], e[2]):
-                    pts.append((e[0], ax + e[1] * G, ay + e[2] * G))
-                    continue
-                m = max(abs(e[1] - a[1]), abs(e[2] - a[2]))
-                di, dj = (e[1] - a[1]) // m, (e[2] - a[2]) // m
-                if a[0] != e[0]:          # a three-via change: the new layer starts at the first via
-                    pts.append((e[0], ax + a[1] * G, ay + a[2] * G))
-                pts += [(e[0], ax + (a[1] + s_ * di) * G, ay + (a[2] + s_ * dj) * G) for s_ in range(1, m + 1)]
-            return pts, n, closest, fin
+            return n_path(chain, ax, ay), n, closest, fin
         if term in (1, 3):
             continue
         if f - g < closest[0]:
@@ -1775,6 +1860,136 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
                                 heapq.heappush(q, (ng + h(ax + t[1] * G, ay + t[2] * G), cnt, t, s))
                             break
     return None, n, closest, None
+
+
+def n_search_rs(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None, tees=(), lands=(), stop=None, vias=True, ban=(), lay=(0, 1, 2), lcost=LCOST,
+                maxvia=None):
+    """n_search in Rust (maze_rs): the same arguments, the same result. The maps are read in place; what needs pcbnew
+    or Python's own caches (the stop predicate, the L5 leg rule, a pour's fill, a tee's clearance, a land's neck) is
+    called back. A via spot held for the net is told by lattice index, so Python's round() decides it."""
+    ax, ay, layers0, d0, force, exr = st
+    _rs_maps()
+    q = RS.Search()
+    q.ok, q.c, q.gndc, q.ex = ok._rs, c, GNDC, sum(1 << e for e in N_EXEMPT.get(c, ()))
+    q.ax, q.ay, q.d0, q.force, q.mv, q.exr = ax, ay, d0, int(force), bool(mv), exr
+    q.bx[:] = box
+    q.max_nodes = max_nodes
+    q.maxvia = -1 if maxvia is None else maxvia
+    keep = []
+
+    def ints(vals):
+        a = array("i", vals)
+        keep.append(a)
+        return a.buffer_info()[0], len(a)
+
+    def doubles(rows, width):
+        a = array("d", itertools.chain.from_iterable(r[:width] for r in rows))
+        keep.append(a)
+        return a.buffer_info()[0], len(a) // width
+    q.layers0, q.n_layers0 = ints(layers0)
+    q.lay, q.n_lay = ints(lay)
+    q.gc, n_ = ints(itertools.chain.from_iterable(gc))
+    q.n_gc = n_ // 2
+    q.gz, n_ = ints(itertools.chain.from_iterable(gz))
+    q.n_gz = n_ // 2
+    q.rects, q.n_rects = doubles(rects, 4)
+    q.ex_rects, q.n_ex_rects = doubles(ex_rects, 4)
+    q.ban, q.n_ban = doubles(ban, 2)
+    q.lcost[:] = lcost
+    tt = (RS.Tee * len(tees))()
+    for o, t in zip(tt, tees):
+        o.li, o.perp, o.reach, o.m, o.len = t["li"], t["perp"], t["reach"], t["m"], t["L"]
+        o.a[:], o.e[:], o.u[:] = t["a"], t["e"], t["u"]
+    ll = (RS.Land * len(lands))()
+    for o, ld in zip(ll, lands):
+        o.li, o.d, o.x0, o.x1, o.y0, o.y1 = ld["li"], ld["d"], ld["x0"], ld["x1"], ld["y0"], ld["y1"]
+    q.tees, q.n_tees, q.lands, q.n_lands = ctypes.addressof(tt), len(tees), ctypes.addressof(ll), len(lands)
+    q.holes, q.n_holes = doubles(((hx, hy, hr, hc, hc == c and (c, round(hx, 3), round(hy, 3)) in HELD, gx, gy)
+                                  for (gx, gy), lst in holes.items() for hx, hy, hr, hc in lst), 7)
+    q.bars, q.n_bars = doubles(((o[0], o[1], VIA_D / 2 + o[2] + 2 * SLOT_CLR + SLOT_WEB, o[3], 0, gx, gy)
+                                for (gx, gy), lst in BARG.items() for o in lst), 7)
+    held = []
+    for hc, hx, hy in HELD:
+        if hc == c:
+            bi, bj = int(round((hx - ax) / G)), int(round((hy - ay) / G))
+            held += [v for i in range(bi - 2, bi + 3) if round(ax + i * G, 3) == hx
+                     for j in range(bj - 2, bj + 3) if round(ay + j * G, 3) == hy for v in (i, j)]
+    q.held, n_ = ints(held)
+    q.n_held = n_ // 2
+    q.vring, q.n_vring = doubles(VRING, 2)
+    q.pring, q.n_pring = doubles(PRING, 2)
+    q.has_plane, q.has_stop, q.vias, q.novia, q.minrun = bool(plane), bool(stop), bool(vias), c in L5_NOVIA, MINRUN
+    q.pitch[:] = N_PITCH[0] + N_PITCH[1]
+    q.turn, q.stub, q.via_cost, q.l5_cost, q.near_own, q.slot_own, q.row_narrow = TURN, STUB, VIA_COST, L5_COST, NEAR_OWN, SLOT_OWN, ROW_NARROW
+    q.hw, q.via_sep, q.via_dr2, q.hole_clr = N_HW, VIA_SEP, VIA_DR / 2, HOLE_CLR
+    err, feet, necks_ = [], {}, []
+
+    def guard(fn):
+        def run(*a):
+            try:
+                return fn(*a)
+            except BaseException as e_:      # an exception cannot cross the C frames: stop the search, raise it after
+                err.append(e_)
+                return -2
+        return run
+
+    def tee_clear(ti, x, y):
+        t = tees[ti]
+        u = (x - t["a"][0]) * t["u"][0] + (y - t["a"][1]) * t["u"][1]
+        foot = (round(t["a"][0] + u * t["u"][0], 6), round(t["a"][1] + u * t["u"][1], 6))
+        if t["clear"](foot):
+            feet[(ti, x, y)] = foot
+            return 1
+        return 0
+
+    def land_neck(li_, x, y, out):
+        neck = lands[li_]["neck"](x, y)
+        if not neck:
+            return -1
+        out[0] = neck[2]
+        necks_.append(("land", neck[0], neck[1]))
+        return len(necks_) - 1
+    q.cb_stop = RS.CB_STOP(guard(lambda li, x, y, k: 1 if stop(li, x, y, k) else 0))
+    q.cb_leg1 = RS.CB_LEG1(guard(lambda x, y: 1 if l5_leg(((x, y),), c) else 0))
+    q.cb_leg3 = RS.CB_LEG3(guard(lambda x0, y0, x1, y1, x2, y2: 1 if l5_leg(((x0, y0), (x1, y1), (x2, y2)), c) else 0))
+    q.cb_plane = RS.CB_PLANE(guard(lambda x, y: 1 if on_plane(plane, x, y, new=True) else 0))
+    q.cb_tee = RS.CB_TEE(guard(tee_clear))
+    q.cb_neck = RS.CB_NECK(guard(land_neck))
+    status = _RS.mz_n_search(ctypes.byref(q))
+    if err:
+        raise err[0]
+    if status == -3:
+        raise RuntimeError("maze_rs: a fault the Python search would have raised on (an index off the map, or no L5 keep map)")
+    closest = (q.closest_h, q.closest_li, q.closest_x, q.closest_y) if q.closest_set else (1e9, 0, 0.0, 0.0)
+    if status != 1:
+        return None, q.nodes, closest, None
+    flat = (ctypes.c_int * (5 * q.chain_len))()
+    _RS.mz_chain(flat)
+    chain = [tuple(flat[5 * v:5 * v + 5]) for v in range(q.chain_len)]
+    end = chain[-1]
+    fin = None if q.fin_kind == 0 else ("tee", feet[(q.fin_ref, ax + end[1] * G, ay + end[2] * G)]) if q.fin_kind == 1 else necks_[q.fin_ref]
+    return n_path(chain, ax, ay), q.nodes, closest, fin
+
+
+_rs_diff = [0, 0]
+
+
+def n_search(c, st, gc, gz, rects, ok, *a, **k):
+    if _RS is None or not hasattr(ok, "_rs"):
+        return n_search_py(c, st, gc, gz, rects, ok, *a, **k)
+    if MAZE_RUST != "2":
+        return n_search_rs(c, st, gc, gz, rects, ok, *a, **k)
+    want, got = n_search_py(c, st, gc, gz, rects, ok, *a, **k), n_search_rs(c, st, gc, gz, rects, ok, *a, **k)
+    _rs_diff[0] += 1
+    if want != got:
+        _rs_diff[1] += 1
+        print("MAZE_RUST DIFF search %d of net %s from (%r, %r): python %r nodes, closest %r, fin %r, path %r; rust %r nodes, closest %r, fin %r, path %r"
+              % (_rs_diff[0], name_of[c], st[0], st[1], want[1], want[2], want[3], want[0] and (len(want[0]), want[0][-1]),
+                 got[1], got[2], got[3], got[0] and (len(got[0]), got[0][-1])))
+    return want
+
+
+n_search = _timed("n_search", n_search)
 
 
 def n_plan(c, path, w, mv, ok, head=None, fin=None):
@@ -3062,6 +3277,7 @@ def n_sig_key(n):
     return (list(STAGE_NETS[STAGE]).index(s_), 0, 0, 0.0, n)
 
 
+_T["setup"] = time.perf_counter()
 if N_SIG and "GND" in STAGE_NETS[STAGE] and not (ONLY and ONLY not in "GND"):
     n_gnd_drops()
 # signals first, on 0.2 mm; the wide joins of plane-net pads that stand off their pour go last, around them
@@ -3115,6 +3331,7 @@ if N_SIG:
             bus_lines.append(f"bus {bus}: " + "; ".join(rows))
 failed += pour_bad
 done += len(early)
+_T["routed"] = time.perf_counter()
 print(f"stage {STAGE}: {done} connections routed, {straps} GND straps, {len(failed)} failed, {len(necks)} neck-downs: {' '.join(necks)}")
 if STAGE in STAGE_NETS:
     if early:
@@ -3138,3 +3355,10 @@ if not DRY:
     b.Save(PCB)
 print(f"{'would add' if DRY else 'added'} {sum(1 for it in new_items if it.GetClass() != 'PCB_VIA')} segments, "
       f"{sum(1 for it in new_items if it.GetClass() == 'PCB_VIA')} vias")
+if MAZE_RUST == "2" and _RS is not None:
+    print("MAZE_RUST compare: %d searches, %d differ" % tuple(_rs_diff))
+if _TIMING:
+    _end = time.perf_counter()
+    print("timing: total %.1f s; load %.1f, set-up %.1f, routing loop %.1f, fill and save %.1f; search %.1f s in %d calls, n_search %.1f s in %d calls"
+          % (_end - _T["start"], _T["loaded"] - _T["start"], _T["setup"] - _T["loaded"], _T["routed"] - _T["setup"], _end - _T["routed"],
+             _T.get("search", 0.0), _CALLS.get("search", 0), _T.get("n_search", 0.0), _CALLS.get("n_search", 0)))

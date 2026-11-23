@@ -5,6 +5,8 @@
 # (tile stages, the locked net stages pack / outputs / feeds, then the bulk-signal stages of stage 6: drops = GND and
 # plane-net drops and the RTC backup link, mcubus = memories, SPI0, radio control and SWD at the MCU). Exits 1 when a
 # stage leaves a connection it should have made, or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
+# The net stages (pack, outputs, feeds, drops, mcubus) search in Rust when tools/maze_rs is built (build_maze_rs.sh, offline;
+# each stage log names the search it ran); MAZE_RUST=0 runs the Python search, which lays the same board about 2.5 times slower.
 PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 T=$(dirname "$0")
 B=FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
@@ -30,7 +32,11 @@ for s in $STAGES; do
     fi
     # the board as the locked stages left it, kept for tile_shift_test.py (run on demand)
     case $s in pack|outputs|feeds) [ -n "$kept" ] || { cp $B $L/hubcore_locked.kicad_pcb; for e in kicad_pro kicad_dru; do cp ${B%.kicad_pcb}.$e $L/hubcore_locked.$e; done; kept=1; };; esac
-    $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > $L/hubcore_stage_$s.log
+    # HUBCORE_STAGE_TIMES=file: keep the board each stage started from and log "stage seconds cpu-seconds hash-after"
+    TM=
+    [ -z "$HUBCORE_STAGE_TIMES" ] || { cp $B $L/pre_$s.kicad_pcb; TM="/usr/bin/time -p -o $L/hubcore_stage_time.txt"; }
+    $TM $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > $L/hubcore_stage_$s.log
+    [ -z "$HUBCORE_STAGE_TIMES" ] || echo "$s $(awk '/^real/{r=$2} /^user/{u=$2} END{print r, u}' $L/hubcore_stage_time.txt) $($PY $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)" >> $HUBCORE_STAGE_TIMES
     cat $L/hubcore_stage_$s.log
     grep -q " 0 failed" $L/hubcore_stage_$s.log || rc=1
 done
