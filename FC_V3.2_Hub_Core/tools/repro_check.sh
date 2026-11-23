@@ -1,6 +1,6 @@
 #!/bin/sh
 # repro_check.sh [n] [heritage.kicad_pcb]: the reproducibility gate. Builds the board from scratch n times (default 1:
-# rebuild_cardedge.sh, then every routing stage) and compares each result with the hash committed in tiles/board.hash
+# rebuild_cardedge.sh, then every routing stage, STAGES below) and compares each result with the hash committed in tiles/board.hash
 # (board_hash.py: footprints, tracks, vias, zones and fill areas, not the file's UUIDs). Exits 1 when a build fails a
 # gate or gives another board. After an intended change: run once, check the gates, then write the new hash with
 #   board_hash.py <board> | cut -d' ' -f1 > FC_V3.2_Hub_Core/tiles/board.hash
@@ -9,6 +9,7 @@ PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/C
 T=$(dirname "$0")
 B=FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 H=${2:-$HOME/hub-core-evidence/heritage_V5e_Rev3.kicad_pcb}
+STAGES="power mcu radio sensors outputs feeds drops mcubus"
 want=$(cat FC_V3.2_Hub_Core/tiles/board.hash 2>/dev/null)
 rc=0
 # logs: a folder per build under the caller's HUBCORE_LOGDIR, or under a fresh folder named on stderr
@@ -19,7 +20,7 @@ while [ $i -le ${1:-1} ]; do
     export HUBCORE_LOGDIR=$base/build$i      # one folder per build, shared by its rebuild and its route
     mkdir -p $HUBCORE_LOGDIR || exit 1
     sh $T/rebuild_cardedge.sh "$H" > $HUBCORE_LOGDIR/hubcore_repro_rebuild.log 2>&1 || { echo "build $i: rebuild failed ($HUBCORE_LOGDIR/hubcore_repro_rebuild.log)"; exit 1; }
-    sh $T/route.sh power mcu radio sensors outputs feeds > $HUBCORE_LOGDIR/hubcore_repro_route.log 2>&1 || { echo "build $i: route.sh failed ($HUBCORE_LOGDIR/hubcore_repro_route.log)"; exit 1; }
+    sh $T/route.sh $STAGES > $HUBCORE_LOGDIR/hubcore_repro_route.log 2>&1 || { echo "build $i: route.sh failed ($HUBCORE_LOGDIR/hubcore_repro_route.log)"; exit 1; }
     got=$($PY $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)
     echo "build $i: $got (committed $want)"
     [ "$got" = "$want" ] || rc=1
