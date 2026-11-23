@@ -546,6 +546,7 @@ for ref, p, c, cx, cy, hw, hh in allpads:
     if c <= 0:
         continue
     ep = p.GetDrillSize().x == 0 and 4 * hw * hh >= 1.0 and ref[:1] in "UQI"
+    smd = p.GetDrillSize().x == 0 and not ep
     sw, sh = max(hw - 0.1, 0.0), max(hh - 0.1, 0.0)
     if hw >= hh:
         sw += 0.1
@@ -559,7 +560,7 @@ for ref, p, c, cx, cy, hw, hh in allpads:
                 if cl[li][k] not in (0, c):
                     ovr[li][k] = 1
                 cl[li][k] = c
-            if p.GetDrillSize().x == 0 and not ep and abs(x - cx) <= hw and abs(y - cy) <= hh:
+            if smd and abs(x - cx) <= hw and abs(y - cy) <= hh:
                 padf[li][k] = 1
 
 
