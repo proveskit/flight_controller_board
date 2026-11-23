@@ -101,8 +101,12 @@ STAGE_NETS = {"feeds": {"VBUSP": 0.5},
 # trials of this stage left 7 to 9 of its 32 connections open on the solved tile. A signal stage keeps N_GUARD_CLR
 # from the pads, tracks and vias of its input nets (N_GUARD_NETS). The timer node WDT_DISABLE leaves the tile on a
 # via beside R31 / C23 and still has its leg to J16 pin 9 and J4 to make (a later step: on L3, north-west from the via).
-# "mcubus": the buses that end on the MCU (buses.py). Routed now: the SD NAND's six lines and SWCLK. The PSRAM, SPI0,
-# the radio control lines and SWDIO are left open (buses.LEFT_OPEN, with the trial results).
+# "mcubus": the buses that end on the MCU (buses.py), from the escape vias of its drawn fan-out (recipes.MCU_FAN): a
+# pin that has its via is continued from the via only (n_anchors), on the escape class inside the mcu_escape area
+# (N_ESC, further down), and a via of the other piece is an end as good as a pad (n_connect), so a bus whose far end is drawn too is
+# joined via to via. Routed now: the SD NAND's six lines, SWCLK, SWDIO and BOOT0; the PSRAM's six lines are drawn
+# whole (recipes.psram_landing) and the stage finds them joined. SPI0 and the radio control lines are left open
+# (buses.LEFT_OPEN, with the trial results).
 N_LOCKED = ("feeds", "pack", "outputs")
 N_GUARD_NETS = ("Net-(U1D-+)", "Net-(U1D--)", "Net-(U1B-+)", "Net-(U1B--)", "Net-(U1C-+)", "Net-(U1A--)", "WDT-VP", "WDT_DISABLE",
                 "Net-(C21-Pad2)", "Net-(C24-Pad2)")
@@ -301,6 +305,55 @@ def ncode(n):
     return code[n]
 
 
+# The escape class (the mcu_escape rule area on the courtyard of buses.FAN, FC_V3.2_Hub_Core.kicad_dru): in a stage of
+# N_ESC a track that lies wholly inside the area is 0.15 mm wide and keeps 0.15 mm from copper that lies wholly inside
+# it too, and the area's 0.5 mm vias are taken at their own size, with the 0.15 mm antipad the planes give them there.
+# The map stays the map of a 0.2 mm centreline: inside ESC_CELL an enclosed obstacle is grown by ESC_INF, the inflation
+# of the 0.15 mm class, and n_commit lays what runs inside ESC_SPLIT at ESC_W. The 0.2 mm band between the two boxes is
+# full clearance on a 0.15 mm track, so a split may move by up to ESC_MIN to keep both pieces that long. The stage sets
+# no 0.5 mm via of its own: every pin has its via from the drawn fan-out (recipes.MCU_FAN).
+N_ESC = ("mcubus",)
+ESC_W = 0.15
+ESC_INF = 0.15 + ESC_W / 2 + R / 2
+ESC_MIN = 0.2
+ESC_AREA = ESC_SPLIT = ESC_CELL = None
+if STAGE in N_ESC:
+    _bb = next(f_ for f_ in FPS if f_.GetReference() == FAN).GetCourtyard(pcbnew.F_CrtYd).BBox()
+    ESC_AREA = (mm(_bb.GetLeft()), mm(_bb.GetTop()), mm(_bb.GetRight()), mm(_bb.GetBottom()))
+    ESC_SPLIT = (ESC_AREA[0] + 0.3, ESC_AREA[1] + 0.3, ESC_AREA[2] - 0.3, ESC_AREA[3] - 0.3)
+    ESC_CELL = (ESC_SPLIT[0] + ESC_MIN + R, ESC_SPLIT[1] + ESC_MIN + R, ESC_SPLIT[2] - ESC_MIN - R, ESC_SPLIT[3] - ESC_MIN - R)
+
+
+def esc_in(x, y, r=0.0):
+    """Is a round of radius r at (x, y) wholly inside the escape area?"""
+    return ESC_AREA is not None and ESC_AREA[0] + r <= x <= ESC_AREA[2] - r and ESC_AREA[1] + r <= y <= ESC_AREA[3] - r
+
+
+def esc_split(a, e, w):
+    """A planned segment as the pieces [(a, e, width)] it is laid in: ESC_W where it runs inside ESC_SPLIT."""
+    if ESC_SPLIT is None or w > 0.2 + 1e-9:
+        return [(a, e, w)]
+    L = math.dist(a, e)
+    t0, t1 = 0.0, 1.0
+    for p0, d, lo, hi in ((a[0], e[0] - a[0], ESC_SPLIT[0], ESC_SPLIT[2]), (a[1], e[1] - a[1], ESC_SPLIT[1], ESC_SPLIT[3])):
+        if abs(d) < 1e-9:
+            if not lo <= p0 <= hi:
+                return [(a, e, w)]
+            continue
+        u0, u1 = sorted(((lo - p0) / d, (hi - p0) / d))
+        t0, t1 = max(t0, u0), min(t1, u1)
+    if t1 - t0 <= 1e-9 or (t1 - t0) * L < ESC_MIN:
+        return [(a, e, w)]                    # outside, or so little inside that it stays in the full-clearance band
+    if t0 * L < ESC_MIN:
+        t0 = 0.0                              # a short piece outside stays on the narrow track, inside the area still
+    if (1.0 - t1) * L < ESC_MIN:
+        t1 = 1.0
+
+    def at(t):
+        return (round(a[0] + (e[0] - a[0]) * t, 4), round(a[1] + (e[1] - a[1]) * t, 4))
+    return [(at(u), at(v), x) for u, v, x in ((0.0, t0, w), (t0, t1, ESC_W), (t1, 1.0, w)) if v - u > 1e-9]
+
+
 cl = [array("i", [0]) * N for _ in LAYERS]     # centreline map: 0 free, net code, -1 blocked
 cu = [array("i", [0]) * N for _ in LAYERS]     # exact copper owner
 tk = [array("i", [0]) * N for _ in LAYERS]     # tracks only, grown 0.25 mm: a new track of the same net pays to run in here
@@ -330,11 +383,12 @@ def cells(box, infl):
             yield row + i, X0 + i * R, y
 
 
-def paint(li, c, dist, box, copper=True, extra=0.0):
+def paint(li, c, dist, box, copper=True, extra=0.0, enc=False):
+    """enc: the obstacle lies wholly inside the escape area (inside ESC_CELL it is grown by ESC_INF)."""
     o = cl[li]
     for k, x, y in cells(box, INF + extra):
         d = dist(x, y)
-        if d <= INF + extra:
+        if d <= (ESC_INF if enc and ESC_CELL[0] < x < ESC_CELL[2] and ESC_CELL[1] < y < ESC_CELL[3] else INF) + extra:
             v = o[k]
             if v == 0:
                 o[k] = c
@@ -412,7 +466,8 @@ for f in FPS:
             if p.IsOnLayer(L):
                 paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh),
                       extra=max(0.0, lc - 0.2, N_HIZ_CLR - 0.2 if STAGE in N_LOCKED and n.split("/")[-1] in N_HIZ and f.GetReference() in N_HIZ_PARTS else 0.0,
-                                N_GUARD_CLR - 0.2 if N_SIG and n.split("/")[-1] in N_GUARD_NETS else 0.0))
+                                N_GUARD_CLR - 0.2 if N_SIG and n.split("/")[-1] in N_GUARD_NETS else 0.0),
+                      enc=ESC_AREA is not None and f.GetReference() == FAN)
         if n:
             pads_by_net.setdefault(n, []).append((f.GetReference(), p))
 GUARDC = {ncode(n_): N_GUARD_CLR - 0.2 for n_ in pads_by_net      # net code -> extra clearance round its tracks and vias
@@ -452,18 +507,21 @@ def paint_track(li, c, a, e, w, extra=0.0):
     for k, x, y in cells((min(a[0], e[0]) - rs, min(a[1], e[1]) - rs, max(a[0], e[0]) + rs, max(a[1], e[1]) + rs), 0.0):
         if f(x, y) <= 0:
             tk[li][k] = c
-    paint(li, c, seg_dist(a, e, r), (min(a[0], e[0]) - r, min(a[1], e[1]) - r, max(a[0], e[0]) + r, max(a[1], e[1]) + r), extra=extra)
+    paint(li, c, seg_dist(a, e, r), (min(a[0], e[0]) - r, min(a[1], e[1]) - r, max(a[0], e[0]) + r, max(a[1], e[1]) + r), extra=extra,
+          enc=esc_in(a[0], a[1], r) and esc_in(e[0], e[1], r))
 
 
-def paint_via(c, x, y, held=False):
+def paint_via(c, x, y, held=False, d=VIA_D):
+    """d: the via's own diameter; it counts only inside the escape area of an N_ESC stage, where a small via stands."""
+    r = d / 2 if esc_in(x, y, d / 2) else VIA_D / 2
     for li in range(len(LAYERS)):
-        r = VIA_D / 2
-        paint(li, c, lambda px, py: math.hypot(px - x, py - y) - r, (x - r, y - r, x + r, y + r), extra=GUARDC.get(c, 0.0))
+        paint(li, c, lambda px, py: math.hypot(px - x, py - y) - r, (x - r, y - r, x + r, y + r), extra=GUARDC.get(c, 0.0), enc=esc_in(x, y, r))
     add_hole(x, y, VIA_DR / 2, c)
     if held:              # a held via (n_reserve_escapes) is room kept, not a barrel: its own net may set its via there
         HELD.add((c, round(x, 3), round(y, 3)))
     else:
-        BAR.append((x, y, VIA_D / 2, c))
+        # in the escape area the planes stand 0.15 mm off a via, not SLOT_CLR: the barrel is entered that much smaller
+        BAR.append((x, y, r - (SLOT_CLR - 0.15) if esc_in(x, y, r) else VIA_D / 2, c))
         BARG.setdefault((int(x // 2), int(y // 2)), []).append(BAR[-1])
         if SLOTS:
             slot_barrel(len(BAR) - 1)
@@ -478,7 +536,7 @@ for t in TRKS:
     c = ncode(n) if n else -1
     if t.GetClass() == "PCB_VIA":
         x, y = mm(t.GetPosition().x), mm(t.GetPosition().y)
-        paint_via(c, x, y)
+        paint_via(c, x, y, d=mm(t.GetWidth(pcbnew.F_Cu)))
         items.setdefault(c, []).append(("via", x, y))
         continue
     if t.GetLayer() not in LAYERS:
@@ -1576,7 +1634,11 @@ def n_anchors(c, side, w):
     """The exact points a search may start from on one piece (a set of item indices) of net c."""
     its = [items[c][v] for v in side]
     out = []
+    # a pin of the fan-out part that has its escape via is continued from the via, not from the pad or the stub again
+    fan = ESC_AREA is not None and any(it[0] == "pad" and it[1] == FAN for it in its) and any(it[0] == "via" for it in its)
     for it in its:
+        if fan and it[0] != "via":
+            continue
         if it[0] == "via":
             # the layers this net's tracks already reach the via on: a 2 A net leaves it on those only, since one via
             # alone is no layer change for it
@@ -2308,7 +2370,7 @@ def n_check(c, segs, vias):
 def n_commit(c, segs, vias, thin):
     for x, y in vias:
         add_via(c, x, y)
-    for li, a, e, w in segs:
+    for li, a, e, w in [(li_, a_, e_, w_) for li_, p_, q_, x_ in segs for a_, e_, w_ in esc_split(p_, q_, x_)]:
         tr = pcbnew.PCB_TRACK(b)
         tr.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1])))
         tr.SetEnd(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))
@@ -2324,6 +2386,9 @@ def n_commit(c, segs, vias, thin):
 def n_goal(c, v, ok):
     """Cells of a goal item (a pad, or a pour) and its rectangle; a small pad keeps only the cells the track fits on."""
     it = items[c][v]
+    if it[0] == "via":       # the middle of the land, on every layer: any lattice has a point within 0.071 mm of it
+        return {(li, k) for li in range(len(LAYERS)) for k, x, y in cells((it[1], it[2], it[1], it[2]), 0.08)
+                if math.hypot(x - it[1], y - it[2]) <= 0.08}, (it[1], it[2], 0.05, 0.05)
     if (c, v) not in _ncells:
         cells_ = goal_cells(c, {v})
         if it[0] == "pad":
@@ -2396,13 +2461,24 @@ def n_group(c, x, y):
     return sum(1 for it in items[c] if it[0] == "via" and math.hypot(it[1] - x, it[2] - y) <= 2.9)
 
 
+DRAWN_VIAS = {}      # short net name -> its drawn (locked) vias: the escapes of the fan-out and the far ends of the buses
+for t_ in TRKS:
+    if t_.GetClass() == "PCB_VIA" and t_.IsLocked():
+        DRAWN_VIAS[t_.GetNetname().split("/")[-1]] = DRAWN_VIAS.get(t_.GetNetname().split("/")[-1], 0) + 1
+
+
+def n_had(s_):
+    """Vias a bus net held before the signal stages: the drawn ones and the tile stages' (buses.LOCKED_VIAS)."""
+    return LOCKED_VIAS.get(s_, 0) + DRAWN_VIAS.get(s_, 0)
+
+
 def n_viamax(c):
     """The vias a signal net may still take (buses.py; None: no limit). The limit is on the vias the signal stages
     add: the tile stages' vias on a net stand on branches (a pull-up's hop at the SD NAND, an escape pair under the
     MCU) and are counted apart (buses.LOCKED_VIAS, bus_report.py)."""
     s_ = name_of[c].split("/")[-1]
     bus = BUS_OF.get(s_) if N_SIG else None
-    return None if bus is None else max(0, BUSES[bus]["vias"] + LOCKED_VIAS.get(s_, 0) - sum(1 for it in items[c] if it[0] == "via"))
+    return None if bus is None else max(0, BUSES[bus]["vias"] + n_had(s_) - sum(1 for it in items[c] if it[0] == "via"))
 
 
 def n_attempt(c, st, gc, gz, rects, ok, x, box, max_nodes, ex_rects, mv, plane=None, tees=(), lands=(), maxlen=None, note=None, near=None):
@@ -2820,7 +2896,8 @@ def n_connect(c, i, tree, w, floor=0.0, maxlen=None):
     short = n.split("/")[-1]
     sides = (tree, tree_of(c, i))
     raw = [n_anchors(c, s_, w) for s_ in sides]
-    goals = [[v for v in s_ if items[c][v][0] in ("pad", "zone")] for s_ in sides]
+    # in an escape stage a via is an end as good as a pad: the buses are joined from escape via to landing via
+    goals = [[v for v in s_ if items[c][v][0] in ("pad", "zone") or (ESC_AREA is not None and items[c][v][0] == "via")] for s_ in sides]
 
     def gtop(v):
         return widths(items[c][v][2], w)[0] if items[c][v][0] == "pad" else w
@@ -2858,7 +2935,7 @@ def n_connect(c, i, tree, w, floor=0.0, maxlen=None):
                 continue
             for st in n_starts(c, raw[src], x, [g_[2] for g_ in gl], mv)[:NCAND]:
                 near = sorted(gl, key=lambda g_: n_rdist(g_[2], st[2], st[3]))[:3]
-                gc = set().union(*(g_[1] for g_ in near if items[c][g_[0]][0] == "pad"))
+                gc = set().union(*(g_[1] for g_ in near if items[c][g_[0]][0] in ("pad", "via")))
                 gz = set().union(*(g_[1] for g_ in near if items[c][g_[0]][0] == "zone"))
                 rects = [g_[2] for g_ in near]
                 ex = [m_ for v, _, r in near if items[c][v][0] == "pad" for m_ in n_pad_margin(c, items[c][v][2], r, x)]
@@ -3333,8 +3410,8 @@ if N_SIG:
             nv_ = sum(1 for it in items[c_] if it[0] == "via")
             ln_ = [sum(math.dist(it[2], it[3]) for it in items[c_] if it[0] == "trk" and it[1] == li) for li in range(len(LAYERS))]
             rows.append(f"{s_} {sum(ln_):.1f} mm (F {ln_[0]:.1f} L3 {ln_[1]:.1f} B {ln_[2]:.1f}) {nv_} via")
-            if nv_ > v_["vias"] + LOCKED_VIAS.get(s_, 0):
-                failed.append(f"{s_} holds {nv_} vias, over the {v_['vias']} of bus {bus} and the {LOCKED_VIAS.get(s_, 0)} it had")
+            if nv_ > v_["vias"] + n_had(s_):
+                failed.append(f"{s_} holds {nv_} vias, over the {v_['vias']} of bus {bus} and the {n_had(s_)} it had")
         if rows:
             bus_lines.append(f"bus {bus}: " + "; ".join(rows))
 failed += pour_bad

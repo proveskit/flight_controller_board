@@ -85,7 +85,7 @@ TILES = [
     _recipe_tile("mcu", "MCU", "U18",
                  R.mcu_stm32u575("U18", y_lse="Y3", c_lse_in="C91", c_lse_out="C92", y_hse="Y2", c_hse_in="C89", c_hse_out="C90",
                                  c_1011="C71", c_vbat="C2", c_nrst="C94", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
-                                 c_usb="C78", c_75="C74", c_100="C76", c_100b="C75"),
+                                 c_usb="C78", c_75="C74", c_100="C76", c_100b="C75", far=R.psram_landing("U5")),
                  [("R1", "U18.14", {})],
                  halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"),
                  source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),

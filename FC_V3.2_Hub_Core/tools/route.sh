@@ -3,7 +3,7 @@
 # that read copper. Stages run in the order given (default: power). The full build is
 #   power mcu radio sensors outputs feeds drops mcubus
 # (tile stages, the locked net stages pack / outputs / feeds, then the bulk-signal stages of stage 6: drops = GND and
-# plane-net drops and the RTC backup link, mcubus = memories, SPI0, radio control and SWD at the MCU). Exits 1 when a
+# plane-net drops and the RTC backup link, mcubus = the buses at the MCU, from the escape vias of its drawn fan-out). Exits 1 when a
 # stage leaves a connection it should have made, or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
 # The net stages (pack, outputs, feeds, drops, mcubus) search in Rust when tools/maze_rs is built (build_maze_rs.sh, offline;
 # each stage log names the search it ran); MAZE_RUST=0 runs the Python search, which lays the same board about 2.5 times slower.
@@ -57,7 +57,11 @@ grep -E "^FAIL|^WARN|^plane slot" $L/hubcore_slots.log
 # within its via limit, no clock beside another bus's net for more than 5 mm
 case " $(echo $STAGES) " in *" mcubus "*)
     $PY $T/bus_report.py $B --check 2>/dev/null > $L/hubcore_bus.log || rc=1
-    grep -E "^FAIL|^bus " $L/hubcore_bus.log;;
+    grep -E "^FAIL|^bus " $L/hubcore_bus.log
+    # the MCU's fan-out (recipes.MCU_FAN): every escape via where it was drawn, a ground-plane web between it and its
+    # neighbours, and no signal pin left bare
+    $PY $T/fanout_report.py $B --check 2>/dev/null > $L/hubcore_fanout.log || rc=1
+    grep -E "^FAIL|^fan-out" $L/hubcore_fanout.log;;
 esac
 # the routed board still prints no reference designator and still has its labels
 $PY $T/silk.py $B --check 2>/dev/null > $L/hubcore_silkcheck.log || rc=1

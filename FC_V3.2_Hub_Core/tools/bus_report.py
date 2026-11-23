@@ -25,7 +25,7 @@ STEP = 0.1
 ANTIPAD = 0.6       # a net's own via opens the planes this far round its centre: not counted as missing ground
 LAYER = {pcbnew.F_Cu: "F", pcbnew.In2_Cu: "L3", pcbnew.B_Cu: "B"}
 short = {}
-pads, segs, vias = {}, {}, {}
+pads, segs, vias, drawn = {}, {}, {}, {}      # drawn: the locked vias of a net (fan-out escapes, bus landings)
 for f in b.GetFootprints():
     for p in f.Pads():
         if p.GetNetname():
@@ -35,6 +35,7 @@ for t in b.GetTracks():
     n = t.GetNetname().split("/")[-1]
     if t.GetClass() == "PCB_VIA":
         vias.setdefault(n, []).append((mm(t.GetPosition().x), mm(t.GetPosition().y)))
+        drawn[n] = drawn.get(n, 0) + bool(t.IsLocked())
         continue
     a, e = (mm(t.GetStart().x), mm(t.GetStart().y)), (mm(t.GetEnd().x), mm(t.GetEnd().y))
     sg = (n, a, e, mm(t.GetWidth()) / 2, t.GetLayer())
@@ -122,8 +123,9 @@ for bus, v in BUSES.items():
             print(f"    left open: {LEFT_OPEN[r['net']]}")
         elif not r["whole"]:
             bad.append(f"{r['net']} is not whole")
-        if r["vias"] > v["vias"] + LOCKED_VIAS.get(r["net"], 0):
-            bad.append(f"{r['net']} holds {r['vias']} vias, over the {v['vias']} of bus {bus} and the {LOCKED_VIAS.get(r['net'], 0)} it had")
+        had = LOCKED_VIAS.get(r["net"], 0) + drawn.get(r["net"], 0)
+        if r["vias"] > v["vias"] + had:
+            bad.append(f"{r['net']} holds {r['vias']} vias, over the {v['vias']} of bus {bus} and the {had} it had")
     if worst[1] > CLOCK_PARALLEL_MAX:
         bad.append(f"clock {v['clock']} runs beside {worst[0]} for {worst[1]:.1f} mm, over {CLOCK_PARALLEL_MAX:.0f} mm")
 for l in bad:

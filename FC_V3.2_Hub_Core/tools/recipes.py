@@ -542,7 +542,7 @@ def lqfp100_geo(k):
 
 
 def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1011, c_vbat, c_nrst, c_vdda, c_vref,
-                  c_28, c_28b, c_vcap, c_50, c_usb, c_75, c_100, c_100b, via=MCU_VIA):
+                  c_28, c_28b, c_vcap, c_50, c_usb, c_75, c_100, c_100b, via=MCU_VIA, far=()):
     """STM32U575 in LQFP-100 (DS13737 5.1.6 p151, 5.3.8 p213-214; AN2867; AN5373). U18 frame, rotation 0.
 
     Crystals: both west of their pins on the top layer, no via on any of the four nets. LSE_OUT (9) jogs north and
@@ -554,6 +554,7 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
     74 / VDD 75) the first capacitor sits at the pins and the second right behind it. A capacitor beside the row
     blocks the straight lane of its neighbours, and so do the crystal lanes, so those pins and every supply pin
     drop inward to a via under the package (NRST 14 instead leaves outward to its capacitor), in two staggered rows 1.3 and 2.3 mm inside the pad row.
+    far: drawn copper at the far end of a bus (psram_landing), laid with the tile's.
     via: (diameter, drill) of those vias. 0.45 / 0.2 lets any run of neighbours escape; with 0.6 / 0.3 a track no
     longer passes between two vias of the outer row."""
     vd, vdr = via
@@ -679,7 +680,112 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
     cu += [("trk", P_ + "100", [v, (v[0], v[1] - 0.7), (v[0] - 0.47, v[1] - 1.17), (v[0] - 0.47, v[1] - 3.1)], 0.25), ("via", P_ + "100", (v[0] - 0.47, v[1] - 3.1)),
            ("trk", P_ + "99", [g, (g[0], g[1] - 0.7), (g[0] + 0.47, g[1] - 1.17), (g[0] + 0.47, g[1] - 3.1)], 0.25), ("via", P_ + "99", (g[0] + 0.47, g[1] - 3.1))]
     keep.append((u, (-7.4, -12.9, -4.1, -8.6)))
-    return steps, cu, keep
+    return steps, cu + mcu_fanout(u) + list(far), keep
+
+
+# --- fan-out of the signal pins (stage 6) ---------------------------------------------------------------------------
+# One escape per signal pin that the stage 2 layout left on its pad: a 0.15 mm stub and a via at a planned place, so
+# that the signal stages start from a via with a free lane and not from a 0.5 mm pitch pad.
+# Inward escapes stand on three rows 1.3 / 2.3 / 3.3 mm inside the pad row (the first two are the rows of the stage 2
+# vias). Neighbours take different rows and a row repeats every third pin: neighbours are 1.118 mm apart and vias of one
+# row 1.5 mm, so with the 0.4 mm antipad of the mcu_escape area the ground planes keep a web of 0.32 mm or more between
+# any two of them, and a 0.15 mm track passes a neighbour's via at 0.175 mm. Every via can leave straight outward
+# under its own pad on L3 or B.Cu, or inward to the middle of the package, which no escape uses.
+# Each entry: pin -> (route, layer the net continues on, group, where it goes). route is a depth in mm (straight
+# inward on MCU_VIA) or (points, via size): a top-layer polyline in the pin's frame, (mm outward from the pad row
+# centre, mm along the row toward higher pin numbers), ending at the via.
+MCU_ROWS = (1.3, 2.3, 3.3)
+_A, _B, _C = MCU_ROWS
+_BIG = (0.6, 0.3)
+MCU_FAN = {
+    # west side
+    1: ((((-0.7, 0.0), (-1.875, 0.0), (-2.075, -0.2)), MCU_VIA), "L3", "watchdog", "north: R21 / C20 at the watchdog"),
+    23: ((((0.7, 0.0), (1.05, 0.0), (1.25, 0.2), (1.25, 1.65)), _BIG), "B.Cu", "UART", "south: J18.9"),
+    24: (1.225, "B.Cu", "UART", "south: J18.10"),
+    25: ((((0.1, 0.0), (0.1, 0.85)), MCU_VIA), "L3", "ILM / ADC", "west: U45 / R169"),
+    # south side
+    30: (_C, "L3", "SPI0", "west: U13.12"), 31: (_A, "L3", "SPI0", "west: U13.16"), 32: (_B, "L3", "SPI0", "west: U13.15"),
+    33: (_C, "L3", "SPI0", "west: U13.13 / R13"), 34: (_A, "L3", "radio control", "west: U13.14 / R110, TP8"),
+    35: (_B, "L3", "radio control", "west: U13.18 / R111"), 36: (_C, "B.Cu", "I2C / RTC", "west: IC3.3 / R5"),
+    38: (_B, "B.Cu", "switch control", "east: U38 / R174"), 39: (_A, "B.Cu", "switch control", "north-west: U39 / R175"),
+    40: (_C, "B.Cu", "switch control", "south-west: U40 / R176"),
+    41: (_B, "L3", "OSPI", "east: U5.6"), 42: (_A, "B.Cu", "OSPI", "south-east: R37 / U5.1"), 43: (_C, "L3", "OSPI", "east: U5.5"),
+    44: (_B, "L3", "OSPI", "east: U5.2"), 45: (_A, "B.Cu, then L3", "OSPI", "south-east: U5.3"), 46: (_C, "L3", "OSPI", "east: U5.7"),
+    # east side
+    51: ((((-0.525, 0.0), (-0.525, -1.05), (-0.925, -1.45)), MCU_VIA), "B.Cu", "switch control", "west: U3.3 / R15"),
+    59: (_A, "B.Cu", "switch control", "south-west: U41 / R177"), 60: (_C, "B.Cu", "switch control", "north-west: U42 / R178"),
+    61: (_B, "L3", "switch control", "north: U43 / R179"), 62: (_A, "L3", "switch control", "east: U48.2 / R184"),
+    63: (_C, "L3", "switch control", "west: U44 / R180"), 64: (_B, "B.Cu", "switch control", "north-west: U49.1 / R185"),
+    65: (_A, "L3", "SDMMC", "north: U2.6 / R144"), 66: (_C, "L3", "SDMMC", "north: U2.7 / R145"),
+    68: (_A, "B.Cu", "UART", "south: J18.5; north-east: D1"), 69: (_C, "B.Cu", "UART", "south: J18.6; north-east: D2"),
+    70: (_B, "L3", "USB", "north-east: R7"), 71: (_A, "L3", "USB", "north-east: R8"),
+    72: (_C, "L3", "debug", "north-east: J22.3"),
+    # north side
+    84: (_A, "L3", "switch control", "all e-fuse fault pins"),
+    92: (_B, "L3", "I2C", "north: U37, U8; south: U16"), 93: (_A, "L3", "I2C", "north: U37, U8; south: U16"),
+    94: ((((0.7, 0.0), (1.0, 0.0), (1.6, -0.6), (2.6, -0.6)), _BIG), "L3", "debug", "north-east: R142 / Q12"),
+    95: ((((0.7, 0.0), (1.85, 0.0)), _BIG), "L3", "CAN", "north-east: TP44"),
+    96: (_A, "B.Cu", "CAN", "north-east: TP45"),
+}
+
+
+def mcu_fan_points(k):
+    """Escape of pin k (MCU_FAN) in the footprint frame: (track points, via position, (via pad, via hole))."""
+    route = MCU_FAN[k][0]
+    (x, y), n, a = lqfp100_geo(k)
+    pts, size = route if isinstance(route, tuple) else (((-0.7, 0.0), (-route, 0.0)), MCU_VIA)
+    xy = [(round(x + n[0] * d + a[0] * t, 4), round(y + n[1] * d + a[1] * t, 4)) for d, t in pts]
+    return xy, xy[-1], size
+
+
+def mcu_fanout(u):
+    """Reference copper of MCU_FAN for the part u."""
+    cu = []
+    for k in sorted(MCU_FAN):
+        xy, at, (vd, vdr) = mcu_fan_points(k)
+        cu += [("trk", f"{u}.{k}", xy, 0.15 if vd < 0.6 else 0.2), ("via", f"{u}.{k}", at, vd, vdr)]
+    return cu
+
+
+def psram_landing(u):
+    """The far end of the OSPI bus at the PSRAM (APS6404L, SOIC-8, frame of u at rotation 0: pins 1-4 along the south
+    row from the west, 5-8 along the north row from the east): each line leaves its pad on the top layer to a via the
+    MCU's escapes can reach, so that the bus is joined via to via.
+    The ground planes' neighbours close the part in: PACK- on L3 runs along its north-west and VBATT_SENSE on B.Cu
+    under its west end, and the capacitors of the MCU's VCAP corner and the part's own stand to the west. From the
+    north, where L3 is open to the MCU: IO3 (pin 7) and IO1 (pin 2, down between pins 7 and 6) on vias right above
+    the row, CLK (pin 6) and IO0 (pin 5) on two lanes past those vias from vias further west. NCS (pin 1) joins its
+    pull-up from a via west of it, reached on B.Cu. IO2 (pin 3) has its via between the two rows, south of PACK-,
+    where L3 is reached from the MCU only by a hop on B.Cu under that run.
+    The lanes from the MCU's escape vias (recipes.MCU_FAN, pins 41 to 46) to those vias are drawn too, for the placement
+    of the two parts on this board (the points are in u's frame; route_recipes.py and the bus gate show a lane that
+    no longer meets its via): 0.15 mm inside the mcu_escape area, 0.2 mm outside. On L3, under the MCU's south pad
+    row and round its south-east corner, in the order that needs no crossing: IO3 between the vias of pins 49 and
+    50 and north of the landing vias, IO1 beside it and down between the CLK and IO3 vias to its own from the
+    south-west, IO0 straight to the first via, CLK south of that one. NCS on B.Cu, south under the pad row and
+    across to its via. IO2 on B.Cu under PACK- to a via 0.9 mm south of it, then on L3 past the capacitors' vias to
+    its via between the rows: three vias on that line, two on the others."""
+    return [
+        ("trk", f"{u}.7", [(-7.75, -7.625), (-6.1, -7.625), (-5.6, -7.125), (-5.6, -6.35), (-4.8, -5.55), (-3.4, -5.55)], 0.15, "L3"),
+        ("trk", f"{u}.7", [(-3.4, -5.55), (-1.8, -5.55), (-1.3, -5.05), (-1.3, -4.25)], 0.2, "L3"),
+        ("trk", f"{u}.2", [(-8.75, -6.625), (-8.75, -5.4), (-8.45, -5.1), (-3.4, -5.1)], 0.15, "L3"),
+        ("trk", f"{u}.2", [(-3.4, -5.1), (-2.3, -5.1), (-1.95, -4.75), (-1.95, -4), (-1.55, -3.6), (-1, -3.6), (-0.35, -4.25), (0, -4.25)], 0.2, "L3"),
+        ("trk", f"{u}.5", [(-9.25, -7.625), (-9.25, -4.3), (-8.95, -4), (-3.9, -4)], 0.15, "L3"),
+        ("trk", f"{u}.6", [(-10.25, -6.625), (-10.25, -3.7), (-9.95, -3.4), (-3.6, -3.4)], 0.15, "L3"),
+        ("trk", f"{u}.6", [(-3.6, -3.4), (-3.3, -3.4), (-2.6, -4.1), (-2.6, -4.45)], 0.2, "L3"),
+        ("trk", f"{u}.1", [(-9.75, -5.625), (-9.75, -3.55)], 0.15, "B"),
+        ("trk", f"{u}.1", [(-9.75, -3.55), (-9.75, -1.75), (-7.1, 0.9), (-5.4, 0.9), (-4.9, 1.4)], 0.2, "B"),
+        ("trk", f"{u}.3", [(-8.25, -5.625), (-8.25, -3.55)], 0.15, "B"),
+        ("trk", f"{u}.3", [(-8.25, -3.55), (-8.25, -1.45)], 0.2, "B"), ("via", f"{u}.3", (-8.25, -1.45)),
+        ("trk", f"{u}.3", [(-8.25, -1.45), (-6.02, 0.78), (-4.1, 0.78), (-3.8, 0.48), (0.82, 0.48), (1.3, 0)], 0.2, "L3"),
+        ("trk", f"{u}.5", [(-3.9, -4), (-3.9, -4.5), (-3.15, -5.25), (1.6, -5.25), (1.9, -4.95), (1.9, -3.55)], 0.2), ("via", f"{u}.5", (-3.9, -4)),
+        ("trk", f"{u}.6", [(-2.6, -4.45), (-2.2, -4.85), (0.33, -4.85), (0.63, -4.55), (0.63, -3.55)], 0.2), ("via", f"{u}.6", (-2.6, -4.45)),
+        ("trk", f"{u}.7", [(-1.3, -4.25), (-1.12, -4.25), (-0.63, -3.76), (-0.63, -3.45)], 0.2), ("via", f"{u}.7", (-1.3, -4.25)),
+        ("trk", f"{u}.2", [(0, -4.25), (0, 1.02), (-0.63, 1.65), (-0.63, 2)], 0.2), ("via", f"{u}.2", (0, -4.25)),
+        ("trk", f"{u}.1", [(-4.9, 1.4), (-4.27, 2.03), (-3.44, 2.03), (-3.24, 2.23), (-3.24, 2.75)], 0.2), ("via", f"{u}.1", (-4.9, 1.4)),
+        ("trk", f"{u}.1", [(-3.24, 2.75), (-1.95, 2.75)], 0.2),          # the pull-up's pad to pin 1
+        ("trk", f"{u}.3", [(1.3, 0), (1.3, 0.55), (0.63, 1.22), (0.63, 1.95)], 0.2), ("via", f"{u}.3", (1.3, 0)),
+    ]
 
 
 def watchdog_tlv1704(u, ser7=None, ser10=None, keep=()):
@@ -803,6 +909,13 @@ def watchdog_tlv1704(u, ser7=None, ser10=None, keep=()):
     # ground guard on the margin beyond the timer capacitors, between them and the pack stage's BM and cell lanes; its
     # foot toward the fuses stands where the ground pad of C23 stood before the tile was drawn (the BM run was laid against it)
     copper += [("zone", P + "12", [(-0.3, 7.5), (-0.3, 6.2), (4.25, 6.2), (4.25, 7.2), (0.65, 7.2), (0.65, 7.5)]), ("via", P + "12", (3.55, 6.7))]
+    # The timer node's two legs off the tile, on L3 between the ground planes, 0.3 mm or more from every other net but
+    # ground: from its via beside R31 north to the debug header (J16 pin 9), passing between the tile's B- via and the
+    # VBUSP via, round the east end of DEPLOY1's L3 run and up between J16 pins 10 and 12; and west under the fuses'
+    # margin to the disable jumper (J4 pin 1). Drawn for the board's placement of J16 and J4: the points are in U1's
+    # frame, and a tile that moves takes them along (route_recipes.py then reports the ends that miss their pads).
+    copper += [("trk", P + "8", [(3.05, 4.35), (1.85, 4.35), (-0.2, 2.3), (-2.85, 2.3), (-5.35, -0.2), (-7.65, -0.2), (-8.3, 0.45), (-10.75, 0.45), (-11.25, 0.95)], 0.2, "L3"),
+               ("trk", P + "8", [(3.05, 4.35), (1.85, 5.55), (0.25, 5.55), (-0.25, 6.05), (-0.25, 10.3), (-1.45, 11.5), (-1.45, 13), (0.25, 14.7), (0.25, 16.5), (-2.75, 19.5), (-5.05, 19.5), (-6.75, 21.2)], 0.2, "L3")]
     keep = list(keep)
     if ser7:          # pad 1 to the node at R30
         copper.append(("trk", f"{ser7}.1@{u}", [(-5.3, 2.15), (-5.3, 2.91), (-4.86, 3.35)], 0.2))
