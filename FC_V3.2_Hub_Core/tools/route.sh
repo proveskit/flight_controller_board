@@ -47,12 +47,6 @@ for s in $STAGES; do
         # the late pass draws on the board: on record as a stage of its own, so the board's record stays its own
         case " $state " in *" ? "*) ;; *) state="$state late"; python3 $T/route_state.py write $B $state;; esac
         grep -q "^reference copper, late pass: .*; 0 drawing errors$" $L/hubcore_recipes_late.log || { echo "FAIL late reference copper ($L/hubcore_recipes_late.log)"; rc=1; }
-        # a part the late pass moved (tiles.LATE_MOVE) takes its label along: the label search runs again with the part
-        # where it ends (the other labels come out where they were: the search reads footprints, not copper)
-        if $PY -c "import sys; sys.path.insert(0, '$T'); import tiles; sys.exit(0 if tiles.LATE_MOVE else 1)"; then
-            $PY $T/silk.py $B 2>/dev/null > $L/hubcore_silk_late.log || { grep "^FAIL" $L/hubcore_silk_late.log; echo "FAIL silk.py after the late moves ($L/hubcore_silk_late.log)"; rc=1; }
-            grep "^silk: " $L/hubcore_silk_late.log
-        fi
         continue
     fi
     if [ "$s" = bulk ] || [ "$s" = drops ] || [ "$s" = mcubus ]; then

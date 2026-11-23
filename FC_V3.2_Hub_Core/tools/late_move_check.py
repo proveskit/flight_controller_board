@@ -12,10 +12,12 @@ ground on the board as it ends, per moved part:
              courtyard to the nearest keep box is printed, negative when the courtyard reaches into one;
   feed       its box is tile_place.FEED_KEEP mm or more from the centre line of both RF feeds;
   probe      no silk of another part or of the board lies on its pads, and a label of its own (tiles.SILK_LABELS*)
-             is within tiles.SILK_REACH mm of it or not on the board.
+             is within tiles.SILK_REACH mm of it and covers no pad and no other part's courtyard, or is not on the board.
 access_check.py (rings and insertion paths of the hand-serviced parts), tile_rule_check.py, rf_feed_check.py and
-silk.py --check run on the routed board in route.sh as well, and route.sh runs the label search (silk.py) again right
-after the move. Exits 1 with one FAIL line per broken rule.
+silk.py --check run on the routed board in route.sh as well. The label search itself (silk.py) is not run again: a
+label is part of its footprint and moves with it, and the probe rule holds it to what the search grants a label (on no
+pad and in no courtyard but its own part's); a part in tiles.SILK_LABELS must still carry its label (silk.py --check),
+one in SILK_LABELS_IF_ROOM that has none is left to the Fab drawing. Exits 1 with one FAIL line per broken rule.
 """
 import math
 import os
@@ -131,6 +133,13 @@ for ref, (u, at) in sorted(T.LATE_MOVE.items()):
             own += 1
             if gap(tb, box) > T.SILK_REACH:
                 fails.append(f"{ref}: its label {d.GetText()} is {gap(tb, box):.1f} mm away (reach {T.SILK_REACH} mm): left where the part stood")
+            for o2 in fps.values():
+                if o2.IsFlipped() != f.IsFlipped():
+                    continue
+                if o2 is not f and court(o2).OutlineCount() and gap(tb, bb(court(o2).BBox())) < 0:
+                    fails.append(f"{ref}: its label {d.GetText()} lies in the courtyard of {o2.GetReference()}")
+                if any(gap(tb, bb(p.GetBoundingBox())) < 0 for p in o2.Pads()):
+                    fails.append(f"{ref}: its label {d.GetText()} lies on a pad of {o2.GetReference()}")
         elif o is not f and any(gap(tb, p) < 0 for p in pads) and any(d.HitTest(pcbnew.VECTOR2I(MM((p[0] + p[2]) / 2 + sx * (p[2] - p[0]) / 2), MM((p[1] + p[3]) / 2 + sy * (p[3] - p[1]) / 2)))
                                                                        for p in pads for sx in (-0.7, 0, 0.7) for sy in (-0.7, 0, 0.7)):
             fails.append(f"{ref}: silk of {o.GetReference() if o else 'the board'} lies on its pad")
