@@ -17,6 +17,8 @@ rc=0
 mkdir -p "$HUBCORE_LOGDIR" || exit 1
 export HUBCORE_LOGDIR
 L=$HUBCORE_LOGDIR
+# the stage cache (stage_cache.py) is off unless HUBCORE_STAGE_CACHE names a directory: no committed board comes from it
+export HUBCORE_STAGE_CACHE=${HUBCORE_STAGE_CACHE:-off}
 export PYTHONHASHSEED=0      # set and dict-of-set iteration order is otherwise random per run: same inputs, different board
 # entry gate of the bulk-signal stage: the high-current outputs, the battery entry and the solar nets are routed first
 # (1.9-2 A on F.Cu or 1.5 mm and wider, three or more vias at Q38), and VSOLAR has its lanes before signals take L3
@@ -42,7 +44,15 @@ for s in $STAGES; do
     # HUBCORE_STAGE_TIMES=file: keep the board each stage started from and log "stage seconds cpu-seconds hash-after"
     TM=
     [ -z "$HUBCORE_STAGE_TIMES" ] || { cp $B $L/pre_$s.kicad_pcb; TM="/usr/bin/time -p -o $L/hubcore_stage_time.txt"; }
-    $TM $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > $L/hubcore_stage_$s.log
+    # a stage whose inputs are all as they were when it last ran gets that run's board back (stage_cache.py)
+    key=$($PY $T/stage_cache.py key $B $s) || { echo "stage $s: no cache key"; exit 1; }
+    if $TM $PY $T/stage_cache.py restore $B $key $L/hubcore_stage_$s.log; then
+        echo "stage $s: from the stage cache ($key)"
+    else
+        $TM $PY $T/maze_route.py $B $s 2>/dev/null > $L/hubcore_stage_$s.raw; mrc=$?
+        grep -v "^  connect" $L/hubcore_stage_$s.raw > $L/hubcore_stage_$s.log; rm -f $L/hubcore_stage_$s.raw
+        if [ $mrc = 0 ]; then $PY $T/stage_cache.py store $B $key $L/hubcore_stage_$s.log; else echo "stage $s: maze_route.py exit $mrc"; rc=1; fi
+    fi
     [ -z "$HUBCORE_STAGE_TIMES" ] || echo "$s $(awk '/^real/{r=$2} /^user/{u=$2} END{print r, u}' $L/hubcore_stage_time.txt) $($PY $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)" >> $HUBCORE_STAGE_TIMES
     cat $L/hubcore_stage_$s.log
     grep -q " 0 failed" $L/hubcore_stage_$s.log || rc=1

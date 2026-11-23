@@ -268,6 +268,22 @@ def n_tables():
     """The net tables a stage plans with: a locked stage knows the locked stages only, as when its copper was laid."""
     return [STAGE_NETS[s_] for s_ in N_LOCKED] if STAGE in N_LOCKED else list(STAGE_NETS.values())
 DRY = "--dry" in sys.argv
+if PCB == "--inputs":
+    # maze_route.py --inputs <stage>: everything but the board and its rule files that decides this stage's result, for
+    # the stage cache (stage_cache.py). A file this stage reads belongs in this list: a missing one makes a stale hit.
+    _here = os.path.dirname(os.path.abspath(__file__))
+    _files = [os.path.abspath(__file__), T.__file__, T.R.__file__]
+    if STAGE in STAGE_NETS and os.environ.get("MAZE_RUST", "") != "0":
+        import maze_rs_glue as RS  # noqa: E402
+        _files += [RS.__file__] + ([RS.LIB] if os.path.exists(RS.LIB) else [])
+    for f_ in _files:
+        print("file", os.path.relpath(f_, _here))
+    print("kicad", pcbnew.GetBuildVersion())
+    print("python", sys.version.split()[0])
+    for k_ in sorted(os.environ):
+        if k_.startswith("MAZE_") or k_ in ("PYTHONHASHSEED", "TILE_ORDER"):
+            print("env", k_, os.environ[k_])
+    sys.exit(0)
 b = pcbnew.LoadBoard(PCB)
 _T["loaded"] = time.perf_counter()
 # The net stages' A* (n_search) runs in Rust (tools/maze_rs, built by build_maze_rs.sh): the same board as the Python
