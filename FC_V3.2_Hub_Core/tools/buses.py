@@ -9,7 +9,19 @@ SPI0 and the radio's control lines hold four (owner's decision, stage 6 review A
 and Dir_Chrg_In trunks, which takes two layer changes more). The LR1121 takes an SPI clock of up to 16 MHz (SCK
 period t2 61.5 ns minimum, LR1121 data sheet v2.0 p23, SPI timing); the flight software's radio node runs its
 bus at 125 kHz today (proves-core-reference de87c83, proves_flight_control_board_v5.dtsi, an SX1276: there is no
-LR1121 node yet). At either a 50 mm line with four barrels is electrically short.
+LR1121 node yet). Stage 6 review A2 (ed20b53) measured SPI0_SCK at 64.2 mm, 439 ps one way, 53 ohm on L3, with no
+series resistor and no footprint for one: the line is electrically short only for edges of about 2.6 ns or slower.
+CONDITION OF THE WAIVER, for firmware: the SPI0 pins (PA5 to PA7 and the chip select) are set to OSPEEDR 01 (medium:
+4.2 ns maximum at 10 pF, rated to 55 MHz, STM32U575 data sheet DS13737 Rev 10 table 96 as read by the reviewer).
+Speed 00 is rated to 12.5 MHz only, so not for 16 MHz; speeds 10 and 11 (2.0 ns or less) make it an unterminated
+line with overshoot. Worst crosstalk by the reviewer's field solve, both ends open, 1 ns edge: 254 mV on CS0 from
+SCK, 71 mV on RF1_IO0 from MOSI.
+CRYSTAL KEEP-OUT WAIVER (same review, F2): drawn (late) copper is not checked against the router's rule of no via
+within 1.0 mm of a crystal's courtyard, nor the stage 6 plan's "no track on L3 under a crystal". Recorded as built at
+ed20b53: the SPI0_MOSI via at (147.9, 163.35) has its land 0.18 mm from Y2's courtyard (HSE); SPI0_MISO runs 3.3 mm
+on L3 under Y2 and 1.2 mm under its load capacitor C90. L2 and L4 are solid between; the nearest new barrel to the
+HSE_IN side is about 1.4 mm from C89's courtyard. Accepted on those grounds; the free via site at (147.3, 160.75)
+beside Y2 is not to be used without a new entry here.
 BOOT0 is routed as a bus of one net. FC_RESET is not: the stage joins it whole, but on 104 mm of top-layer track.
 """
 BUSES = {
