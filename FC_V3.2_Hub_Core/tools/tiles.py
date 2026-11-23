@@ -87,7 +87,7 @@ TILES = [
                                  c_1011="C71", c_vbat="C2", c_nrst="C94", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
                                  c_usb="C78", c_75="C74", c_100="C76", c_100b="C75", far=R.psram_landing("U5")),
                  [("R1", "U18.14", {})],
-                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18") + R.radio_control("U18"),
+                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18") + R.radio_control("U18") + R.rtc_int("U18"),
                  source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],

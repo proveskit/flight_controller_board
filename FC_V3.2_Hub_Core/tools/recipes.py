@@ -710,7 +710,7 @@ MCU_FAN = {
     # south side
     30: (_C, "L3", "SPI0", "west: U13.12"), 31: (_A, "L3", "SPI0", "west: U13.16"), 32: (_B, "L3", "SPI0", "west: U13.15"),
     33: (_C, "L3", "SPI0", "west: U13.13 / R13"), 34: (_A, "L3", "radio control", "west: U13.14 / R110, TP8"),
-    35: (_B, "L3", "radio control", "west: U13.18 / R111"), 36: (_C, "B.Cu", "I2C / RTC", "west: IC3.3 / R5"),
+    35: (_B, "L3", "radio control", "west: U13.18 / R111"), 36: (_C, "B.Cu", "RTC", "west: IC3.3 / R5 (recipes.rtc_int)"),
     38: (_B, "B.Cu", "switch control", "east: U38 / R174"), 39: (_A, "B.Cu", "switch control", "north-west: U39 / R175"),
     40: (_C, "B.Cu", "switch control", "south-west: U40 / R176"),
     41: (_B, "L3", "OSPI", "east: U5.6"), 42: (_A, "B.Cu", "OSPI", "south-east: R37 / U5.1"), 43: (_C, "L3", "OSPI", "east: U5.5"),
@@ -900,6 +900,24 @@ def radio_control(u):
         ("trk", f"{u}.35", [(-16.35, 5.2), (-16.9, 4.65), (-16.9, -1.065), (-20.185, -4.35)], 0.2, "L3"),
         ("trk", f"{u}.35", [(-20.185, -4.35), (-21.035, -4.35)], 0.2),
         ("via", f"{u}.35", (-14.95, 6.6)), ("via", f"{u}.35", (-16.35, 5.2)), ("via", f"{u}.35", (-20.185, -4.35)),
+    ]
+
+
+def rtc_int(u):
+    """RTC_INT from the MCU's pin 36 (frame of u at rotation 0) to the RTC's pull-up R5, 44 mm west, drawn whole for the
+    placement of the two parts on this board and laid late like SPI0 (tiles copper_late=). The line stays on B.Cu from
+    its escape via to a via beside R5: north-west under the package between the vias of the supply pins, north under
+    the west pad row, west through the gap north of PAYLOAD_BATT's end at (150.3, 152.0) as the southmost line there,
+    south between that trunk and the ground vias at x 148.5, then south-west and west along y 160.975. It takes the
+    place against PAYLOAD_BATT, so every other line through the gap passes north and west of it, and it uses none of
+    the via sites between BM and PAYLOAD_BATT. No via stands near the crystals; B.Cu passes under the LSE load
+    capacitors with both ground planes between. Vias pad to pad: 2 (buses.py: 4). A slow line: the RV-3032 pulls it
+    low on an alarm and holds it until the flag is cleared."""
+    return [
+        ("trk", f"{u}.36", [(-1, 4.375), (-1, 2.625), (-8.45, -4.825), (-8.45, -6.2)], 0.15, "B"),
+        ("trk", f"{u}.36", [(-8.45, -6.2), (-8.45, -8.925), (-9.35, -9.825), (-12.35, -9.825), (-13.15, -9.025), (-13.15, -6.225), (-19.6, 0.225), (-43.75, 0.225)], 0.2, "B"),
+        ("trk", f"{u}.36", [(-43.75, 0.225), (-43.75, 1.05), (-44.1, 1.4), (-44.1, 1.75)], 0.2),
+        ("via", f"{u}.36", (-43.75, 0.225)),
     ]
 
 

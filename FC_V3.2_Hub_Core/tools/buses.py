@@ -21,6 +21,7 @@ BUSES = {
     "RADIO": dict(clock=None, nets=("RF1_IO0", "RF1_IO1", "RF1_RST", "RF_CE"), vias=4, data=()),
     "SWD": dict(clock="SWCLK", nets=("SWCLK", "SWDIO"), vias=2, data=("SWDIO",)),
     "BOOT": dict(clock=None, nets=("BOOT0",), vias=4, data=()),
+    "RTC": dict(clock=None, nets=("RTC_INT",), vias=4, data=()),      # drawn whole (recipes.rtc_int): a control line
 }
 # Vias the tile stages laid on a bus net before the signal stages (not locked): the two of SDMMC1_D1's pull-up hop at
 # the SD NAND, measured at 1dab3c5. The router's budget only (maze_route.n_viamax): a signal stage may add its bus's
