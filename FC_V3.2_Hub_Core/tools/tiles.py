@@ -325,6 +325,33 @@ ACCESS = {
         ("J21", "heater harness"), ("J24", "deploy 2 harness"))},
 }
 
+# Silkscreen (tools/silk.py): no reference designator is printed (the reference field stays, hidden, and every part
+# has ${REFERENCE} on its Fab layer for the assembly drawing). A part a person plugs, probes, presses or reads gets its
+# function instead, taken from the schematic: the symbol value, or the net on its pin. Each entry lists the label and
+# shorter forms of it, tried in turn; the label goes within SILK_REACH mm of its part or not at all.
+SILK_REACH = 3.0
+SILK_USER = ("J", "JP", "TP", "SW", "RF", "BT")     # reference prefixes that need an entry below, as does every LED
+SILK_NO_LABEL = {"BT11", "BT12", "BT13", "BT14"}    # welded cells: their footprint prints + and -
+# parts a person plugs, pulls or presses (ACCESS and the other connectors): a missing label fails the build
+SILK_LABELS = {
+    "J40": ("FACE0",), "J41": ("FACE1",), "J42": ("FACE2",), "J43": ("FACE3",),     # values FACEn_CARDEDGE
+    "J1": ("FACE4",), "J2": ("FACE5",),                                             # nets F4_PWR, F5_PWR
+    "J12": ("USB",),                                                                # nets USB_D+, USB_D-
+    "J16": ("DEBUG",), "J18": ("PAYLOAD",), "J21": ("HEATER",), "J24": ("DEPLOY 2",), "J22": ("SWD",),    # values
+    "J5": ("I2C1",),                                                                # nets SDA1, SCL1 (Qwiic)
+    "J30": ("RBF",),                                                                # value RBF_Picolock
+    "J8": ("INHIBIT S1", "INH S1"), "J29": ("INHIBIT S2", "INH S2"), "J15": ("INHIBIT S3 LS", "INH S3 LS"),   # values
+    "J4": ("WDT_DISABLE", "WDT DIS"),                                               # net; shunt removed for flight
+    "SW1": ("USBBOOT", "BOOT"), "SW2": ("FC_RESET", "RESET", "RST"),                # nets
+    "RF1": ("SUB-GHZ",), "RF2": ("2.4 GHZ",),                                       # bands as in ACCESS
+    "BT1": ("CR1220",),                                                             # the cell the MY-1220-03 holder takes
+}
+# test points and LEDs: labelled where the placement leaves room (the Fab drawing names the rest)
+SILK_LABELS_IF_ROOM = {
+    "TP2": ("FC_RESET", "RESET"), "TP5": ("RF_VCC",), "TP6": ("RTC_EVI",), "TP8": ("RF_BUSY",),   # nets and values
+    "TP44": ("FDCAN1_RX",), "TP45": ("FDCAN1_TX",), "TP46": ("SPARE_PA4",), "TP47": ("CHG_INT",),  # nets
+    "D1": ("TX0",), "D2": ("RX0",), "D3": ("+3V3",), "D6": ("WDT_WDI",),                          # the net each LED shows
+}
 
 def members(t):
     return [t["anchor"]] + [s[0] for s in t["steps"]] + list(t.get("rest", []))

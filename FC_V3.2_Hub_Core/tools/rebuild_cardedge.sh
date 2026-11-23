@@ -25,6 +25,9 @@ $PY $T/route_critical.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.
 $PY $T/route_recipes.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_recipes.log || true
 cat /tmp/hubcore_recipes.log
 grep -q "^reference copper: .*; 0 drawing errors$" /tmp/hubcore_recipes.log || { echo "FAIL reference copper: drawing errors, or route_recipes.py did not finish (/tmp/hubcore_recipes.log)"; exit 1; }
+# footprints are final: references off the silk and onto Fab, functional labels on (tiles.SILK_LABELS)
+$PY $T/silk.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_silk.log || { grep "^FAIL" /tmp/hubcore_silk.log; echo "FAIL silk.py (/tmp/hubcore_silk.log)"; exit 1; }
+grep "^silk: " /tmp/hubcore_silk.log
 python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 $PY $T/layer_plan.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null || L5_BAD=1
 # waive only the allowed through-hole-over-cradle overlaps (thermal vias, J12 relief, valley reliefs)
@@ -37,6 +40,9 @@ grep "^access check" /tmp/hubcore_access.log
 # every cited datasheet layout rule held on the board, and no part parked off the board
 $PY $T/tile_rule_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_rules.log || { grep -E "^FAIL|^tile rule" /tmp/hubcore_rules.log; exit 1; }
 grep "^tile rule" /tmp/hubcore_rules.log
+# no reference designator on silk, a Fab reference on every part, every user-serviced part labelled
+$PY $T/silk.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb --check 2>/dev/null > /tmp/hubcore_silkcheck.log || { grep -E "^FAIL|^silk check" /tmp/hubcore_silkcheck.log; exit 1; }
+grep "^silk check" /tmp/hubcore_silkcheck.log
 # RF feeds: coplanar gap, via fence, clear corridor, solid L2 (measured)
 $PY $T/rf_feed_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_rf.log || { cat /tmp/hubcore_rf.log; exit 1; }
 cat /tmp/hubcore_rf.log

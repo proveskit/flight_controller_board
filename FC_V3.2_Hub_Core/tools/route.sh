@@ -38,4 +38,7 @@ grep -E "^FAIL|^L5 leg [A-Z_0-9]*:|^L5 leg check" /tmp/hubcore_l5leg.log
 # no track of another net over or under a slot of merged antipads in L2, L4 or an L5 pour (stage 5 review 2, X3)
 $PY $T/plane_slot_check.py $B 2>/dev/null > /tmp/hubcore_slots.log || rc=1
 grep -E "^FAIL|^WARN|^plane slot" /tmp/hubcore_slots.log
+# the routed board still prints no reference designator and still has its labels
+$PY $T/silk.py $B --check 2>/dev/null > /tmp/hubcore_silkcheck.log || rc=1
+grep -E "^FAIL|^silk check" /tmp/hubcore_silkcheck.log
 exit $rc
