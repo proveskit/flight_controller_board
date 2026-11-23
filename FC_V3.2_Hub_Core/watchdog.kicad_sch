@@ -3650,6 +3650,17 @@
 		)
 		(uuid "d2b92865-eaf3-4811-8878-edd2585a1ed6")
 	)
+	(text "No bypass capacitor at U1 pin 3: left off as flown (owner decision 2026-11-22).\nBasis: hub-core-evidence/routing/watchdog/bypass/REPORT.md (timing analysis with a non-ideal supply)."
+		(exclude_from_sim no)
+		(at 15.24 187.96 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "a86c64a4-d2e9-4a47-954f-ac8e1f85e198")
+	)
 	(text "Timing network: C21, C24, R17, R18, R29, R30.\nCheck against the V5e watchdog before changing any value."
 		(exclude_from_sim no)
 		(at 15.24 168.91 0)
