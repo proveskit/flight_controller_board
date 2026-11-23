@@ -35,6 +35,14 @@ VIA_WAIVER = {
 # Bus nets the mcubus stage does not route yet: net -> why. bus_report.py lists them as left open and does not fail on
 # them. A bus is routed whole or left whole.
 LEFT_OPEN = {}
+# Differential pairs: the two nets, the gap their copper keeps where they run as a pair (edge to edge, with the
+# tolerance bus_report.py allows), the most they may differ in length pad to pad, the longest run one line may make
+# away from the other at one place (the split to two parts that do not stand side by side is such a run), and the
+# vias one line may hold pad to pad: the drawn escape at the MCU and two more (stage 6 plan: at most 2 per line, both
+# lines change layer together). bus_report.py measures them; a pair named in PAIR_OPEN is listed with its reason
+# while it is not whole and fails once it is whole and out of rule.
+PAIRS = {"USB": dict(nets=("USB_DM", "USB_DP"), gap=0.2, tol=0.03, skew=1.0, alone=2.0, vias=3)}
+PAIR_OPEN = {"USB": "the pair is drawn from the MCU to the end of its escape only (recipes.mcu_usb_pair): the run to R7 / R8 is not laid yet"}
 FAN = "U18"      # the part the buses fan out from: its pin order sets the routing order (maze_route.n_river)
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
 PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper is closer than this

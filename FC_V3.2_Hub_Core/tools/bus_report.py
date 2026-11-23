@@ -8,6 +8,8 @@ another net (copper closer than PARALLEL_GAP, within 25 degrees of parallel, on 
 an upper bound of its longest single run) and which net that is most, the length that does not lie over solid ground
 (F.Cu over L2, L3 between L2 and L4; the net's own via antipads left out), and for B.Cu the L5 pours under it.
 Per bus: the spread of routed length among its data lines, and the length the clock runs beside a net of another bus.
+Differential pairs (buses.PAIRS): per line the length, the part that runs coupled at the pair's gap, the longest run
+made alone, the vias; the skew between the two lines. A pair in buses.PAIR_OPEN is listed while it is not whole.
 --check exits 1 when a bus net is not whole (the nets of buses.LEFT_OPEN excepted: they are listed with the reason),
 holds more vias on a pad-to-pad path than its bus allows (or than buses.VIA_WAIVER allows that net: each waiver is
 printed with its reason, and one that is no longer needed fails too), or a clock runs beside another bus's net for
@@ -20,7 +22,7 @@ import sys
 import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX  # noqa: E402
+from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
 mm, MM = pcbnew.ToMM, pcbnew.FromMM
@@ -144,6 +146,32 @@ def measure(n):
     return out
 
 
+def pair_measure(na, nb, gap, tol):
+    """Two nets as a pair: per net the length, and what of it runs coupled (on the other net's layer, parallel to
+    it, edge to edge within gap + tol), the gaps met on the coupled part, and the longest run made alone."""
+    out = {}
+    for n, o_ in ((na, nb), (nb, na)):
+        tot = cpl = run = alone = 0.0
+        gaps = []
+        for _, a, e, hw, L in segs.get(n, ()):
+            ln = math.dist(a, e)
+            tot += ln
+            k = max(1, int(round(ln / STEP)))
+            for s in range(k):
+                q = (a[0] + (e[0] - a[0]) * (s + 0.5) / k, a[1] + (e[1] - a[1]) * (s + 0.5) / k)
+                g = min((pdist(q, o[1], o[2]) - o[3] - hw for o in segs.get(o_, ()) if o[4] == L and
+                         abs(((e[0] - a[0]) * (o[2][0] - o[1][0]) + (e[1] - a[1]) * (o[2][1] - o[1][1])) / (ln * math.dist(o[1], o[2]) or 1)) > 0.9), default=99.0)
+                if g <= gap + tol + 1e-6:
+                    cpl += ln / k
+                    gaps.append(g)
+                    run = 0.0
+                else:
+                    run += ln / k
+                    alone = max(alone, run)
+        out[n] = dict(length=tot, coupled=cpl, gap=(min(gaps), max(gaps)) if gaps else None, alone=alone)
+    return out
+
+
 check = "--check" in sys.argv
 bad, used = [], set()
 for bus, v in BUSES.items():
@@ -179,7 +207,39 @@ for bus, v in BUSES.items():
     if worst[1] > CLOCK_PARALLEL_MAX:
         bad.append(f"clock {v['clock']} runs beside {worst[0]} for {worst[1]:.1f} mm, over {CLOCK_PARALLEL_MAX:.0f} mm")
 bad += [f"waiver for {n_}, which is no net of a bus on this board" for n_ in sorted(set(VIA_WAIVER) - used)]
+for name, v in PAIRS.items():
+    na, nb = v["nets"]
+    if na not in pads or nb not in pads:
+        continue
+    pm = pair_measure(na, nb, v["gap"], v["tol"])
+    rows = {n: measure(n) for n in (na, nb)}
+    whole = all(r["whole"] for r in rows.values())
+    skew = abs(pm[na]["length"] - pm[nb]["length"])
+    print(f"pair {name}: {'whole' if whole else 'OPEN'}, skew {skew:.2f} mm (limit {v['skew']}), gap {v['gap']} mm")
+    for n in (na, nb):
+        m, r = pm[n], rows[n]
+        print(f"  {n}: {m['length']:.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0) + f"), coupled {m['coupled']:.1f} mm"
+              + (f" at {m['gap'][0]:.3f} to {m['gap'][1]:.3f} mm" if m["gap"] else "") + f", alone {m['length'] - m['coupled']:.1f} mm (longest run {m['alone']:.1f}), "
+              f"{r['path']} vias pad to pad ({r['vias']} on the net), not over solid ground {r['off_ground']:.1f} mm")
+    if not whole and name in PAIR_OPEN:
+        print(f"    left open: {PAIR_OPEN[name]}")
+        continue
+    if whole and name in PAIR_OPEN:
+        bad.append(f"pair {name} is whole: its PAIR_OPEN entry is not needed")
+    if not whole:
+        bad.append(f"pair {name} is not whole")
+    if skew > v["skew"] + 1e-6:
+        bad.append(f"pair {name}: the lines differ by {skew:.2f} mm, over {v['skew']}")
+    if rows[na]["vias"] != rows[nb]["vias"]:
+        bad.append(f"pair {name}: {na} holds {rows[na]['vias']} vias and {nb} {rows[nb]['vias']}: the lines do not change layer together")
+    for n in (na, nb):
+        if rows[n]["path"] > v["vias"]:
+            bad.append(f"pair {name}: {n} holds {rows[n]['path']} vias pad to pad, over {v['vias']}")
+        if pm[n]["alone"] > v["alone"] + 1e-6:
+            bad.append(f"pair {name}: {n} runs {pm[n]['alone']:.1f} mm away from the other line at one place, over {v['alone']}")
+        if pm[n]["gap"] and pm[n]["gap"][0] < v["gap"] - v["tol"] - 1e-6:
+            bad.append(f"pair {name}: {n} comes within {pm[n]['gap'][0]:.3f} mm of the other line, under {v['gap']}")
 for l in bad:
     print("FAIL", l)
-print(f"bus check: {len(BUSES)} buses, {len(bad)} failures")
+print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(bad)} failures")
 sys.exit(1 if bad and check else 0)
