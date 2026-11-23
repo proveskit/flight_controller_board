@@ -47,3 +47,12 @@ FAN = "U18"      # the part the buses fan out from: its pin order sets the routi
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
 PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper is closer than this
 CLOCK_PARALLEL_MAX = 5.0  # mm a clock may run beside a data line of another bus
+# Late copper inside the crystals' keep-out (crystal_keepout_check.py): (net, part, kind) -> (bound, reason). kind "via" and
+# "F.Cu": the smallest distance to the part's courtyard the board may show, mm; "L3": the longest run under it, mm.
+_SPI0_XTAL = "SPI0 crosses the BM trunk beside the HSE crystal (recipes.spi0_bus, stage 6 review A2, F2): both ground planes lie between L3 and the crystal"
+CRYSTAL_WAIVER = {
+    ("SPI0_MOSI", "Y2", "via"): (0.24, _SPI0_XTAL + "; the via site (147.9, 163.35)"),
+    ("SPI0_MISO", "Y2", "via"): (0.75, _SPI0_XTAL + "; the via site (147.3, 162.05)"),
+    ("SPI0_MISO", "Y2", "L3"): (3.05, _SPI0_XTAL),
+    ("SPI0_MISO", "C90", "L3"): (0.95, _SPI0_XTAL + "; under the HSE_OUT load capacitor"),
+}

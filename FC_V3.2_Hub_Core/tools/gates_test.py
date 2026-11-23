@@ -13,6 +13,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   source hash   a .rs file added below src/
   DRC           a track put 0.1 mm from a pad of another net
   late moves    a part that is not where tiles.LATE_MOVE says; a target that overlaps a courtyard
+  crystals      a late via inside a crystal's keep-out without a waiver
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
@@ -198,6 +199,13 @@ def main():
     run([py, os.path.join(d, "route_recipes.py"), moved, "--late"])
     rc, out, err = run([py, os.path.join(d, lm), moved])
     case("late move: a target that overlaps a courtyard fails", rc == 1 and "courtyard overlaps the courtyard of R110" in out and "tiles.LATE_MOVE says" not in out, out + err)
+
+    # crystal keep-out of the late copper: the routed board passes with its waivers; a breach without a waiver fails
+    rc, out, err = run([py, os.path.join(sound, "crystal_keepout_check.py"), os.path.join(work, "routed.kicad_pcb")])
+    case("crystal keep-out: the routed board passes", rc == 0 and ", 0 failures" in out, out + err)
+    d = tools(work, "xtal", [("buses.py", '    ("SPI0_MOSI", "Y2", "via"): (0.24, _SPI0_XTAL + "; the via site (147.9, 163.35)"),\n', "")])
+    rc, out, err = run([py, os.path.join(d, "crystal_keepout_check.py"), os.path.join(work, "routed.kicad_pcb")])
+    case("crystal keep-out: a late via 0.25 mm from Y2 without a waiver fails", rc == 1 and "FAIL crystal keep-out SPI0_MOSI at Y2: via" in out, out + err)
 
     # MAZE_RUST=2
     rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")

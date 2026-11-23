@@ -47,6 +47,12 @@ for s in $STAGES; do
         # the late pass draws on the board: on record as a stage of its own, so the board's record stays its own
         case " $state " in *" ? "*) ;; *) state="$state late"; python3 $T/route_state.py write $B $state;; esac
         grep -q "^reference copper, late pass: .*; 0 drawing errors$" $L/hubcore_recipes_late.log || { echo "FAIL late reference copper ($L/hubcore_recipes_late.log)"; rc=1; }
+        # a part the late pass moved (tiles.LATE_MOVE) takes its label along: the label search runs again with the part
+        # where it ends (the other labels come out where they were: the search reads footprints, not copper)
+        if $PY -c "import sys; sys.path.insert(0, '$T'); import tiles; sys.exit(0 if tiles.LATE_MOVE else 1)"; then
+            $PY $T/silk.py $B 2>/dev/null > $L/hubcore_silk_late.log || { grep "^FAIL" $L/hubcore_silk_late.log; echo "FAIL silk.py after the late moves ($L/hubcore_silk_late.log)"; rc=1; }
+            grep "^silk: " $L/hubcore_silk_late.log
+        fi
         continue
     fi
     if [ "$s" = bulk ] || [ "$s" = drops ] || [ "$s" = mcubus ]; then
@@ -136,6 +142,9 @@ $PY $T/late_move_check.py $B 2>/dev/null > $L/hubcore_latemove.log || rc=1
 grep -E "^FAIL|^late move" $L/hubcore_latemove.log
 $PY $T/access_check.py $B 2>/dev/null > $L/hubcore_access_routed.log || rc=1
 grep -E "^FAIL|^access check" $L/hubcore_access_routed.log
+# drawn late copper keeps off the crystals and their load capacitors as the net stages do (buses.CRYSTAL_WAIVER)
+$PY $T/crystal_keepout_check.py $B 2>/dev/null > $L/hubcore_crystal.log || rc=1
+grep -E "^FAIL|^crystal keep-out" $L/hubcore_crystal.log | cut -c1-200
 # DRC of the board as it stands, on a copy (kicad-cli writes beside the board it reads): no error of any type beyond
 # the waived count, no clearance, hole clearance, short or crossing at any severity (drc_gate.py)
 rm -rf $L/hubcore_drc; mkdir -p $L/hubcore_drc

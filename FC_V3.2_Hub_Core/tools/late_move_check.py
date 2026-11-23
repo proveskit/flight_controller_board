@@ -14,7 +14,8 @@ ground on the board as it ends, per moved part:
   probe      no silk of another part or of the board lies on its pads, and a label of its own (tiles.SILK_LABELS*)
              is within tiles.SILK_REACH mm of it or not on the board.
 access_check.py (rings and insertion paths of the hand-serviced parts), tile_rule_check.py, rf_feed_check.py and
-silk.py --check run on the routed board in route.sh as well. Exits 1 with one FAIL line per broken rule.
+silk.py --check run on the routed board in route.sh as well, and route.sh runs the label search (silk.py) again right
+after the move. Exits 1 with one FAIL line per broken rule.
 """
 import math
 import os
