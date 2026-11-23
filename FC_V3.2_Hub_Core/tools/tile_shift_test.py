@@ -7,10 +7,14 @@ route.sh keeps the board as it stood before its first net stage as hubcore_locke
 For each case a scratch copy has one tile moved by one router lattice step (0.1 mm) along x or y: the tile's parts,
 and every track, via and reference pour that lies wholly inside the box of those parts. Copper that crosses the box
 edge stays where it is, so nothing is bent off 45 degrees (it then ends 0.1 mm off its pad or via centre, which still
-joins). The plane zones are refilled, the net stages pack, outputs and feeds are routed on the copy, and the result
+joins). So does a track or via that the step would bring inside CLEARANCE of copper that stays (the watchdog's GND via
+at x 166.425 stood 0.125 mm from a +3V3 track after a step along x); a pad that the step brings inside it cannot stay,
+and the shift is refused. The plane zones are refilled, the net stages pack, outputs and feeds are routed on the copy, and the result
 is compared with the same stages on an unmoved copy ("base"):
   0 failed, 0 THIN, no NARROW line that base does not have, and no angle-gate line that the copy did not have before
   its net stages (the kept copper makes a few; they are counted before and after).
+A case whose step would bring a pad of the tile inside the clearance of copper that stays is REFUSED, not routed, and
+is no difference: the placement itself has no room for the step (deploy along y: pad C122.2 at 0.187 mm of VBUSP).
 Exit 1 when a case differs. Default cases: deploy, fsw0 (a face e-fuse tile) and watchdog, each along x and along y.
 
 It is run on demand, not from route.sh: every case routes the three net stages (about 15 min of one core; --jobs
@@ -22,6 +26,7 @@ then finds no way at 1.5 mm in either direction, and the join is made at the fin
 corridor on this placement, and the search does not know where a path's own vias stand (it finds the same path with
 two vias too close again after n_check turns it down).
 """
+import math
 import os
 import re
 import shutil
@@ -32,12 +37,38 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 PY = sys.executable
 STEP = 0.1
+CLEARANCE = 0.2      # the board's copper clearance (maze_route.py routes to the same figure)
 STAGES = ("pack", "outputs", "feeds")
 DEFAULT = "deploy:x,deploy:y,fsw0:x,fsw0:y,watchdog:x,watchdog:y"
 
 
+def _seg_gap(a, b, c, d):
+    """Distance between the segments a-b and c-d (either may be a point)."""
+    def cross(o, p, q):
+        return (p[0] - o[0]) * (q[1] - o[1]) - (p[1] - o[1]) * (q[0] - o[0])
+
+    def to_seg(p, u, v):
+        dx, dy = v[0] - u[0], v[1] - u[1]
+        L = dx * dx + dy * dy
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((p[0] - u[0]) * dx + (p[1] - u[1]) * dy) / L))
+        return math.hypot(p[0] - u[0] - t * dx, p[1] - u[1] - t * dy)
+    if a != b and c != d and cross(a, b, c) * cross(a, b, d) < 0 and cross(c, d, a) * cross(c, d, b) < 0:
+        return 0.0
+    return min(to_seg(a, c, d), to_seg(b, c, d), to_seg(c, a, b), to_seg(d, a, b))
+
+
+def _gap(p, q):
+    """Copper to copper distance of two shapes on a common layer, None when they share none or a net.
+    A shape: (net, layers, [segment, ...], radius): a track is one segment, a via a point, a pad the four sides of its
+    box (radius 0; one shape inside the other reads as the distance of their outlines, never met at a clearance)."""
+    if p[0] == q[0] or not (p[1] & q[1]):
+        return None
+    return min(_seg_gap(a, b, c, d) for a, b in p[2] for c, d in q[2]) - p[3] - q[3]
+
+
 def shift(src, dst, tile, axis):
-    """Copy src to dst with the tile moved one step along axis. Returns (moved parts, moved copper, kept crossings)."""
+    """Copy src to dst with the tile moved one step along axis. Returns (moved parts, moved copper, kept crossings,
+    kept for clearance), or the reason the tile cannot be moved."""
     import pcbnew
     sys.path.insert(0, HERE)
     import tiles as T
@@ -53,14 +84,49 @@ def shift(src, dst, tile, axis):
 
     def inside(p):
         return x0 <= mm(p.x) <= x1 and y0 <= mm(p.y) <= y1
-    moved = kept = 0
-    for t in list(b.GetTracks()):
+    copper = set(pcbnew.LSET.AllCuMask().Seq())
+    step = (STEP if axis == "x" else 0.0, STEP if axis == "y" else 0.0)
+
+    def near(p):
+        return x0 - 2.0 <= mm(p.x) <= x1 + 2.0 and y0 - 2.0 <= mm(p.y) <= y1 + 2.0
+
+    def shape(t, by=(0.0, 0.0)):
+        if t.GetClass() == "PCB_VIA":
+            c = (mm(t.GetPosition().x) + by[0], mm(t.GetPosition().y) + by[1])
+            return (t.GetNetname(), copper, [(c, c)], mm(t.GetWidth(pcbnew.F_Cu)) / 2)
+        return (t.GetNetname(), {t.GetLayer()}, [((mm(t.GetStart().x) + by[0], mm(t.GetStart().y) + by[1]), (mm(t.GetEnd().x) + by[0], mm(t.GetEnd().y) + by[1]))], mm(t.GetWidth()) / 2)
+
+    def pad_shape(p, by=(0.0, 0.0)):
+        bb = p.GetBoundingBox()
+        c = [(mm(x) + by[0], mm(y) + by[1]) for x, y in ((bb.GetLeft(), bb.GetTop()), (bb.GetRight(), bb.GetTop()), (bb.GetRight(), bb.GetBottom()), (bb.GetLeft(), bb.GetBottom()))]
+        return (p.GetNetname(), {l_ for l_ in copper if p.IsOnLayer(l_)}, list(zip(c, c[1:] + c[:1])), 0.0)
+    moving, staying, kept = [], [], 0
+    for t in sorted(b.GetTracks(), key=lambda t_: (t_.GetClass(), t_.GetNetname(), t_.GetLayer(), t_.GetStart().x, t_.GetStart().y, t_.GetEnd().x, t_.GetEnd().y)):
         ends = [t.GetPosition()] if t.GetClass() == "PCB_VIA" else [t.GetStart(), t.GetEnd()]
         if all(inside(p) for p in ends):
-            t.Move(d)
-            moved += 1
-        elif any(inside(p) for p in ends):
-            kept += 1
+            moving.append(t)
+        else:
+            kept += any(inside(p) for p in ends)
+            if any(near(p) for p in ends):
+                staying.append(shape(t))
+    staying += [pad_shape(p) for f in b.GetFootprints() if f.GetReference() not in refs for p in f.Pads() if near(p.GetPosition())]
+    # a track or via the step would bring inside the clearance of copper that stays, stays too
+    held = 0
+    for t in list(moving):
+        if any(g is not None and g < CLEARANCE - 1e-6 and g < (_gap(shape(t), q) or 0.0) - 1e-6 for q in staying for g in [_gap(shape(t, step), q)]):
+            moving.remove(t)
+            staying.append(shape(t))
+            held += 1
+    # what moves now clears what stays, or the tile cannot take the step
+    for what, was, now in [("%s %s" % (t.GetClass() == "PCB_VIA" and "via" or "track", t.GetNetname()), shape(t), shape(t, step)) for t in moving] + \
+            [("pad %s.%s" % (f.GetReference(), p.GetNumber()), pad_shape(p), pad_shape(p, step)) for f in fps for p in f.Pads()]:
+        for q in staying:
+            g = _gap(now, q)
+            if g is not None and g < CLEARANCE - 1e-6 and g < (_gap(was, q) or 0.0) - 1e-6:
+                return "%s would stand %.3f mm from copper of %s that stays" % (what, g, q[0] or "no net")
+    for t in moving:
+        t.Move(d)
+    moved = len(moving)
     for z in b.Zones():
         bb = z.GetBoundingBox()
         if z.GetZoneName().startswith("recipe:") and inside(pcbnew.VECTOR2I(bb.GetLeft(), bb.GetTop())) and inside(pcbnew.VECTOR2I(bb.GetRight(), bb.GetBottom())):
@@ -70,7 +136,7 @@ def shift(src, dst, tile, axis):
         f.Move(d)
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
     b.Save(dst)
-    return len(fps), moved, kept
+    return len(fps), moved, kept, held
 
 
 def main():
@@ -80,7 +146,11 @@ def main():
         return args[args.index(name) + 1] if name in args else default
     if "--shift" in args:      # worker: one case, in its own process (pcbnew holds one board at a time)
         src, dst, tile, axis = args[args.index("--shift") + 1:args.index("--shift") + 5]
-        print("shifted %d parts, %d copper items; %d crossings kept" % shift(src, dst, tile, axis))
+        got = shift(src, dst, tile, axis)
+        if isinstance(got, str):
+            print("tile %s cannot move along %s: %s" % (tile, axis, got))
+            return 1
+        print("shifted %d parts, %d copper items; %d crossings kept, %d kept clear of copper that stays" % got)
         return 0
     logdir = os.environ.get("HUBCORE_LOGDIR")
     board = next((a for a in args if a.endswith(".kicad_pcb")), os.path.join(logdir, "hubcore_locked.kicad_pcb") if logdir else None)
@@ -100,6 +170,7 @@ def main():
             if os.path.exists(board[:-len(".kicad_pcb")] + ext):
                 shutil.copy(board[:-len(".kicad_pcb")] + ext, pcb[:-len(".kicad_pcb")] + ext)
         first = f'cp "{board}" "{pcb}"' if axis is None else f'"{PY}" "{__file__}" --shift "{board}" "{pcb}" {tile} {axis} > "{work}/{tag}.shift.log" 2>/dev/null'
+        # a refused shift leaves no board: the case is reported REFUSED and nothing is routed
         gate0 = f'"{PY}" "{HERE}/routing_debt.py" "{pcb}" > "{work}/{tag}.gate0.log" 2>/dev/null'
         runs = " ; ".join(f'"{PY}" "{HERE}/maze_route.py" "{pcb}" {s} 2>/dev/null | grep -v "^  connect" > "{work}/{tag}.{s}.log"' for s in STAGES)
         gate1 = f'"{PY}" "{HERE}/routing_debt.py" "{pcb}" > "{work}/{tag}.gate1.log" 2>/dev/null'
@@ -131,9 +202,16 @@ def main():
         return dict(stages=stages, fail=lines("FAIL"), thin=lines("THIN"), narrow={" ".join(l.split()[1:3]) for l in lines("NARROW")},
                     gate=sorted(acute("gate1") - acute("gate0")))
     base = read("base")
-    bad = 0
+    bad = refused = 0
     for tile, axis in cases:
         tag = tile if axis is None else f"{tile}_{axis}"
+        why = ""
+        if axis is not None and os.path.exists(f"{work}/{tag}.shift.log"):
+            why = next((l for l in open(f"{work}/{tag}.shift.log") if "cannot move" in l), "")
+        if why:
+            refused += 1
+            print(f"{tag}: REFUSED  {why.strip()[:200]}")
+            continue
         r = read(tag)
         new_narrow = sorted(r["narrow"] - base["narrow"])
         ok = len(r["stages"]) == len(STAGES) and not r["fail"] and not r["thin"] and not new_narrow and not r["gate"] and \
@@ -143,7 +221,7 @@ def main():
               + f"; THIN {len(r['thin'])}; NARROW {len(r['narrow'])} ({len(new_narrow)} new); new angle-gate lines {len(r['gate'])}")
         for l in r["fail"] + r["thin"] + [f"NARROW (new) {x}" for x in new_narrow] + [f"angle gate (new) {x}" for x in r["gate"]]:
             print("   ", l[:220])
-    print(f"tile shift test: {len(cases) - 1} cases of {STEP} mm, {bad} differ from base (logs in {work})")
+    print(f"tile shift test: {len(cases) - 1} cases of {STEP} mm, {bad} differ from base, {refused} refused (logs in {work})")
     return 1 if bad else 0
 
 

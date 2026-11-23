@@ -29,7 +29,10 @@ tile_shift_test.py (on demand) moves a tile one lattice step and expects the sam
 The bulk-signal stages (drops, mcubus: N_SIG) reuse the net-stage joins for 0.2 mm signals and plane drops; what they
 add is described at STAGE_NETS and gated so the stages before them lay the same copper.
 """
+import ast
+import hashlib
 import heapq
+import importlib
 import math
 import os
 import re
@@ -45,6 +48,8 @@ import pcbnew
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tiles as T  # noqa: E402
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, LOCKED_VIAS  # noqa: E402
+import rs_lib  # noqa: E402
+import stage_cache  # noqa: E402
 
 R = 0.025                          # obstacle map pitch
 G = 0.1                            # search lattice pitch
@@ -268,34 +273,104 @@ def n_tables():
     """The net tables a stage plans with: a locked stage knows the locked stages only, as when its copper was laid."""
     return [STAGE_NETS[s_] for s_ in N_LOCKED] if STAGE in N_LOCKED else list(STAGE_NETS.values())
 DRY = "--dry" in sys.argv
-if PCB == "--inputs":
-    # maze_route.py --inputs <stage>: everything but the board and its rule files that decides this stage's result, for
-    # the stage cache (stage_cache.py). A file this stage reads belongs in this list: a missing one makes a stale hit.
-    _here = os.path.dirname(os.path.abspath(__file__))
-    _files = [os.path.abspath(__file__), T.__file__, T.R.__file__]
-    _plib = os.path.join(_here, "paint_rs", "target", "release", "libpaint_rs.dylib")
-    if os.environ.get("MAZE_PAINT", "") != "0" and os.path.exists(_plib):
-        _files.append(_plib)
-    if STAGE in STAGE_NETS:
-        _files += [os.path.join(_here, "maze_net.py"), os.path.join(_here, "variant.py")]
-    if STAGE in STAGE_NETS and os.environ.get("MAZE_RUST", "") != "0":
-        import maze_rs_glue as RS  # noqa: E402
-        _files += [RS.__file__] + ([RS.LIB] if os.path.exists(RS.LIB) else [])
-    for f_ in _files:
-        print("file", os.path.relpath(f_, _here))
-    print("kicad", pcbnew.GetBuildVersion())
-    print("python", sys.version.split()[0])
-    for k_ in sorted(os.environ):
-        if (k_.startswith("MAZE_") and k_ != "MAZE_VARIANT") or k_ in ("PYTHONHASHSEED", "TILE_ORDER"):
-            print("env", k_, os.environ[k_])
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_LOADED = {}      # file, relative to tools/ -> sha256 of its bytes as this run loaded them
+
+
+def _loaded(path, data=None):
+    """Note a file this run has just loaded: the bytes it read (data), or the file as it stands at this moment."""
+    if data is None:
+        with open(path, "rb") as f_:
+            data = f_.read()
+    _LOADED[os.path.relpath(path, _HERE)] = hashlib.sha256(data).hexdigest()
+
+
+def _tools_modules():
+    """The file of every module this run has imported from tools/, this file among them."""
+    out = set()
+    for m_ in list(sys.modules.values()):
+        f_ = os.path.abspath(getattr(m_, "__file__", None) or "")
+        if f_.startswith(_HERE + os.sep) and f_.endswith(".py"):
+            out.add(f_)
+    return out
+
+
+def _note_modules():
+    """Note every tools/ module that has been imported since the last call, as it stands now: called right after each
+    place this file imports, so the bytes noted are the bytes loaded."""
+    for f_ in sorted(_tools_modules()):
+        if os.path.relpath(f_, _HERE) not in _LOADED:
+            _loaded(f_)
+
+
+def _stage_imports(stage):
+    """Import the tools/ modules this stage imports after this file's own top: the search's glue, and every module
+    maze_net.py names in an import anywhere in it (maze_net.py is executed, not imported, so --inputs reads its
+    imports from its text). Both --inputs and the run call this, so both list the same modules."""
+    if stage in STAGE_NETS:
+        if os.environ.get("MAZE_RUST", "") != "0":
+            importlib.import_module("maze_rs_glue")
+        with open(os.path.join(_HERE, "maze_net.py"), "rb") as f_:
+            tree = ast.parse(f_.read())
+        for n_ in ast.walk(tree):
+            names = [a_.name for a_ in n_.names] if isinstance(n_, ast.Import) else [n_.module] if isinstance(n_, ast.ImportFrom) and n_.module else []
+            for name in names:
+                if os.path.exists(os.path.join(_HERE, name.split(".")[0] + ".py")):
+                    importlib.import_module(name)
+    _note_modules()
+
+
+def _input_files(stage):
+    """The files, beside the board and its rule files, that decide this stage's result: every tools/ module the run has
+    imported (read from sys.modules, so a new import is in the stage cache's key without a word here), maze_net.py,
+    which is executed and not imported, and the Rust libraries. A file a stage reads in another way (open, exec, a
+    library) is in no list until it is added here: a missing one makes a stale hit in the stage cache."""
+    files = sorted(_tools_modules())
+    if os.environ.get("MAZE_PAINT", "") != "0" and os.path.exists(rs_lib.path("paint_rs")):
+        files.append(rs_lib.path("paint_rs"))
+    if stage in STAGE_NETS:
+        if os.environ.get("MAZE_RUST", "") != "0" and os.path.exists(rs_lib.path("maze_rs")):
+            files.append(rs_lib.path("maze_rs"))
+        files.append(os.path.join(_HERE, "maze_net.py"))
+    return files
+
+
+def _input_rows(stage):
+    """One row for everything but the board and its rule files that decides this stage's result (stage_cache.py makes
+    the key of them): the files of _input_files with the hash _loaded noted, the KiCad and python versions, the
+    settings. A file in the list that was never noted is a KeyError: the list and the loads have come apart."""
+    rows = ["file %s %s" % (os.path.relpath(f_, _HERE), _LOADED[os.path.relpath(f_, _HERE)]) for f_ in _input_files(stage)]
+    rows += ["kicad " + pcbnew.GetBuildVersion(), "python " + sys.version.split()[0]]
+    rows += ["env %s %s" % (k_, os.environ[k_]) for k_ in sorted(os.environ)
+             if (k_.startswith("MAZE_") and k_ != "MAZE_VARIANT") or k_ in ("PYTHONHASHSEED", "TILE_ORDER")]
     # a variant (variant.py) enters the key of the net stages it binds, as written for that stage: the locked stages
     # and the net stages it leaves alone keep their entries
-    if STAGE in STAGE_NETS:
+    if stage in STAGE_NETS:
         import variant  # noqa: E402
-        if variant.stage_key(os.environ.get("MAZE_VARIANT", ""), STAGE):
-            print("variant", variant.stage_key(os.environ["MAZE_VARIANT"], STAGE))
+        if variant.stage_key(os.environ.get("MAZE_VARIANT", ""), stage):
+            rows.append("variant " + variant.stage_key(os.environ["MAZE_VARIANT"], stage))
+    return rows
+
+
+if PCB == "--inputs":
+    # maze_route.py --inputs <stage>: the rows of this stage with the files as they stand now, before the stage runs.
+    # The run itself prints "inputs <hash of the same rows>" from the bytes it loaded: stage_cache.py stores a result
+    # only when the two agree, so a file saved while the stage ran is never kept under the key of the file before it.
+    _stage_imports(STAGE)
+    for f_ in _input_files(STAGE):
+        _loaded(f_)
+    print("\n".join(_input_rows(STAGE)))
     sys.exit(0)
+# the run imports here what --inputs imported, and holds every later import against it (_late, before the board is
+# written): a module --inputs does not see is in no key
+_stage_imports(STAGE)
+_KEYED = set(_input_files(STAGE))
+# the board, its project file and its rules file as this run loads them, for the stage cache to hold against its key:
+# read once before pcbnew reads them and compared after, so the rows are of the bytes pcbnew loaded
+_BOARD_ROWS, _BOARD_RAW = stage_cache.board_rows(PCB)
 b = pcbnew.LoadBoard(PCB)
+if stage_cache.raw_stamp(PCB) != _BOARD_RAW:
+    sys.exit("stage %s: %s, its project file or its rules file changed while the board was loaded" % (STAGE, PCB))
 _T["loaded"] = time.perf_counter()
 # The net stages' A* (n_search) runs in Rust (tools/maze_rs, built by build_maze_rs.sh): the same board as the Python
 # search, bit for bit (same board hash on all nine stages, and no search of outputs, drops or mcubus differs in compare
@@ -315,6 +390,7 @@ if STAGE in STAGE_NETS:
             print("FAIL MAZE_RUST=%s but %s is not built: run tools/build_maze_rs.sh" % (MAZE_RUST, RS.LIB))
             sys.exit(1)
         if _RS is not None:
+            _loaded(RS.LIB)
             assert _RS.mz_slot_nets(0, None, 0) == 0      # SLOT_NETS[0], the empty set
     print("n_search: %s" % ("Python (MAZE_RUST=0)" if MAZE_RUST == "0" else "Python (maze_rs is not built: tools/build_maze_rs.sh)" if _RS is None
                             else "Rust and Python compared" if MAZE_RUST == "2" else "Rust"))
@@ -396,7 +472,7 @@ padf = [bytearray(N) for _ in LAYERS]          # non-thermal SMD pad copper: no 
 ovr = [bytearray(N) for _ in LAYERS]           # pad centreline cells forced over a neighbour's inflation: 0.2 mm only
 # paint() runs in Rust when tools/paint_rs is built (build_maze_rs.sh): the same maps, cell for cell. MAZE_PAINT=0 keeps
 # the Python paint. A library of its own, so the locked stages load nothing of the net stages' search (maze_rs).
-PAINT_LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "paint_rs", "target", "release", "libpaint_rs.dylib")
+PAINT_LIB = rs_lib.path("paint_rs")
 
 
 class _Grid(ctypes.Structure):
@@ -405,7 +481,12 @@ class _Grid(ctypes.Structure):
 
 _PT = None
 if os.environ.get("MAZE_PAINT", "") != "0" and os.path.exists(PAINT_LIB):
-    _PT = ctypes.CDLL(PAINT_LIB).pt_paint
+    _PT = rs_lib.load("paint_rs")
+    if getattr(_PT, "pt_abi_size", lambda: 0)() != ctypes.sizeof(_Grid):
+        sys.exit("%s does not fit maze_route.py: its Grid is %d bytes, _Grid is %d. Make paint_rs/src/lib.rs and _Grid agree, then run tools/build_maze_rs.sh"
+                 % (PAINT_LIB, getattr(_PT, "pt_abi_size", lambda: 0)(), ctypes.sizeof(_Grid)))
+    _PT = _PT.pt_paint
+    _loaded(PAINT_LIB)
     _PT.argtypes = [ctypes.POINTER(_Grid), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
                     ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double), ctypes.c_double]
     _PT.restype = None
@@ -1255,9 +1336,18 @@ def rollback(c, mark):
 # A tile stage never reads that file: what it lists at the end is empty for it.
 pour_bad, early, on_board, thin_changes, narrows = [], [], [], [], []
 if STAGE in STAGE_NETS:
-    _net = os.path.join(os.path.dirname(os.path.abspath(__file__)), "maze_net.py")
-    with open(_net, encoding="utf-8") as _f:
-        exec(compile(_f.read(), _net, "exec"))
+    _net = os.path.join(_HERE, "maze_net.py")
+    with open(_net, "rb") as _f:
+        _src = _f.read()
+    _loaded(_net, _src)
+    exec(compile(_src, _net, "exec"))
+# what this run loaded, for the stage cache to hold against the key it took before the run, and which engine ran: a
+# library that is not built leaves the Python paint or search, and the stage log says so
+print("inputs " + hashlib.sha256("\n".join(_input_rows(STAGE)).encode()).hexdigest()[:16])
+print("board " + stage_cache.rows_hash(_BOARD_ROWS))
+print("engine: paint %s%s" % ("rust (paint_rs %s)" % rs_lib.LOADED["paint_rs"] if _PT is not None else "python",
+                              "" if STAGE not in STAGE_NETS else ", n_search %s" % (
+                                  "python" if _RS is None else "rust%s (maze_rs %s)" % (" and python compared" if MAZE_RUST == "2" else "", rs_lib.LOADED["maze_rs"]))))
 if os.environ.get("MAZE_MAP"):           # debug: ASCII centreline map around REF.PAD on F.Cu
     ref, num = os.environ["MAZE_MAP"].split(".")
     p = next(q for q in b.FindFootprintByReference(ref).Pads() if q.GetNumber() == num)
@@ -1500,6 +1590,11 @@ for f_ in narrows:
     print("NARROW", f_)
 if os.environ.get("MAZE_GRIDS"):
     grids("end")
+# a tools/ module imported where --inputs does not import it is in no key: the stage stops before it writes a board
+_late = sorted(os.path.relpath(f_, _HERE) for f_ in _tools_modules() - _KEYED)
+if _late:
+    sys.exit("stage %s: %s imported where `maze_route.py --inputs` does not see it, so the stage cache's key does not hold it: "
+             "import it at the top of maze_route.py or of maze_net.py" % (STAGE, ", ".join(_late)))
 if not DRY:
     for it in new_items:
         if not any(it is o_ for o_ in on_board):
@@ -1510,6 +1605,8 @@ print(f"{'would add' if DRY else 'added'} {sum(1 for it in new_items if it.GetCl
       f"{sum(1 for it in new_items if it.GetClass() == 'PCB_VIA')} vias")
 if MAZE_RUST == "2" and _RS is not None:
     print("MAZE_RUST compare: %d searches, %d differ" % tuple(_rs_diff))
+    if _rs_diff[1]:      # a gate: the stage fails, and route.sh with it
+        sys.exit("stage %s: MAZE_RUST compare: %d of %d searches differ between Rust and Python" % ((STAGE,) + tuple(_rs_diff[::-1])))
 if _TIMING:
     _end = time.perf_counter()
     print("timing: total %.1f s; load %.1f, set-up %.1f, routing loop %.1f, fill and save %.1f; search %.1f s in %d calls, n_search %.1f s in %d calls"

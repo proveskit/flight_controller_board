@@ -27,12 +27,12 @@ def _value(knob, text):
     """The knob's value as the router takes it; ValueError when the text is not one."""
     if knob in _NUM:
         v = _NUM[knob](text)
-        if v <= 0:
+        if not math.isfinite(v) or v <= 0:      # nan passes "<= 0" and stops the Rust search with a panic
             raise ValueError
         return v
     if knob == "lcost":
         v = [float(x) for x in text.split(":")]
-        if len(v) != 3 or min(v) <= 0:
+        if len(v) != 3 or not all(math.isfinite(x) and x > 0 for x in v):
             raise ValueError
         return v
     if knob == "order":

@@ -58,6 +58,7 @@ static mut MAPS: Option<Maps> = None;
 static mut SLOT_NETS: Vec<Vec<i32>> = Vec::new();
 
 /// The layout of Maps, Search, Tee and Land and the meaning of their fields: maze_rs_glue.ABI must equal it.
+/// Raise both when a field is added, moved or given another meaning (2: Search.maxvia).
 #[no_mangle]
 pub extern "C" fn mz_abi() -> i32 {
     2
@@ -1003,4 +1004,23 @@ unsafe fn run(q: &Search) -> Result<Out, Fault> {
         }
     }
     Ok(Out { status: 0, nodes: n, closest, fin: (0, 0) })
+}
+
+/// The hash of the source this library was built from (build.rs), for rs_lib.py to hold against the source as it stands.
+/// The size in bytes of the structure maze_rs_glue.ABI_STRUCTS[i] mirrors, 0 past the last: a field added on one side
+/// only changes it, whether or not mz_abi() was raised.
+#[no_mangle]
+pub extern "C" fn mz_abi_size(i: i32) -> i32 {
+    (match i {
+        0 => std::mem::size_of::<Maps>(),
+        1 => std::mem::size_of::<Search>(),
+        2 => std::mem::size_of::<Tee>(),
+        3 => std::mem::size_of::<Land>(),
+        _ => 0,
+    }) as i32
+}
+
+#[no_mangle]
+pub extern "C" fn mz_src_hash() -> *const std::os::raw::c_char {
+    concat!(env!("SRC_HASH"), "\0").as_ptr() as *const std::os::raw::c_char
 }

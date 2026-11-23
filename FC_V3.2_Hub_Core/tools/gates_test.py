@@ -1,0 +1,217 @@
+"""Test of the build's gates: each one is held against a fault put into a copy of tools/, and against the tools as they stand.
+
+KiCad python: gates_test.py <board before feeds.kicad_pcb> <routed board.kicad_pcb> [--keep]
+The first board is one the feeds stage can start from (route.sh keeps $HUBCORE_LOGDIR/pre_feeds.kicad_pcb when
+HUBCORE_STAGE_TIMES is set), the second the routed board; each with its project and rules file beside it. Nothing is
+written beside either: the boards and tools/ are copied to a temporary directory (kept with --keep). The libraries
+must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes a gate or the sound tools fail one.
+  narrow_gate   a comma missing in ACCEPTED, a stale entry
+  stage inputs  an edit to buses.py changes the key of drops, mcubus and power; a new tools/ module imported at the top of maze_route.py and in maze_net.py is in the key; an edit to
+                it changes the key; one imported where --inputs does not see it stops the stage
+  stage cache   off without HUBCORE_STAGE_CACHE; no store when the board's hash is not the key's
+  ABI           a field added to maze_rs_glue.Search, another ABI number, a field added to maze_route._Grid
+  source hash   a .rs file added below src/
+  DRC           a track put 0.1 mm from a pad of another net
+  MAZE_RUST=2   a search counted as different
+  variants      a variant with default's clearance errors; a default that fails
+"""
+import collections
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+KICAD_CLI = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
+RESULTS = []
+
+
+def tools(work, name, edits=(), files=()):
+    """A copy of tools/ with each (file, old, new) edit made once and each (file, text) written."""
+    d = os.path.join(work, name)
+    shutil.copytree(HERE, d, ignore=shutil.ignore_patterns("__pycache__", "debug", "build", "deps", "incremental", ".fingerprint"))
+    for f, old, new in edits:
+        with open(os.path.join(d, f)) as fh:
+            text = fh.read()
+        assert text.count(old) == 1, "%s: %r is there %d times" % (f, old, text.count(old))
+        with open(os.path.join(d, f), "w") as fh:
+            fh.write(text.replace(old, new))
+    for f, text in files:
+        os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
+        with open(os.path.join(d, f), "w") as fh:
+            fh.write(text)
+    return d
+
+
+def run(args, **env):
+    e = dict(os.environ, PYTHONHASHSEED="0", **env)
+    for k in ("HUBCORE_STAGE_CACHE", "MAZE_RUST", "MAZE_PAINT", "MAZE_VARIANT"):
+        if k not in env:
+            e.pop(k, None)
+    p = subprocess.run(args, env=e, capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
+
+
+def case(name, ok, detail=""):
+    RESULTS.append(ok)
+    print("%s  %s%s" % ("ok  " if ok else "FAIL", name, (": " + detail.strip().splitlines()[-1][:150]) if detail.strip() else ""))
+
+
+def copy_board(src, dst):
+    for e in ("kicad_pcb", "kicad_pro", "kicad_dru"):
+        shutil.copyfile(src[:-len("kicad_pcb")] + e, dst[:-len("kicad_pcb")] + e)
+    return dst
+
+
+def near_pad_track(board, out):
+    """The board with a 0.2 mm track of another net 0.1 mm from an F.Cu pad's edge."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    pads = sorted((p for f in b.GetFootprints() for p in f.Pads() if p.IsOnLayer(pcbnew.F_Cu) and p.GetNetname() and not p.HasHole()),
+                  key=lambda p: (p.GetParentFootprint().GetReference(), p.GetNumber()))
+    pad = pads[0]
+    other = next(p for p in pads if p.GetNetname() != pad.GetNetname())
+    box = pad.GetBoundingBox()
+    x = box.GetRight() + pcbnew.FromMM(0.2)      # the track's edge 0.1 mm from the pad's
+    t = pcbnew.PCB_TRACK(b)
+    t.SetStart(pcbnew.VECTOR2I(x, box.GetTop()))
+    t.SetEnd(pcbnew.VECTOR2I(x, box.GetBottom()))
+    t.SetWidth(pcbnew.FromMM(0.2))
+    t.SetLayer(pcbnew.F_Cu)
+    t.SetNet(other.GetNet())
+    b.Add(t)
+    b.Save(out)
+    return "%s.%s" % (pad.GetParentFootprint().GetReference(), pad.GetNumber())
+
+
+def drc(board, tools_dir):
+    subprocess.run([KICAD_CLI, "pcb", "drc", "--severity-all", "--all-track-errors", "--format", "json", "-o", board + ".drc.json", board],
+                   capture_output=True)
+    return run(["python3", os.path.join(tools_dir, "drc_gate.py"), board + ".drc.json"])
+
+
+def main():
+    pre, routed = sys.argv[1], sys.argv[2]
+    work = tempfile.mkdtemp(prefix="gates_test_")
+    py = sys.executable
+    sound = tools(work, "sound")
+    board = copy_board(pre, os.path.join(work, "pre.kicad_pcb"))
+    log = os.path.join(work, "narrow.log")
+    with open(log, "w") as f:
+        f.write("stage feeds: 8 connections routed, 0 GND straps, 0 failed, 0 neck-downs: \nNARROW VSOLAR J41.2 0.5 mm, 1 searches at 1.5 mm\n")
+
+    # narrow_gate
+    rc, out, err = run(["python3", os.path.join(sound, "narrow_gate.py"), "--selftest"])
+    case("narrow_gate: selftest", rc == 0, out)
+    rc, out, err = run(["python3", os.path.join(sound, "narrow_gate.py"), log])
+    case("narrow_gate: a NARROW line is not accepted by the empty list", rc == 1 and "not accepted" in out, out)
+    entry = '("feeds", "NARROW", "VSOLAR", "J41.2", "0.5", "test")'
+    for name, accepted, want in (
+            ("its own entry accepts the line", "(%s,)" % entry, 0),
+            ("a comma missing after the only entry is refused", "(%s)" % entry, 1),
+            ("a comma missing between two entries is refused", "(%s %s)" % (entry, entry.replace("J41.2", "J42.2")), 1),
+            ("a comma missing between two prefix strings is refused", '("NARROW VSOLAR J41.2 " "NARROW VSOLAR J42.2 ")', 1),
+            ("a stale entry fails", "(%s, %s)" % (entry, entry.replace("J41.2", "J42.2")), 1)):
+        d = tools(work, "narrow_%d" % len(RESULTS), [("narrow_gate.py", "ACCEPTED = ()", "ACCEPTED = " + accepted)])
+        rc, out, err = run(["python3", os.path.join(d, "narrow_gate.py"), log])
+        case("narrow_gate: " + name, (rc != 0) == bool(want), out + err)
+
+    # stage inputs
+    probe = [("zz_probe.py", "X = 1\n")]
+    rc, base_rows, err = run([py, os.path.join(sound, "maze_route.py"), "--inputs", "feeds"])
+    case("stage inputs: --inputs lists the tools as they stand", rc == 0 and "file zz_probe.py" not in base_rows, err)
+    for name, edit in (("at the top of maze_route.py", ("maze_route.py", "import rs_lib  # noqa: E402\n", "import rs_lib  # noqa: E402\nfrom zz_probe import X  # noqa\n")),
+                       ("in maze_net.py", ("maze_net.py", "import variant as _variant  # noqa: E402\n", "import variant as _variant  # noqa: E402\nimport zz_probe  # noqa\n"))):
+        d = tools(work, "inputs_%d" % len(RESULTS), [edit], probe)
+        rc, rows, err = run([py, os.path.join(d, "maze_route.py"), "--inputs", "feeds"])
+        with open(os.path.join(d, "zz_probe.py"), "w") as f:
+            f.write("X = 2\n")
+        rc2, rows2, err = run([py, os.path.join(d, "maze_route.py"), "--inputs", "feeds"])
+        case("stage inputs: a module imported %s is in the key, and an edit to it changes the key" % name,
+             rc == 0 and rc2 == 0 and "file zz_probe.py" in rows and rows != rows2, err)
+    # a module every stage of this board loads without a word in any list: buses.py, and the signal stages' key with it
+    d = tools(work, "buses", [("buses.py", '"""Signal buses of', '"""Edited. Signal buses of')])
+    for stage in ("drops", "mcubus", "power"):
+        rows = run([py, os.path.join(sound, "maze_route.py"), "--inputs", stage])[1]
+        rows2 = run([py, os.path.join(d, "maze_route.py"), "--inputs", stage])[1]
+        diff = [a.split()[1] for a, b in zip(rows.splitlines(), rows2.splitlines()) if a != b]
+        case("stage inputs: an edit to buses.py changes the key of %s, and nothing else in it" % stage, diff == ["buses.py"], str(diff))
+    rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"])
+    key = run([py, os.path.join(sound, "stage_cache.py"), "key", board, "feeds"])[1].split()
+    ran = dict(re.findall(r"^(inputs|board) (\w+)$", out, re.M))
+    case("stage inputs: the sound feeds stage runs, and loaded the inputs and the board its key was made of",
+         rc == 0 and " 0 failed" in out and key[1:] == [ran.get("inputs"), ran.get("board")], err)
+    with open(os.path.join(work, "stage.log"), "w") as f:
+        f.write(out)
+    d = tools(work, "late", [("maze_route.py", "# a tools/ module imported where --inputs", "import zz_probe  # noqa\n# a tools/ module imported where --inputs")], probe)
+    rc, out, err = run([py, os.path.join(d, "maze_route.py"), board, "feeds", "--dry"])
+    case("stage inputs: a module imported where --inputs does not see it stops the stage", rc != 0 and "zz_probe.py imported where" in err, err)
+
+    # stage cache
+    cache = os.path.join(work, "cache")
+    code = "import sys; sys.path.insert(0, %r); import stage_cache; print(stage_cache.root())" % sound
+    case("stage cache: off without HUBCORE_STAGE_CACHE, with a log folder set", run(["python3", "-c", code], HUBCORE_LOGDIR=work)[1].strip() == "None")
+    case("stage cache: off when HUBCORE_STAGE_CACHE=off", run(["python3", "-c", code], HUBCORE_STAGE_CACHE="off")[1].strip() == "None")
+    rc, out, err = run([py, os.path.join(sound, "stage_cache.py"), "store", board, key[0], os.path.join(work, "stage.log"), key[1], "0" * 16], HUBCORE_STAGE_CACHE=cache)
+    case("stage cache: no store when the board the run loaded is not the key's", "not stored" in out and not os.path.exists(os.path.join(cache, key[0])), out)
+    rc, out, err = run([py, os.path.join(sound, "stage_cache.py"), "store", board, key[0], os.path.join(work, "stage.log")] + key[1:], HUBCORE_STAGE_CACHE=cache)
+    case("stage cache: stored when both are", os.path.exists(os.path.join(cache, key[0], "meta.json")), out + err)
+
+    # ABI
+    load = "import sys; sys.path.insert(0, %r); import maze_rs_glue; maze_rs_glue.load()"
+    case("ABI: the library fits maze_rs_glue.py", run([py, "-c", load % sound])[0] == 0)
+    d = tools(work, "abi_field", [("maze_rs_glue.py", '("fin_ref", c_int), ("chain_len", c_int)]', '("fin_ref", c_int), ("chain_len", c_int), ("added", c_int64)]')])
+    rc, out, err = run([py, "-c", load % d])
+    case("ABI: a field added to maze_rs_glue.Search is refused", rc != 0 and "Search is" in err, err)
+    d = tools(work, "abi_number", [("maze_rs_glue.py", "ABI = 2 ", "ABI = 3 ")])
+    rc, out, err = run([py, "-c", load % d])
+    case("ABI: another ABI number is refused", rc != 0 and "mz_abi() is 2" in err, err)
+    d = tools(work, "abi_grid", [("maze_route.py", '("nx", ctypes.c_int), ("ny", ctypes.c_int)]', '("nx", ctypes.c_int), ("ny", ctypes.c_int), ("added", ctypes.c_double)]')])
+    rc, out, err = run([py, os.path.join(d, "maze_route.py"), board, "feeds", "--dry"])
+    case("ABI: a field added to maze_route._Grid is refused", rc != 0 and "Grid is" in err, err)
+
+    # source hash
+    case("source hash: the libraries were built from this source", run(["python3", os.path.join(sound, "rs_lib.py"), "check"])[0] == 0)
+    d = tools(work, "nested", files=[("maze_rs/src/deep/more.rs", "// new\n")])
+    rc, out, err = run(["python3", os.path.join(d, "rs_lib.py"), "check"])
+    case("source hash: a .rs file added below src/ makes the library stale", rc != 0, err)
+
+    # DRC
+    rc, out, err = drc(copy_board(routed, os.path.join(work, "routed.kicad_pcb")), sound)
+    case("DRC: the routed board passes", rc == 0, out + err)
+    pad = near_pad_track(os.path.join(work, "routed.kicad_pcb"), copy_board(routed, os.path.join(work, "near.kicad_pcb")))
+    rc, out, err = drc(os.path.join(work, "near.kicad_pcb"), sound)
+    case("DRC: a track 0.1 mm from %s fails" % pad, rc == 1 and "clearance" in out.split("beyond the waived")[0], out + err)
+
+    # MAZE_RUST=2
+    rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")
+    case("MAZE_RUST=2: the sound feeds stage has 0 differ", rc == 0 and ", 0 differ" in out, out)
+    d = tools(work, "differ", [("maze_net.py", "_rs_diff = [0, 0]", "_rs_diff = [0, 1]")])
+    rc, out, err = run([py, os.path.join(d, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")
+    case("MAZE_RUST=2: a search counted as different fails the stage", rc != 0 and "1 of" in err, err)
+
+    # variants
+    sys.path.insert(0, sound)
+    import variants_score
+    w = variants_score.drc_gate.WAIVED["pth_inside_courtyard"]
+    row = dict(rc="0", missing=[], failed=0, narrow=0, thin=0)
+    rows = [dict(row, variant="default", drc=collections.Counter(pth_inside_courtyard=w, clearance=2)),
+            dict(row, variant="via=2.4", drc=collections.Counter(pth_inside_courtyard=w, clearance=2))]
+    variants_score.judge(rows)
+    case("variants: a variant with default's clearance errors fails, and so does default", all(r["why"] for r in rows), str([r["why"] for r in rows]))
+    rows = [dict(row, variant="default", drc=collections.Counter(pth_inside_courtyard=w)), dict(row, variant="via=2.4", drc=collections.Counter(pth_inside_courtyard=w + 1))]
+    variants_score.judge(rows)
+    case("variants: the waived count passes, one more of the waived type fails", [bool(r["why"]) for r in rows] == [False, True])
+
+    if "--keep" in sys.argv:
+        print("kept: " + work)
+    else:
+        shutil.rmtree(work, ignore_errors=True)
+    print("gates_test: %d cases, %d failed" % (len(RESULTS), RESULTS.count(False)))
+    return 1 if False in RESULTS else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

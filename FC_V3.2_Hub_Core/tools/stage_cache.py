@@ -1,17 +1,24 @@
 """Cache of routed stages: a stage whose inputs are all unchanged gets the board it produced last time (route.sh).
 
-KiCad python: stage_cache.py key <board.kicad_pcb> <stage>             prints the key of this stage on this board
-              stage_cache.py restore <board.kicad_pcb> <key> <log>     exit 0: board, project file and stage log put back
-              stage_cache.py store <board.kicad_pcb> <key> <log>       keep the routed board, project file and stage log
-The cache lives in $HUBCORE_STAGE_CACHE (default $HUBCORE_RUN_DIR/stage_cache, /tmp/stage_cache without a run
-directory). HUBCORE_STAGE_CACHE=off: no cache.
+KiCad python: stage_cache.py key <board.kicad_pcb> <stage>               prints the key of this stage on this board, the
+                                                                         hash of the router's own inputs in it, and
+                                                                         the hash of the board and its rule files in it
+              stage_cache.py restore <board.kicad_pcb> <key> <log>       exit 0: board, project file and stage log put back
+              stage_cache.py store <board.kicad_pcb> <key> <log> <inputs> <board>   keep the routed board, project file and stage log
+The cache is OFF unless HUBCORE_STAGE_CACHE names its directory: there is no default one, so no build takes a board
+from a cache it did not ask for, and two worktrees never meet in one by accident. HUBCORE_STAGE_CACHE=off, or unset,
+or empty: no cache. The committed board (tiles/board.hash) comes from a build without it: repro_check.sh turns it off.
 
 The key is a hash of everything the stage's result depends on:
   - the stage name
   - the board the stage starts from, as board_key.py reads it (the whole file but uuids and top-level order)
   - the project file (uuids and the order of the DRC exclusions taken out) and the rules file beside the board
-  - what `maze_route.py --inputs <stage>` lists: the router's sources as this stage loads them, the Rust library for
-    the net stages, the KiCad and python versions, and the MAZE_*, TILE_ORDER and PYTHONHASHSEED settings
+  - what `maze_route.py --inputs <stage>` lists: the router's sources as this stage loads them, the Rust libraries,
+    the KiCad and python versions, and the MAZE_*, TILE_ORDER and PYTHONHASHSEED settings
+The key is taken before the stage runs, and the router reads its files after that. So the run prints the hash of the
+same list made from the bytes it loaded ("inputs <hash>" in the stage log), and of the board, project and rules files
+as they stood when it loaded the board ("board <hash>"), and store keeps a result only when both are the hashes the
+key was made of: a file saved while the stage ran never stands under the key of the file before it.
 An entry is written to a temporary directory and renamed, so a build that is stopped half way leaves no entry.
 Several builds may share one cache (variants.sh): an entry is never changed once it stands (a second build with the
 same key keeps the first one's entry), a hit copies the kept files beside their targets, checks the copies against
@@ -37,8 +44,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def root():
-    d = os.environ.get("HUBCORE_STAGE_CACHE") or os.path.join(os.environ.get("HUBCORE_RUN_DIR", "/tmp"), "stage_cache")
-    return None if d == "off" else d
+    """The cache directory, None when the cache is off: it is on only when HUBCORE_STAGE_CACHE names a directory."""
+    d = os.environ.get("HUBCORE_STAGE_CACHE", "")
+    return None if d in ("", "off") else d
 
 
 def sha(path):
@@ -53,29 +61,55 @@ def beside(board, ext):
     return board[:-len("kicad_pcb")] + ext
 
 
-def pro_key(pro):
-    """Hash of the project file without what changes from build to build of the same board: the uuids, and the order of
-    the DRC exclusions (cradle_exclusions.py writes them in the order of a DRC report, KiCad sorts them on save)."""
-    with open(pro, encoding="utf-8") as f:
-        cfg = json.load(f)
+def pro_key(text):
+    """Hash of the project file's text without what changes from build to build of the same board: the uuids, and the
+    order of the DRC exclusions (cradle_exclusions.py writes them in the order of a DRC report, KiCad sorts them on save)."""
+    cfg = json.loads(text)
     design = cfg.get("board", {}).get("design_settings", {})
     if isinstance(design.get("drc_exclusions"), list):
         design["drc_exclusions"] = sorted(_UUID.sub("", json.dumps(e)) for e in design["drc_exclusions"])
     return hashlib.sha256(_UUID.sub("", json.dumps(cfg, sort_keys=True)).encode()).hexdigest()
 
 
+def board_rows(board):
+    """(the key rows of the board, its project file and its rules file, the sha256 of the bytes they were made of):
+    each file is read once, so the rows are of exactly the bytes the second value names."""
+    rows, raw = [], hashlib.sha256()
+    for ext, row in (("kicad_pcb", lambda t: "board " + board_key.key_text(t)), ("kicad_pro", lambda t: "pro " + pro_key(t)),
+                     ("kicad_dru", lambda t: "dru " + hashlib.sha256(t.encode()).hexdigest())):
+        if os.path.exists(beside(board, ext)):
+            with open(beside(board, ext), "rb") as f:
+                data = f.read()
+            raw.update(data)
+            rows.append(row(data.decode("utf-8")))
+        elif ext == "kicad_dru":
+            rows.append("dru none")
+        raw.update(b"\0" + ext.encode() + b"\0")
+    return rows, raw.hexdigest()
+
+
+def raw_stamp(board):
+    """The second value of board_rows, without reading what the files say."""
+    raw = hashlib.sha256()
+    for ext in ("kicad_pcb", "kicad_pro", "kicad_dru"):
+        if os.path.exists(beside(board, ext)):
+            with open(beside(board, ext), "rb") as f:
+                raw.update(f.read())
+        raw.update(b"\0" + ext.encode() + b"\0")
+    return raw.hexdigest()
+
+
+def rows_hash(rows):
+    return hashlib.sha256("\n".join(rows).encode()).hexdigest()[:16]
+
+
 def key(board, stage):
-    rows = [FORMAT, "stage " + stage, "board " + board_key.key(board)]
-    pro, dru = beside(board, "kicad_pro"), beside(board, "kicad_dru")
-    if os.path.exists(pro):
-        rows.append("pro " + pro_key(pro))
-    rows.append("dru " + (sha(dru) if os.path.exists(dru) else "none"))
+    """(key, every row of it, hash of the router's rows, hash of the board's rows)."""
+    on_disk = board_rows(board)[0]
+    rows = [FORMAT, "stage " + stage] + on_disk
     listed = subprocess.run([sys.executable, os.path.join(HERE, "maze_route.py"), "--inputs", stage],
                             check=True, capture_output=True, text=True).stdout.splitlines()
-    for line in listed:
-        kind, _, rest = line.partition(" ")
-        rows.append("file %s %s" % (rest, sha(os.path.join(HERE, rest))) if kind == "file" else line)
-    return hashlib.sha256("\n".join(rows).encode()).hexdigest()[:32], rows
+    return hashlib.sha256("\n".join(rows + listed).encode()).hexdigest()[:32], rows + listed, rows_hash(listed), rows_hash(on_disk)
 
 
 def files(board, log):
@@ -123,6 +157,21 @@ def restore(board, k, log):
     return True
 
 
+def ran_as_keyed(log, inputs, board):
+    """Whether the run that wrote this stage log loaded the router's inputs and the board the key was made of (their
+    hashes: key()'s third and fourth values)."""
+    with open(log) as f:
+        text = f.read()
+    ok = True
+    for what, name, keyed in (("inputs", "the router's files", inputs), ("board", "the board, its project or its rules file", board)):
+        ran = re.search(r"^%s (\w+)$" % what, text, re.M)
+        if ran is None or ran.group(1) != keyed:
+            print("stage cache: not stored, %s changed between the key and the stage's load (key made of %s %s, the run loaded %s)"
+                  % (name, what, keyed, ran.group(1) if ran else "none it names"))
+            ok = False
+    return ok
+
+
 def store(board, k, log):
     if not root():
         return
@@ -158,8 +207,8 @@ def store(board, k, log):
 if __name__ == "__main__":
     cmd, board = sys.argv[1], sys.argv[2]
     if cmd == "key":
-        k, rows = key(board, sys.argv[3])
-        print(k)
+        k, rows, inputs, on_disk = key(board, sys.argv[3])
+        print(k, inputs, on_disk)
         if root():      # what changed since this stage's key was last asked for, so a miss explains itself
             os.makedirs(root(), exist_ok=True)
             last = os.path.join(root(), "inputs_%s.txt" % sys.argv[3])
@@ -173,6 +222,7 @@ if __name__ == "__main__":
     elif cmd == "restore":
         sys.exit(0 if restore(board, sys.argv[3], sys.argv[4]) else 1)
     elif cmd == "store":
-        store(board, sys.argv[3], sys.argv[4])
+        if root() and ran_as_keyed(sys.argv[4], sys.argv[5], sys.argv[6]):
+            store(board, sys.argv[3], sys.argv[4])
     else:
         sys.exit(__doc__)

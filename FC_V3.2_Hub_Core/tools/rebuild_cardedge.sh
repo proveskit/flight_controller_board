@@ -61,3 +61,5 @@ python3 $T/watchdog_timing.py $L/hubcore_wd.net FC_V3.2_Hub_Core/jlcpcb/project.
 tail -1 $L/hubcore_wd.log
 # every L5 net in one piece holding all of its plane vias
 [ -z "$L5_BAD" ] || { echo "L5 pours are not whole"; exit 1; }
+# on record: this board holds no routing stage yet (route_state.py; route.sh adds each stage it runs)
+python3 $T/route_state.py write FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb

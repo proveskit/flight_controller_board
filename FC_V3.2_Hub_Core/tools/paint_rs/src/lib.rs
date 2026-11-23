@@ -121,3 +121,15 @@ pub unsafe extern "C" fn pt_paint(g: *const Grid, cl: *mut i32, cu: *mut i32, c:
         }
     }
 }
+
+/// The hash of the source this library was built from (build.rs), for rs_lib.py to hold against the source as it stands.
+/// The size in bytes of Grid: maze_route.py holds its ctypes mirror (_Grid) against it.
+#[no_mangle]
+pub extern "C" fn pt_abi_size() -> i32 {
+    std::mem::size_of::<Grid>() as i32
+}
+
+#[no_mangle]
+pub extern "C" fn pt_src_hash() -> *const std::os::raw::c_char {
+    concat!(env!("SRC_HASH"), "\0").as_ptr() as *const std::os::raw::c_char
+}

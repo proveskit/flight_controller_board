@@ -3,11 +3,11 @@
 The structures mirror maze_rs/src/lib.rs field for field. maze_route.py owns every value that goes in: this module
 knows nothing of the board."""
 import ctypes
-import os
 from ctypes import CFUNCTYPE, POINTER, Structure, c_double, c_int, c_int64, c_uint64, c_void_p
 
-LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "maze_rs", "target", "release", "libmaze_rs.dylib")
+import rs_lib
 
+LIB = rs_lib.path("maze_rs")
 ABI = 2      # maze_rs/src/lib.rs mz_abi(): the structures below and what their fields mean (2: Search.maxvia)
 P3 = c_void_p * 3
 
@@ -55,13 +55,33 @@ class Search(Structure):
                 ("closest_y", c_double), ("fin_kind", c_int), ("fin_ref", c_int), ("chain_len", c_int)]
 
 
-def load():
-    """The library, or None when it has not been built. A library built from another lib.rs is refused."""
-    if not os.path.exists(LIB):
-        return None
-    lib = ctypes.CDLL(LIB)
+ABI_STRUCTS = (Maps, Search, Tee, Land)      # in the order of lib.rs mz_abi_size()
+
+
+def abi_fault(lib):
+    """None when the library's structures are the ones above, else what differs: mz_abi() against ABI (what the fields
+    mean, raised by hand on both sides), then the size of each structure (a field added on one side only)."""
     if getattr(lib, "mz_abi", lambda: 0)() != ABI:
-        raise RuntimeError("%s was built from another maze_rs/src/lib.rs: run tools/build_maze_rs.sh" % LIB)
+        return "its mz_abi() is %d, maze_rs_glue.ABI is %d" % (getattr(lib, "mz_abi", lambda: 0)(), ABI)
+    if not hasattr(lib, "mz_abi_size"):
+        return "it has no mz_abi_size()"
+    for i, s in enumerate(ABI_STRUCTS):
+        if lib.mz_abi_size(i) != ctypes.sizeof(s):
+            return "its %s is %d bytes, maze_rs_glue.%s is %d" % (s.__name__, lib.mz_abi_size(i), s.__name__, ctypes.sizeof(s))
+    if lib.mz_abi_size(len(ABI_STRUCTS)) != 0:
+        return "it has more structures than maze_rs_glue.ABI_STRUCTS"
+    return None
+
+
+def load():
+    """The library, or None when it has not been built. One built from other source stops the run (rs_lib.py), and so
+    does one whose structures are not the ones above (abi_fault)."""
+    lib = rs_lib.load("maze_rs")
+    if lib is None:
+        return None
+    why = abi_fault(lib)
+    if why:
+        raise RuntimeError("%s does not fit maze_rs_glue.py: %s. Make maze_rs/src/lib.rs and maze_rs_glue.py agree, then run tools/build_maze_rs.sh" % (LIB, why))
     lib.mz_set_maps.argtypes = [POINTER(Maps)]
     lib.mz_set_maps.restype = None
     lib.mz_slot_nets.argtypes = [c_int, c_void_p, c_int]

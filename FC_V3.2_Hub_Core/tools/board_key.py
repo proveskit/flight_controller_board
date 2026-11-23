@@ -32,7 +32,10 @@ def items(text):
 
 def key(path):
     with open(path, encoding="utf-8") as f:
-        text = f.read()
+        return key_text(f.read())
+
+
+def key_text(text):
     rows = sorted(" ".join(_UUID.sub("", i).split()) for i in items(text))
     return hashlib.sha256("\n".join(rows).encode()).hexdigest()
 
