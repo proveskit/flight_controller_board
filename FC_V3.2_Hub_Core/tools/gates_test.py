@@ -13,7 +13,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   source hash   a .rs file added below src/
   DRC           a track put 0.1 mm from a pad of another net
   late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard
-  crystals      a late via inside a crystal's keep-out without a waiver
+  crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
@@ -86,6 +86,47 @@ def near_pad_track(board, out):
     b.Add(t)
     b.Save(out)
     return "%s.%s" % (pad.GetParentFootprint().GetReference(), pad.GetNumber())
+
+
+def crystal_copper(board, out, kind):
+    """The board with one more piece of copper at a crystal, on a spot where it touches no other copper (KiCad gives a
+    track that touches another net that net): kind "via", a second SPI0_MISO via 0.9 mm from Y2's courtyard (the
+    waived one stands 0.76 mm away); kind "L3", an unlocked 0.4 mm SPI0_SCK track on L3 under Y3's courtyard."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    mm_ = pcbnew.FromMM
+    fps = {f.GetReference(): f for f in b.GetFootprints()}
+    want = "SPI0_MISO" if kind == "via" else "SPI0_SCK"
+    net = next(p.GetNet() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] == want)
+    copper = list(b.GetTracks()) + [p for f in b.GetFootprints() for p in f.Pads()]
+
+    def free(x, y, layer=None):
+        return not any(c.HitTest(pcbnew.VECTOR2I(x, y), mm_(0.45)) for c in copper if layer is None or c.IsOnLayer(layer))
+
+    if kind == "via":
+        box = fps["Y2"].GetCourtyard(pcbnew.F_CrtYd).BBox()
+        x, y = next((x, y) for x in (box.GetLeft() - mm_(0.9 + 0.3), box.GetRight() + mm_(0.9 + 0.3))
+                    for y in range(box.GetTop(), box.GetBottom(), mm_(0.1)) if free(x, y))
+        v = pcbnew.PCB_VIA(b)
+        v.SetPosition(pcbnew.VECTOR2I(x, y))
+        v.SetWidth(mm_(0.6))
+        v.SetDrill(mm_(0.3))
+        v.SetNet(net)
+        b.Add(v)
+        pcbnew.ZONE_FILLER(b).Fill([z for z in b.Zones() if not z.GetIsRuleArea()])      # the planes open round it, or it would take their net
+    else:
+        box = fps["Y3"].GetCourtyard(pcbnew.F_CrtYd).BBox()
+        x, y = next((x, y) for y in range(box.GetTop() + mm_(0.2), box.GetBottom() - mm_(0.2), mm_(0.1))
+                    for x in range(box.GetLeft() + mm_(0.2), box.GetRight() - mm_(0.6), mm_(0.1)) if free(x, y, pcbnew.In2_Cu) and free(x + mm_(0.4), y, pcbnew.In2_Cu))
+        t = pcbnew.PCB_TRACK(b)
+        t.SetStart(pcbnew.VECTOR2I(x, y))
+        t.SetEnd(pcbnew.VECTOR2I(x + mm_(0.4), y))
+        t.SetWidth(mm_(0.2))
+        t.SetLayer(pcbnew.In2_Cu)
+        t.SetNet(net)
+        b.Add(t)
+    b.Save(out)
+    return out
 
 
 def drc(board, tools_dir):
@@ -204,12 +245,21 @@ def main():
     rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
     case("late move: a part that is not turned as the table says fails", rc == 1 and "R7: turned" in out and "tiles.LATE_MOVE says (" not in out, out + err)
 
-    # crystal keep-out of the late copper: the routed board passes with its waivers; a breach without a waiver fails
+    # crystal keep-out, every net: the routed board passes with its waivers; a breach without a waiver fails, and so do a
+    # second item under a waiver and a track no late recipe drew
     rc, out, err = run([py, os.path.join(sound, "crystal_keepout_check.py"), os.path.join(work, "routed.kicad_pcb")])
     case("crystal keep-out: the routed board passes", rc == 0 and ", 0 failures" in out, out + err)
     d = tools(work, "xtal", [("buses.py", '    ("SPI0_MOSI", "Y2", "via"): (0.24, _SPI0_XTAL + "; the via site (147.9, 163.35)"),\n', "")])
     rc, out, err = run([py, os.path.join(d, "crystal_keepout_check.py"), os.path.join(work, "routed.kicad_pcb")])
     case("crystal keep-out: a late via 0.25 mm from Y2 without a waiver fails", rc == 1 and "FAIL crystal keep-out SPI0_MOSI at Y2: via" in out, out + err)
+    xt = crystal_copper(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "xtal_via.kicad_pcb"), "via")
+    rc, out, err = run([py, os.path.join(sound, "crystal_keepout_check.py"), xt])
+    case("crystal keep-out: a second via of a waived net, no nearer than the first, fails",
+         rc == 1 and "FAIL crystal keep-out SPI0_MISO at Y2: 2 items (via) inside the keep-out, the waiver covers 1" in out and "worse than" not in out, out + err)
+    xt = crystal_copper(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "xtal_l3.kicad_pcb"), "L3")
+    rc, out, err = run([py, os.path.join(sound, "crystal_keepout_check.py"), xt])
+    case("crystal keep-out: an L3 track of a net with no late copper under Y3 fails",
+         rc == 1 and "FAIL crystal keep-out SPI0_SCK at Y3:" in out and "on L3 under its courtyard" in out, out + err)
 
     # MAZE_RUST=2
     rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")

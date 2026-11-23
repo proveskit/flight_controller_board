@@ -77,12 +77,27 @@ FAN = "U18"      # the part the buses fan out from: its pin order sets the routi
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
 PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper is closer than this
 CLOCK_PARALLEL_MAX = 5.0  # mm a clock may run beside a data line of another bus
-# Late copper inside the crystals' keep-out (crystal_keepout_check.py): (net, part, kind) -> (bound, reason). kind "via" and
-# "F.Cu": the smallest distance to the part's courtyard the board may show, mm; "L3": the longest run under it, mm.
+# Copper of another net inside the crystals' keep-out (crystal_keepout_check.py, every net on the board but the
+# crystals' own): (net, part, kind) -> (bound, reason) or (bound, reason, count). kind "via" and "F.Cu": the smallest
+# distance to the part's courtyard the board may show, mm, and how many vias or track segments may be inside the
+# keep-out (1 when not given); "L3": the longest run under it, mm. The entries below the SPI0 ones are the board as
+# stage 6 review A3 found it (G1), measured at d25add2: accepted as they stand, each to go when its net is redrawn.
 _SPI0_XTAL = "SPI0 crosses the BM trunk beside the HSE crystal (recipes.spi0_bus, stage 6 review A2, F2): the L2 ground plane lies between L3 and the crystal"
 CRYSTAL_WAIVER = {
     ("SPI0_MOSI", "Y2", "via"): (0.24, _SPI0_XTAL + "; the via site (147.9, 163.35)"),
     ("SPI0_MISO", "Y2", "via"): (0.75, _SPI0_XTAL + "; the via site (147.3, 162.05)"),
     ("SPI0_MISO", "Y2", "L3"): (3.05, _SPI0_XTAL),
     ("SPI0_MISO", "C90", "L3"): (0.95, _SPI0_XTAL + "; under the HSE_OUT load capacitor"),
+    ("+3V3", "Y2", "via"): (0.255, "the drawn escape of the MCU's supply pin at its south-west corner (recipes.MCU_FAN): a DC rail, the via at (152.4, 159.65)"),
+    ("+3V3", "Y2", "F.Cu"): (0.43, "the top-layer stub of that supply escape, 0.25 mm wide: DC", 2),
+    ("+3V3", "Y3", "via"): (0.76, "the same supply via, seen from the LSE crystal"),
+    ("+3V3", "Y3", "F.Cu"): (0.935, "the same supply stub, seen from the LSE crystal"),
+    ("FC_RESET", "Y2", "via"): (0.06, "laid by the mcu tile stage at (152.21, 162.45), before the router held the keep-out; FC_RESET is open and is "
+                                      "to be drawn after the west crossing (stage 6 plan): the via moves then and this entry goes"),
+    ("FC_RESET", "Y2", "F.Cu"): (0.26, "the 0.5 mm top-layer stub to that via; goes with it"),
+    ("FC_RESET", "Y2", "L3"): (0.31, "the L3 lane from that via, 0.29 mm under the courtyard's corner; goes with it"),
+    ("BM", "Y3", "L3"): (3.26, "the cell-midpoint trunk of the pack stage, 0.25 mm on L3 diagonally under the LSE crystal: DC, both ground planes "
+                               "lie between it and the crystal; the router leaves L3 under the crystals open (stage 6 review A3, G1: rule to be decided once)"),
+    ("BM", "C89", "L3"): (1.25, "the same BM trunk under the LSE load capacitor"),
+    ("BM", "C92", "L3"): (1.31, "the same BM trunk under the LSE load capacitor"),
 }

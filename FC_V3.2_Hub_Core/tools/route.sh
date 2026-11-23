@@ -136,7 +136,7 @@ $PY $T/late_move_check.py $B 2>/dev/null > $L/hubcore_latemove.log || rc=1
 grep -E "^FAIL|^late move" $L/hubcore_latemove.log
 $PY $T/access_check.py $B 2>/dev/null > $L/hubcore_access_routed.log || rc=1
 grep -E "^FAIL|^access check" $L/hubcore_access_routed.log
-# drawn late copper keeps off the crystals and their load capacitors as the net stages do (buses.CRYSTAL_WAIVER)
+# no copper of another net inside the crystals' and their load capacitors' keep-out, whoever laid it (buses.CRYSTAL_WAIVER)
 $PY $T/crystal_keepout_check.py $B 2>/dev/null > $L/hubcore_crystal.log || rc=1
 grep -E "^FAIL|^crystal keep-out" $L/hubcore_crystal.log | cut -c1-200
 # DRC of the board as it stands, on a copy (kicad-cli writes beside the board it reads): no error of any type beyond
