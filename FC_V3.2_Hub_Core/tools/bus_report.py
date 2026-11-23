@@ -9,7 +9,12 @@ an upper bound of its longest single run) and which net that is most, the length
 (F.Cu over L2, L3 between L2 and L4; the net's own via antipads left out), and for B.Cu the L5 pours under it.
 Per bus: the spread of routed length among its data lines, and the length the clock runs beside a net of another bus.
 Differential pairs (buses.PAIRS): per line the length, the part that runs coupled at the pair's gap, the most copper
-it has alone at one place (branches included), the vias; the skew between the two lines. A pair in buses.PAIR_OPEN is listed while it is not whole.
+it has alone at one place (branches included), the vias; the stubs (a track end in no pad, via or track of the net,
+a via one track reaches, a tee whose branch buses.PAIRS does not name) and each named branch's length; whether
+every via of one line has one of the other beside it. A pair in buses.PAIR_OPEN is listed while it is not whole.
+Pair chains (buses.PAIR_CHAINS): per plug orientation the skew pad to pad, overall (MCU pad to connector pad) and per
+section, the vias on that path and the length a line runs alone as one place through the series part; each against
+its limit or the bound of its buses.PAIR_WAIVER entry.
 --check exits 1 when a bus net is not whole (the nets of buses.LEFT_OPEN excepted: they are listed with the reason),
 holds more vias on a pad-to-pad path than its bus allows (or than buses.VIA_WAIVER allows that net: each waiver is
 printed with its reason, and one that is no longer needed fails too), or a clock runs beside another bus's net for
@@ -22,7 +27,7 @@ import sys
 import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN  # noqa: E402
+from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
 mm, MM = pcbnew.ToMM, pcbnew.FromMM
@@ -177,8 +182,7 @@ def pair_measure(na, nb, gap, tol):
             cur = None
             for s in range(k):
                 q = (a[0] + (e[0] - a[0]) * (s + 0.5) / k, a[1] + (e[1] - a[1]) * (s + 0.5) / k)
-                g = min((pdist(q, o[1], o[2]) - o[3] - hw for o in segs.get(o_, ()) if o[4] == L and
-                         abs(((e[0] - a[0]) * (o[2][0] - o[1][0]) + (e[1] - a[1]) * (o[2][1] - o[1][1])) / (ln * math.dist(o[1], o[2]) or 1)) > 0.9), default=99.0)
+                g = gap_to(q, a, e, hw, L, (o_,))
                 if g <= gap + tol + 1e-6:
                     cpl += ln / k
                     gaps.append(g)
@@ -199,6 +203,157 @@ def pair_measure(na, nb, gap, tol):
         for i, x in enumerate(pieces):
             place[find(i)] = place.get(find(i), 0.0) + x
         out[n] = dict(length=tot, coupled=cpl, gap=(min(gaps), max(gaps)) if gaps else None, alone=max(place.values(), default=0.0))
+    return out
+
+
+def gap_to(q, a, e, hw, L, nets):
+    """Edge-to-edge gap at q on the track a-e to the nearest track of nets that runs parallel to it on its layer (99.0: none)."""
+    ln = math.dist(a, e)
+    return min((pdist(q, o[1], o[2]) - o[3] - hw for n in nets for o in segs.get(n, ()) if o[4] == L and
+                abs(((e[0] - a[0]) * (o[2][0] - o[1][0]) + (e[1] - a[1]) * (o[2][1] - o[1][1])) / (ln * math.dist(o[1], o[2]) or 1)) > 0.9), default=99.0)
+
+
+def pad_name(p):
+    return f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}"
+
+
+def net_graph(n):
+    """The copper of one net as points and edges. A point is a track end, (layer, x, y). An edge is a piece of track
+    between two points (a track that another one ends on is cut there, so a tee is a point), or a hop between two
+    points in one pad or one via land, as long as the straight line between them. Returns (edges, place): edges as
+    (p, q, mm, half width or None for a hop), place[p] the pad names and via numbers p lies in (points that share one
+    are one place on the board)."""
+    sg = segs.get(n, [])
+    ends = [(s_[4],) + q for s_ in sg for q in s_[1:3]]
+    edges, place = [], {}
+    for _, a, e, hw, L in sg:
+        cut = [q[1:] for q in ends if q[0] == L and pdist(q[1:], a, e) < hw + 1e-4 and math.dist(q[1:], a) > 1e-3 and math.dist(q[1:], e) > 1e-3]
+        line = [a] + sorted(set(cut), key=lambda q: math.dist(q, a)) + [e]
+        edges += [((L,) + p, (L,) + q, math.dist(p, q), hw) for p, q in zip(line, line[1:])]
+    for p in {x for ed in edges for x in ed[:2]}:
+        v = pcbnew.VECTOR2I(MM(p[1]), MM(p[2]))
+        place[p] = {("via", i) for i, o in enumerate(vias.get(n, ())) if math.dist(p[1:], o[:2]) < o[2]} | \
+                   {("pad", pad_name(o)) for o in pads.get(n, ()) if o.IsOnLayer(p[0]) and o.HitTest(v)}
+    pts = sorted(place)
+    edges += [(p, q, math.dist(p[1:], q[1:]), None) for i, p in enumerate(pts) for q in pts[i + 1:] if place[p] & place[q]]
+    return edges, place
+
+
+def pad_path(n, start, end):
+    """Shortest copper path of net n from pad start to pad end (names): (mm, vias, pieces, first point, last point), or
+    None when the copper does not join them. The length runs from the track end in the one pad to the track end in
+    the other; a pad or a via land crossed on the way counts as the straight line between the track ends in it.
+    pieces: (p, q, mm, half width or None for such a crossing) in order."""
+    edges, place = net_graph(n)
+    adj = {}
+    for p, q, ln, hw in edges:
+        adj.setdefault(p, []).append((q, ln, hw))
+        adj.setdefault(q, []).append((p, ln, hw))
+    cost = {p: 0.0 for p in place if ("pad", start) in place[p]}
+    prev, todo = {}, list(cost)
+    while todo:
+        p = todo.pop()
+        for q, ln, hw in adj.get(p, ()):
+            if cost[p] + ln < cost.get(q, 1e9) - 1e-9:
+                cost[q], prev[q] = cost[p] + ln, (p, ln, hw)
+                todo.append(q)
+    there = [p for p in cost if ("pad", end) in place[p]]
+    if not there:
+        return None
+    q = last = min(there, key=cost.get)
+    pieces = []
+    while q in prev:
+        p, ln, hw = prev[q]
+        pieces.append((p, q, ln, hw))
+        q = p
+    pieces.reverse()
+    return cost[last], sum(1 for p, q_, _, hw in pieces if hw is None and p[0] != q_[0]), pieces, q, last
+
+
+def stubs(n, branches, branch_max):
+    """The no-stub rule on one net of a pair: (failures, {branch pad: mm}). Every end of the copper is a pad (a track
+    end in no pad, via or track of the net is a stub, and so is a via that joins fewer than two tracks), and the copper less the
+    branches named in buses.PAIRS (pad -> reason; each measured from its pad back to where it leaves the line, at
+    most branch_max) is one line without a tee."""
+    edges, place = net_graph(n)
+    up = {}
+
+    def find(i):
+        while up.get(i, i) != i:
+            i = up[i]
+        return i
+
+    for p, tags in place.items():
+        for t in tags:
+            up[find(p)] = find(t)
+    for i, o in enumerate(vias.get(n, ())):      # a via in a pad is that pad
+        for p in pads.get(n, ()):
+            if p.HitTest(pcbnew.VECTOR2I(MM(o[0]), MM(o[1]))):
+                up[find(("via", i))] = find(("pad", pad_name(p)))
+    arms = {}      # place -> [(place, mm)]
+    for p, q, ln, hw in edges:
+        if hw is not None and find(p) != find(q):
+            arms.setdefault(find(p), []).append((find(q), ln))
+            arms.setdefault(find(q), []).append((find(p), ln))
+    is_pad = {find(("pad", pad_name(p))) for p in pads.get(n, ())}
+    xy = {find(p): p for p in sorted(place, reverse=True)}
+    is_via = {find(("via", i)): o for i, o in enumerate(vias.get(n, ()))}
+
+    def where(c):
+        return f"({is_via[c][0]:.2f}, {is_via[c][1]:.2f})" if c in is_via else f"({xy[c][1]:.2f}, {xy[c][2]:.2f}) on {b.GetLayerName(xy[c][0])}"
+
+    fails, got = [], {}
+    for c in sorted(set(arms) | set(is_via), key=str):
+        if len(arms.get(c, ())) < 2 and c not in is_pad:
+            fails.append(f"{n} has a via at {where(c)} that joins fewer than two tracks ({len(arms.get(c, ()))}): a stub" if c in is_via
+                         else f"{n} has a track end at {where(c)} that lies in no pad, via or track of the net: a stub")
+    for r in sorted(branches):
+        c = find(("pad", r))
+        if c not in is_pad or not arms.get(c):
+            continue
+        if len(arms[c]) != 1:
+            fails.append(f"{n}: {r} is named as a branch in buses.PAIRS but the line runs on through it: the entry no longer holds")
+            continue
+        got[r] = 0.0
+        while len(arms[c]) == 1 and (got[r] == 0.0 or c not in is_pad):
+            o, ln = arms[c].pop()
+            arms[o].remove((c, ln))
+            got[r] += ln
+            c = o
+        if got[r] > branch_max + 1e-6:
+            fails.append(f"{n}: the branch to {r} is {got[r]:.2f} mm, over the {branch_max} a branch to a pad may be")
+    fails += [f"{n} has a tee at {where(c)} ({len(a)} tracks meet): a branch that buses.PAIRS does not name" for c, a in sorted(arms.items(), key=str) if len(a) > 2]
+    return fails, got
+
+
+def chain_measure(c, plug):
+    """One pair chain (buses.PAIR_CHAINS) for one plug orientation: per line the pad-to-pad lengths of its sections,
+    the length MCU pad to connector pad (the part between the two nets crossed as the straight line between the track
+    ends in its pads), the vias on that path, and the length it runs away from the other line as one place through
+    the series part, pad crossings included. None when a line is not joined."""
+    out = {}
+    for name, ln in c["lines"].items():
+        other = [x for k, o in c["lines"].items() if k != name for x in (o["a"][0], o["b"][0])]
+        a = pad_path(*ln["a"])
+        end = ln["b"][2].format(plug)
+        bb, m1, m2 = pad_path(ln["b"][0], ln["b"][1], end), pad_path(ln["b"][0], ln["b"][1], ln["mid"]), pad_path(ln["b"][0], ln["mid"], end)
+        if not (a and bb and m1 and m2):
+            return None
+        body = math.dist(a[4][1:], bb[3][1:])
+        runs = []      # (mm, coupled) along the line; the series part is one uncoupled entry
+        for part in (a[2], [(a[4], bb[3], body, None)], bb[2]):
+            for p, q, d, hw in part:
+                k = max(1, int(round(d / STEP)))
+                runs += [(d / k, hw is not None and gap_to(tuple(p[1 + i] + (q[1 + i] - p[1 + i]) * (s + 0.5) / k for i in (0, 1)), p[1:], q[1:], hw, p[0], other) <= c["gap"] + c["tol"] + 1e-6)
+                         for s in range(k)]
+        at = sum(max(1, int(round(d / STEP))) for _, _, d, _ in a[2])      # the series part's entry
+        lo = hi = at
+        while lo > 0 and not runs[lo - 1][1]:
+            lo -= 1
+        while hi + 1 < len(runs) and not runs[hi + 1][1]:
+            hi += 1
+        out[name] = {"MCU to R": a[0], "R to U36": m1[0], "U36 to J12": m2[0], "R to J12": bb[0], "body": body, "overall": a[0] + body + bb[0],
+                     "vias": a[1] + bb[1], "alone": sum(x for x, _ in runs[lo:hi + 1])}
     return out
 
 
@@ -251,8 +406,8 @@ for name, v in PAIRS.items():
         rows[n]["whole"] = all(u in on for u, r in name_of.items() if r not in left)
         rows[n]["branch"] = sorted(r for u, r in name_of.items() if r in left and u in on)
     whole = all(r["whole"] for r in rows.values())
-    skew = abs(pm[na]["length"] - pm[nb]["length"])
-    print(f"pair {name}: {'whole' if whole else 'OPEN'}, skew {skew:.2f} mm (limit {v['skew']}), gap {v['gap']} mm")
+    print(f"pair {name}: {'whole' if whole else 'OPEN'}, gap {v['gap']} mm, {abs(pm[na]['length'] - pm[nb]['length']):.2f} mm between the lines' copper in all "
+          f"(not the skew: that is measured pad to pad, below)")
     for n in (na, nb):
         m, r = pm[n], rows[n]
         print(f"  {n}: {m['length']:.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0) + f"), coupled {m['coupled']:.1f} mm"
@@ -260,6 +415,18 @@ for name, v in PAIRS.items():
               f"{r['path']} vias pad to pad ({r['vias']} on the net), not over solid ground {r['off_ground']:.1f} mm")
     for r, why in sorted(left.items()):
         print(f"    pad left open: {r}: {why}")
+    for n in (na, nb):
+        st, got = stubs(n, v.get("branches", {}), v.get("branch_max", 0.0))
+        bad += [f"pair {name}: {x}" for x in st]
+        for r, d in sorted(got.items()):
+            print(f"    branch to a pad: {n} to {r} {d:.2f} mm (limit {v['branch_max']}): {v['branches'][r]}")
+        if whole:
+            bad += [f"pair {name}: {r} is named as a branch of {n} in buses.PAIRS and is no end of its copper: the entry no longer holds"
+                    for r in sorted(v.get("branches", {})) if r in {pad_name(p) for p in pads[n]} and r not in got and not any(r in x for x in st)]
+        far = [min((math.dist(o[:2], x[:2]) for x in vias.get(nb if n == na else na, ())), default=99.0) for o in vias.get(n, ())]
+        if max(far, default=0.0) > v["via_pair"]:
+            o = vias[n][far.index(max(far))]
+            bad.append(f"pair {name}: {n}'s via at ({o[0]:.2f}, {o[1]:.2f}) has no via of the other line within {v['via_pair']} mm: the lines do not change layer together")
     for n in (na, nb):
         for r in rows[n]["branch"]:
             bad.append(f"pair {name}: {r} is joined to {n}: a branch off the pair; its open_pads entry no longer holds")
@@ -270,8 +437,6 @@ for name, v in PAIRS.items():
         bad.append(f"pair {name} is whole: its PAIR_OPEN entry is not needed")
     if not whole:
         bad.append(f"pair {name} is not whole")
-    if skew > v["skew"] + 1e-6:
-        bad.append(f"pair {name}: the lines differ by {skew:.2f} mm, over {v['skew']}")
     if rows[na]["vias"] != rows[nb]["vias"]:
         bad.append(f"pair {name}: {na} holds {rows[na]['vias']} vias and {nb} {rows[nb]['vias']}: the lines do not change layer together")
     for n in (na, nb):
@@ -281,6 +446,47 @@ for name, v in PAIRS.items():
             bad.append(f"pair {name}: {n} has {pm[n]['alone']:.1f} mm away from the other line at one place, over {v['alone']}")
         if pm[n]["gap"] and pm[n]["gap"][0] < v["gap"] - v["tol"] - 1e-6:
             bad.append(f"pair {name}: {n} comes within {pm[n]['gap'][0]:.3f} mm of the other line, under {v['gap']}")
+waived = set()
+
+
+def held(key, got, limit, what):
+    """One measure against its limit, or against the bound of its buses.PAIR_WAIVER entry: prints the waiver, fails on
+    a board worse than the bound and on a waiver the board does not need."""
+    w = PAIR_WAIVER.get(key)
+    if w:
+        waived.add(key)
+        print(f"    waiver: {what} {round(got, 2):g}, over the rule's {limit} (bound {w[0]}): {w[1]}")
+        if got <= limit + 1e-6:
+            bad.append(f"{what} is {round(got, 2):g}, within the rule's {limit}: its waiver is not needed")
+    if got > (w[0] if w else limit) + 1e-6:
+        bad.append(f"{what} is {round(got, 2):g}, over {'the waiver bound ' + str(w[0]) if w else limit}")
+
+
+for name, c in PAIR_CHAINS.items():
+    (ka, kb) = c["lines"]
+    for plug, why in c["plugs"].items():
+        cm = chain_measure(c, plug)
+        if cm is None:
+            print(f"pair chain {name}, plug {plug}: not joined pad to pad")
+            if not any(p in PAIR_OPEN for p in c["pairs"]):
+                bad.append(f"pair chain {name}, plug {plug}: a line is not joined from the MCU's pad to the connector's")
+            continue
+        d = {k: abs(cm[ka][k] - cm[kb][k]) for k in cm[ka]}
+        print(f"pair chain {name}, plug {plug} ({why}): skew pad to pad overall {d['overall']:.2f} mm (limit {c['skew']}); "
+              + ", ".join(f"{k} {d[k]:.2f}" for k in ("MCU to R", "R to J12")) + f" (limit {c['skew']} per section); printed only: "
+              + ", ".join(f"{k} {d[k]:.2f}" for k in ("R to U36", "U36 to J12")))
+        for k in (ka, kb):
+            m = cm[k]
+            print(f"  {k}: {m['overall']:.2f} mm MCU pad to connector pad (" + ", ".join(f"{s} {m[s]:.2f}" for s in ("MCU to R", "body", "R to U36", "U36 to J12", "R to J12"))
+                  + f"), {m['vias']} vias, alone as one place through the series part and the ESD part {m['alone']:.2f} mm (pad crossings and the part's body counted)")
+        if d["overall"] > c["skew"] + 1e-6:
+            bad.append(f"pair chain {name}, plug {plug}: the lines differ by {d['overall']:.2f} mm from the MCU's pad to the connector's pad, over {c['skew']}")
+        for s in ("MCU to R", "R to J12"):
+            held((name, "skew", f"{s}, plug {plug}"), d[s], c["skew"], f"pair chain {name}, plug {plug}: skew {s}")
+        for k in (ka, kb):
+            held((name, "alone", k), cm[k]["alone"], c["alone"], f"pair chain {name}, plug {plug}: {k} away from the other line as one place through the series part, mm")
+            held((name, "vias", k), cm[k]["vias"], c["vias"], f"pair chain {name}, plug {plug}: {k} vias from the MCU's pad to the connector's pad")
+bad += [f"waiver {k} names no measure of a pair chain on this board" for k in sorted(set(PAIR_WAIVER) - waived)]
 for l in bad:
     print("FAIL", l)
 print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(bad)} failures")

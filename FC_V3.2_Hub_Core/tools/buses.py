@@ -51,13 +51,20 @@ VIA_WAIVER = {
 # them. A bus is routed whole or left whole.
 LEFT_OPEN = {}
 # Differential pairs: the two nets, the gap their copper keeps where they run as a pair (edge to edge, with the
-# tolerance bus_report.py allows), the most they may differ in length pad to pad, the longest run one line may make
-# away from the other at one place (the split to two parts that do not stand side by side is such a run), and the
-# vias one line may hold pad to pad. bus_report.py measures them and fails on a breach; a pair named in PAIR_OPEN is
+# tolerance bus_report.py allows), the longest run one line may make away from the other at one place by the track
+# measure of one net (the split to two parts that do not stand side by side is such a run), the vias one line may
+# hold pad to pad, and via_pair: every via of one line has a via of the other within that distance (the lines change
+# layer together, by position). bus_report.py measures them and fails on a breach; a pair named in PAIR_OPEN is
 # listed with its reason while it is not whole and fails once it is whole and out of rule.
+# No stub (stage 6 review A4, U2): every end of a pair net's copper lies in a pad of the net; a track end in no pad,
+# via or track is a stub and fails, and so does a via one track reaches. A tee fails unless its branch is named in
+# branches (pad -> reason): real copper that ends in a pad, measured from that pad back to where it leaves the line,
+# at most branch_max. BRANCH_MAX is the longest such branch on the board at 8cee107 (2.04 mm, the via under J12 to
+# B7) and 0.16 mm more: a branch of 2.2 mm is 31 ps there and back, against edges of 4 ns or slower.
+# The skew is not a figure of one net: it is measured pad to pad over the chain of PAIR_CHAINS.
 # USB: alone 4.0 and skew 2.0 (owner's layout decision, relayed 2026-11-23 20:18Z; the stage 6 plan first said 2.0
 # and 1.0). Reason: the STM32U575's USB is full speed only, 12 Mbit/s with edges of 4 to 20 ns (DS13737 Rev 10: 3.47
-# p88-89 "USB on-the-go full-speed (OTG_FS)", "On-chip full-speed PHY"; features p1 "1 USB OTG 2.0 full-speed
+# p88-89 "USB on-the-go full-speed (OTG_FS)", "On-chip full-speed PHY"; features p2 "1 USB OTG 2.0 full-speed
 # controller"; Table 150 p303-304; the data sheet names no high-speed PHY). 4 mm is 28 ps and 2 mm of skew 14 ps on
 # this board, against a 83 ns bit. The locked escape at pins 70 / 71 runs about 3.4 mm alone (recipes.mcu_usb_pair)
 # and is not redrawn. The rest of the rule stands: over solid L2 / L4 ground, no stub, the series resistors and the
@@ -68,11 +75,42 @@ LEFT_OPEN = {}
 # measured).
 _J16_USB = ("J16's pins 3 and 4 are on USB_D+ / USB_D- in the schematic: joining them is a branch of about 25 mm off the pair at "
             "U36, against the no-stub rule; left open until the owner decides (a tee, a jumper pair, or no USB at J16)")
+BRANCH_MAX = 2.2
+_SECOND = "the second pad of the line at the receptacle (the plug turned over): real copper that ends in a pad"
+_ESD = "the second pin of the line at the ESD array U36 (pins 1 / 6 and 3 / 4 are one line through the part): 0.55 mm from the via between the two pins, ends in a pad"
 PAIRS = {
-    "USB": dict(nets=("USB_DM", "USB_DP"), gap=0.2, tol=0.03, skew=2.0, alone=4.0, vias=3),
-    "USB_CONN": dict(nets=("USB_D-", "USB_D+"), gap=0.2, tol=0.03, skew=2.0, alone=4.0, vias=2, open_pads={"J16.3": _J16_USB, "J16.4": _J16_USB}),
+    "USB": dict(nets=("USB_DM", "USB_DP"), gap=0.2, tol=0.03, alone=4.0, vias=3, via_pair=2.5),
+    "USB_CONN": dict(nets=("USB_D-", "USB_D+"), gap=0.2, tol=0.03, alone=4.0, vias=2, via_pair=2.5, open_pads={"J16.3": _J16_USB, "J16.4": _J16_USB},
+                     branches={"J12.A6": _SECOND, "J12.B7": _SECOND, "U36.6": _ESD, "U36.4": _ESD}, branch_max=BRANCH_MAX),
 }
 PAIR_OPEN = {}
+# A pair as the signal runs it, from the MCU's pad to the connector's pad, across the nets its series parts split it
+# into (stage 6 review A4, U3 to U5). Per line: a, the net, pad and pad of the section MCU to series resistor; b, the
+# same for the resistor to the connector, {} standing for the plug's side; mid, the pad of the ESD part the line runs
+# through (splits b for the printed sections). plugs: the connector's two orientations. bus_report.py measures every
+# length from the track end in one pad to the track end in the other, a pad or part crossed on the way as the
+# straight line between the track ends in it, and gates per plug: skew overall (the limit that holds: "pair matched
+# within 2 mm" is MCU pad to J12 pad, layout call relayed 2026-11-23 20:18Z), skew of the sections MCU to R and R to
+# J12, the vias on the path (vias: the escape and two more), and alone: the length a line runs away from the other
+# as one place through the series part, its body and the pad crossings counted. A figure over its limit that the
+# owner has accepted is in PAIR_WAIVER as (chain, kind, which) -> (bound, reason): the gate prints it, fails on a
+# board worse than the bound and on a waiver the board no longer needs. The uncoupled 4.0 per section by the track
+# measure and the vias per section stay gated in PAIRS.
+PAIR_CHAINS = {
+    "USB": dict(pairs=("USB", "USB_CONN"), gap=0.2, tol=0.03, skew=2.0, alone=4.0, vias=3,
+                lines={"D+": dict(a=("USB_DP", "U18.71", "R8.1"), b=("USB_D+", "R8.2", "J12.{}6"), mid="U36.1"),
+                       "D-": dict(a=("USB_DM", "U18.70", "R7.1"), b=("USB_D-", "R7.2", "J12.{}7"), mid="U36.3")},
+                plugs={"A": "the plug on J12's A6 / A7", "B": "the plug turned over, on B6 / B7"}),
+}
+_FS = ("accepted for full speed (layout call relayed 2026-11-23 21:53Z): the port is full speed only (DS13737 Rev 10 section 3.47 p88) and the "
+       "rule is conservative by about 10 times at 12 Mbit/s (stage 6 review A4)")
+PAIR_WAIVER = {
+    ("USB", "alone", "D+"): (8.8, "R8, the hop to U36 and U36's pin as one place, 8.62 mm with the pad crossings and the resistor's body; " + _FS),
+    ("USB", "alone", "D-"): (7.0, "R7, the hop to U36 and U36's pin as one place, 6.83 mm with the pad crossings and the resistor's body; " + _FS),
+    ("USB", "vias", "D+"): (4, "2 per section: the escape and one more to R8, 2 from U36 to J12; " + _FS),
+    ("USB", "vias", "D-"): (4, "2 per section: the escape and one more to R7, 2 from U36 to J12; " + _FS),
+    ("USB", "skew", "R to J12, plug A"): (2.2, "one section, to the second pad A6 (2.13 mm); the gated figure is the overall one, MCU pad to J12 pad; " + _FS),
+}
 FAN = "U18"      # the part the buses fan out from: its pin order sets the routing order (maze_route.n_river)
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
 PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper is closer than this
@@ -96,8 +134,8 @@ CRYSTAL_WAIVER = {
                                       "to be drawn after the west crossing (stage 6 plan): the via moves then and this entry goes"),
     ("FC_RESET", "Y2", "F.Cu"): (0.26, "the 0.5 mm top-layer stub to that via; goes with it"),
     ("FC_RESET", "Y2", "L3"): (0.31, "the L3 lane from that via, 0.29 mm under the courtyard's corner; goes with it"),
-    ("BM", "Y3", "L3"): (3.26, "the cell-midpoint trunk of the pack stage, 0.25 mm on L3 diagonally under the LSE crystal: DC, both ground planes "
-                               "lie between it and the crystal; the router leaves L3 under the crystals open (stage 6 review A3, G1: rule to be decided once)"),
+    ("BM", "Y3", "L3"): (3.26, "the cell-midpoint trunk of the pack stage, 0.25 mm on L3 diagonally under the LSE crystal: DC, the L2 ground plane "
+                               "lies between L3 and the crystal; the router leaves L3 under the crystals open (stage 6 review A3, G1: rule to be decided once)"),
     ("BM", "C89", "L3"): (1.25, "the same BM trunk under the LSE load capacitor"),
     ("BM", "C92", "L3"): (1.31, "the same BM trunk under the LSE load capacitor"),
 }

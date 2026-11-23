@@ -4,7 +4,7 @@ KiCad python: crystal_keepout_check.py <routed board.kicad_pcb>
 maze_route.py keeps the net stages' top-layer copper and vias off the crystals (N_NOGO) and leaves L3 under them
 open; drawn copper (tiles copper= and copper_late=) is checked by nobody else. So this reads the board as it ends:
 every net but the ones on the pads of the crystals and their load capacitors (their own circuit, and its ground),
-whichever stage or recipe laid it:
+whichever stage or recipe laid it, and tracks and vias of no net (stage 6 review A4, U7):
   via    no via land within KEEP mm of the courtyard of a crystal (1.0) or of a load capacitor (0.8);
   F.Cu   no track within the same distance;
   L3     no track under the courtyard.
@@ -48,10 +48,10 @@ for ref, keep in KEEP.items():
     grown.Inflate(MM(keep), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.005))
     for t in b.GetTracks():
         net = t.GetNetname()
-        if net in OWN or not net:
+        if net in OWN and net:
             continue
         nets.add(net)
-        short = net.split("/")[-1]
+        short = net.split("/")[-1] or "copper of no net"
         if t.GetClass() == "PCB_VIA":
             p, r = t.GetPosition(), t.GetWidth(pcbnew.F_Cu) // 2
             if grown.Collide(p, r):
