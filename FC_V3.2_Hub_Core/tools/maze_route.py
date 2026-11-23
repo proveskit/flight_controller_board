@@ -277,7 +277,7 @@ if PCB == "--inputs":
     if os.environ.get("MAZE_PAINT", "") != "0" and os.path.exists(_plib):
         _files.append(_plib)
     if STAGE in STAGE_NETS:
-        _files.append(os.path.join(_here, "maze_net.py"))
+        _files += [os.path.join(_here, "maze_net.py"), os.path.join(_here, "variant.py")]
     if STAGE in STAGE_NETS and os.environ.get("MAZE_RUST", "") != "0":
         import maze_rs_glue as RS  # noqa: E402
         _files += [RS.__file__] + ([RS.LIB] if os.path.exists(RS.LIB) else [])
@@ -286,8 +286,14 @@ if PCB == "--inputs":
     print("kicad", pcbnew.GetBuildVersion())
     print("python", sys.version.split()[0])
     for k_ in sorted(os.environ):
-        if k_.startswith("MAZE_") or k_ in ("PYTHONHASHSEED", "TILE_ORDER"):
+        if (k_.startswith("MAZE_") and k_ != "MAZE_VARIANT") or k_ in ("PYTHONHASHSEED", "TILE_ORDER"):
             print("env", k_, os.environ[k_])
+    # a variant (variant.py) enters the key of the net stages it binds, as written for that stage: the locked stages
+    # and the net stages it leaves alone keep their entries
+    if STAGE in STAGE_NETS:
+        import variant  # noqa: E402
+        if variant.stage_key(os.environ.get("MAZE_VARIANT", ""), STAGE):
+            print("variant", variant.stage_key(os.environ["MAZE_VARIANT"], STAGE))
     sys.exit(0)
 b = pcbnew.LoadBoard(PCB)
 _T["loaded"] = time.perf_counter()

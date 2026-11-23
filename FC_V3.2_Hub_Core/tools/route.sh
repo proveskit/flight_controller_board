@@ -7,6 +7,7 @@
 # stage leaves a connection it should have made, or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
 # The net stages (pack, outputs, feeds, drops, mcubus) search in Rust when tools/maze_rs is built (build_maze_rs.sh, offline;
 # each stage log names the search it ran); MAZE_RUST=0 runs the Python search, which lays the same board about 2.5 times slower.
+# MAZE_VARIANT=<spec> routes the net stages as that variant (variant.py); without it, the committed board.
 PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 T=$(dirname "$0")
 B=FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
@@ -41,6 +42,12 @@ for s in $STAGES; do
     fi
     # the board as the locked stages left it, kept for tile_shift_test.py (run on demand)
     case $s in pack|outputs|feeds) [ -n "$kept" ] || { cp $B $L/hubcore_locked.kicad_pcb; for e in kicad_pro kicad_dru; do cp ${B%.kicad_pcb}.$e $L/hubcore_locked.$e; done; kept=1; };; esac
+    # a variant that moves a tile (variant.py, shift=TILE:x) moves it here, once, on the board the net stages start from
+    case $s in pack|outputs|feeds) if [ -z "$shifted" ]; then
+        shifted=$($PY $T/variant.py shift "$MAZE_VARIANT") || exit 1
+        [ -z "$shifted" ] || { $PY $T/tile_shift_test.py --shift $B $L/hubcore_shifted.kicad_pcb $shifted 2>/dev/null > $L/hubcore_shift.log && cp $L/hubcore_shifted.kicad_pcb $B && echo "variant: $(cat $L/hubcore_shift.log) ($shifted)" || { echo "variant: tile shift $shifted failed"; exit 1; }; }
+        shifted=${shifted:-none}
+    fi;; esac
     # HUBCORE_STAGE_TIMES=file: keep the board each stage started from and log "stage seconds cpu-seconds hash-after"
     TM=
     [ -z "$HUBCORE_STAGE_TIMES" ] || { cp $B $L/pre_$s.kicad_pcb; TM="/usr/bin/time -p -o $L/hubcore_stage_time.txt"; }
@@ -57,6 +64,8 @@ for s in $STAGES; do
     cat $L/hubcore_stage_$s.log
     grep -q " 0 failed" $L/hubcore_stage_$s.log || rc=1
 done
+# ROUTE_GATES=0: stages only (variants.sh routes the locked stages once this way, for every variant's cache hit)
+[ "$ROUTE_GATES" != 0 ] || exit $rc
 $PY $T/routing_debt.py $B --json $L/hubcore_debt.json 2>/dev/null || rc=1
 $PY $T/tile_rule_check.py $B FC_V3.2_Hub_Core/tiles 2>/dev/null > $L/hubcore_rules.log || rc=1
 grep -E "^FAIL|^tile rule" $L/hubcore_rules.log

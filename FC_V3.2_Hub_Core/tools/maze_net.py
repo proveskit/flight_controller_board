@@ -3,6 +3,20 @@ signal stages drops and mcubus): executed inside maze_route.py's own namespace, 
 when the stage is a net stage. The tile stages (power, mcu, radio, sensors) never read this file, so a change
 here leaves their results, and their stage cache entries (stage_cache.py), as they are. Not a module: do not import it."""
 # flake8: noqa: F821
+# --- variant (variant.py): MAZE_VARIANT names a change of this stage's net order, cost weights or search budget --------
+import variant as _variant  # noqa: E402
+_V = _variant.for_stage(os.environ.get("MAZE_VARIANT", ""), STAGE)
+if _V:
+    print("variant %s: %s" % (STAGE, _variant.stage_key(os.environ["MAZE_VARIANT"], STAGE)))
+VIA_COST, TURN = _V.get("via", VIA_COST), _V.get("turn", TURN)
+LCOST[:] = _V.get("lcost", LCOST)      # in place: the searches hold this list as a default argument
+if "order" in _V:
+    _pads = {}
+    for f_ in FPS:
+        for p_ in f_.Pads():
+            _pads.setdefault(p_.GetNetname().split("/")[-1], []).append((p_.GetPosition().x, p_.GetPosition().y))
+    STAGE_NETS[STAGE] = _variant.reorder(STAGE_NETS[STAGE], _V["order"], _pads)
+    print("variant %s: net order %s" % (STAGE, ", ".join(STAGE_NETS[STAGE])))
 # --- net stages (STAGE in STAGE_NETS): anchor-to-pad joins -------------------------------------------------------
 # Two pieces of a net are joined by a search that STARTS on an exact point of one piece (an anchor: a via centre, a
 # pad centre, a free track end, or a T point on a track's centreline) and ENDS inside a pad of the other piece. The
@@ -373,9 +387,9 @@ def n_pours():
 zone_land = {}       # pour -> the rectangles a track may leave it from (all of it when none is named)
 MINRUN = 3           # lattice steps in the run that follows a turn
 NCAND = 4            # anchors tried per piece and width
-N_NODES = 120000     # search budget: this many nodes, plus as many again per 5 mm to go
+N_NODES = _V.get("nodes", 120000)     # search budget: this many nodes, plus as many again per 5 mm to go
 STUB = 0.3           # cost of ending in a pad on a run cut short (a bend 0.1 or 0.2 mm before the end)
-N_HW = 1.1           # weight on the distance still to go: keeps a long search on its line
+N_HW = _V.get("hw", 1.1)           # weight on the distance still to go: keeps a long search on its line
 N_PITCH = ((13, 9), (10, 7))      # lattice steps between the vias of a three-via change, orthogonal and diagonal runs: wide first
 N_LOG = bool(os.environ.get("MAZE_ONLY") or os.environ.get("MAZE_LOG"))
 ALLEX = frozenset(range(1, len(N_NOGO) + 1))
