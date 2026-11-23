@@ -9,7 +9,7 @@ directory). HUBCORE_STAGE_CACHE=off: no cache.
 The key is a hash of everything the stage's result depends on:
   - the stage name
   - the board the stage starts from, as board_key.py reads it (the whole file but uuids and top-level order)
-  - the project file (uuids taken out) and the rules file beside the board
+  - the project file (uuids and the order of the DRC exclusions taken out) and the rules file beside the board
   - what `maze_route.py --inputs <stage>` lists: the router's sources as this stage loads them, the Rust library for
     the net stages, the KiCad and python versions, and the MAZE_*, TILE_ORDER and PYTHONHASHSEED settings
 A hit is only taken when the kept files still have the hashes written at store time. An entry is written to a
@@ -48,12 +48,22 @@ def beside(board, ext):
     return board[:-len("kicad_pcb")] + ext
 
 
+def pro_key(pro):
+    """Hash of the project file without what changes from build to build of the same board: the uuids, and the order of
+    the DRC exclusions (cradle_exclusions.py writes them in the order of a DRC report, KiCad sorts them on save)."""
+    with open(pro, encoding="utf-8") as f:
+        cfg = json.load(f)
+    design = cfg.get("board", {}).get("design_settings", {})
+    if isinstance(design.get("drc_exclusions"), list):
+        design["drc_exclusions"] = sorted(_UUID.sub("", json.dumps(e)) for e in design["drc_exclusions"])
+    return hashlib.sha256(_UUID.sub("", json.dumps(cfg, sort_keys=True)).encode()).hexdigest()
+
+
 def key(board, stage):
     rows = [FORMAT, "stage " + stage, "board " + board_key.key(board)]
     pro, dru = beside(board, "kicad_pro"), beside(board, "kicad_dru")
     if os.path.exists(pro):
-        with open(pro, encoding="utf-8") as f:
-            rows.append("pro " + hashlib.sha256(_UUID.sub("", f.read()).encode()).hexdigest())
+        rows.append("pro " + pro_key(pro))
     rows.append("dru " + (sha(dru) if os.path.exists(dru) else "none"))
     listed = subprocess.run([sys.executable, os.path.join(HERE, "maze_route.py"), "--inputs", stage],
                             check=True, capture_output=True, text=True).stdout.splitlines()
