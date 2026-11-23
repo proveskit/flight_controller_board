@@ -11,10 +11,15 @@ B=FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 H=${2:-$HOME/hub-core-evidence/heritage_V5e_Rev3.kicad_pcb}
 want=$(cat FC_V3.2_Hub_Core/tiles/board.hash 2>/dev/null)
 rc=0
+# logs: a folder per build under the caller's HUBCORE_LOGDIR, or under a fresh folder named on stderr
+base=${HUBCORE_LOGDIR:-$(mktemp -d "${TMPDIR:-/tmp}/hubcore.XXXXXX")} || exit 1
+[ -n "$HUBCORE_LOGDIR" ] || echo "logs: $base" >&2
 i=1
 while [ $i -le ${1:-1} ]; do
-    sh $T/rebuild_cardedge.sh "$H" > /tmp/hubcore_repro_rebuild.log 2>&1 || { echo "build $i: rebuild failed (/tmp/hubcore_repro_rebuild.log)"; exit 1; }
-    sh $T/route.sh power mcu radio sensors outputs feeds > /tmp/hubcore_repro_route.log 2>&1 || { echo "build $i: route.sh failed (/tmp/hubcore_repro_route.log)"; exit 1; }
+    export HUBCORE_LOGDIR=$base/build$i      # one folder per build, shared by its rebuild and its route
+    mkdir -p $HUBCORE_LOGDIR || exit 1
+    sh $T/rebuild_cardedge.sh "$H" > $HUBCORE_LOGDIR/hubcore_repro_rebuild.log 2>&1 || { echo "build $i: rebuild failed ($HUBCORE_LOGDIR/hubcore_repro_rebuild.log)"; exit 1; }
+    sh $T/route.sh power mcu radio sensors outputs feeds > $HUBCORE_LOGDIR/hubcore_repro_route.log 2>&1 || { echo "build $i: route.sh failed ($HUBCORE_LOGDIR/hubcore_repro_route.log)"; exit 1; }
     got=$($PY $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)
     echo "build $i: $got (committed $want)"
     [ "$got" = "$want" ] || rc=1

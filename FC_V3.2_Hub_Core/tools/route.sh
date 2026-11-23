@@ -1,11 +1,17 @@
 #!/bin/sh
 # route.sh [stage ...]: run the scripted routing stages on the placed board (after rebuild_cardedge.sh), then the gates
 # that read copper. Stages run in the order given (default: every stage that exists). Exits 1 when a stage leaves a
-# connection it should have made, or a gate fails. The scorecard is written to /tmp/hubcore_debt.json.
+# connection it should have made, or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
 PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
 T=$(dirname "$0")
 B=FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 rc=0
+# logs and scratch files of this run go to one folder: the caller's HUBCORE_LOGDIR (export it so the rebuild and the
+# route of one build share it; no spaces in the path), or a fresh folder per invocation, named on stderr
+[ -n "$HUBCORE_LOGDIR" ] || { HUBCORE_LOGDIR=$(mktemp -d "${TMPDIR:-/tmp}/hubcore.XXXXXX") && echo "logs: $HUBCORE_LOGDIR" >&2; }
+mkdir -p "$HUBCORE_LOGDIR" || exit 1
+export HUBCORE_LOGDIR
+L=$HUBCORE_LOGDIR
 export PYTHONHASHSEED=0      # set and dict-of-set iteration order is otherwise random per run: same inputs, different board
 # entry gate of the bulk-signal stage: the high-current outputs, the battery entry and the solar nets are routed first
 # (1.9-2 A on F.Cu or 1.5 mm and wider, three or more vias at Q38), and VSOLAR has its lanes before signals take L3
@@ -20,25 +26,25 @@ for s in $STAGES; do
         $PY $T/routing_debt.py $B --require "$BULK_NEEDS" >/dev/null 2>&1 || { echo "bulk stage refused: power outputs and solar nets first"; exit 1; }
     fi
     # the board as the locked stages left it, kept for tile_shift_test.py (run on demand)
-    case $s in pack|outputs|feeds) [ -n "$kept" ] || { cp $B /tmp/hubcore_locked.kicad_pcb; for e in kicad_pro kicad_dru; do cp ${B%.kicad_pcb}.$e /tmp/hubcore_locked.$e; done; kept=1; };; esac
-    $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > /tmp/hubcore_stage_$s.log
-    cat /tmp/hubcore_stage_$s.log
-    grep -q " 0 failed" /tmp/hubcore_stage_$s.log || rc=1
+    case $s in pack|outputs|feeds) [ -n "$kept" ] || { cp $B $L/hubcore_locked.kicad_pcb; for e in kicad_pro kicad_dru; do cp ${B%.kicad_pcb}.$e $L/hubcore_locked.$e; done; kept=1; };; esac
+    $PY $T/maze_route.py $B $s 2>/dev/null | grep -v "^  connect" > $L/hubcore_stage_$s.log
+    cat $L/hubcore_stage_$s.log
+    grep -q " 0 failed" $L/hubcore_stage_$s.log || rc=1
 done
-$PY $T/routing_debt.py $B --json /tmp/hubcore_debt.json 2>/dev/null || rc=1
-$PY $T/tile_rule_check.py $B FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_rules.log || rc=1
-grep -E "^FAIL|^tile rule" /tmp/hubcore_rules.log
-$PY $T/rf_feed_check.py $B 2>/dev/null > /tmp/hubcore_rf.log || rc=1
-grep -E "^FAIL|^rf feed" /tmp/hubcore_rf.log
-$PY $T/layer_plan.py $B --check 2>/dev/null > /tmp/hubcore_l5.log || rc=1
-grep "^L5" /tmp/hubcore_l5.log
+$PY $T/routing_debt.py $B --json $L/hubcore_debt.json 2>/dev/null || rc=1
+$PY $T/tile_rule_check.py $B FC_V3.2_Hub_Core/tiles 2>/dev/null > $L/hubcore_rules.log || rc=1
+grep -E "^FAIL|^tile rule" $L/hubcore_rules.log
+$PY $T/rf_feed_check.py $B 2>/dev/null > $L/hubcore_rf.log || rc=1
+grep -E "^FAIL|^rf feed" $L/hubcore_rf.log
+$PY $T/layer_plan.py $B --check 2>/dev/null > $L/hubcore_l5.log || rc=1
+grep "^L5" $L/hubcore_l5.log
 # no L5 pour necked between its source and a heavy load: the minimum cut of copper, mm (stage 5 review 3, M1)
-$PY $T/l5_leg_check.py $B --list 2>/dev/null > /tmp/hubcore_l5leg.log || rc=1
-grep -E "^FAIL|^L5 leg [A-Z_0-9]*:|^L5 leg check" /tmp/hubcore_l5leg.log
+$PY $T/l5_leg_check.py $B --list 2>/dev/null > $L/hubcore_l5leg.log || rc=1
+grep -E "^FAIL|^L5 leg [A-Z_0-9]*:|^L5 leg check" $L/hubcore_l5leg.log
 # no track of another net over or under a slot of merged antipads in L2, L4 or an L5 pour (stage 5 review 2, X3)
-$PY $T/plane_slot_check.py $B 2>/dev/null > /tmp/hubcore_slots.log || rc=1
-grep -E "^FAIL|^WARN|^plane slot" /tmp/hubcore_slots.log
+$PY $T/plane_slot_check.py $B 2>/dev/null > $L/hubcore_slots.log || rc=1
+grep -E "^FAIL|^WARN|^plane slot" $L/hubcore_slots.log
 # the routed board still prints no reference designator and still has its labels
-$PY $T/silk.py $B --check 2>/dev/null > /tmp/hubcore_silkcheck.log || rc=1
-grep -E "^FAIL|^silk check" /tmp/hubcore_silkcheck.log
+$PY $T/silk.py $B --check 2>/dev/null > $L/hubcore_silkcheck.log || rc=1
+grep -E "^FAIL|^silk check" $L/hubcore_silkcheck.log
 exit $rc

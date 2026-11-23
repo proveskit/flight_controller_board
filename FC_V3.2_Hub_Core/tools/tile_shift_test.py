@@ -2,7 +2,8 @@
 
 KiCad python: tile_shift_test.py [board after the locked stages] [--cases deploy:x,fsw0:y,...] [--jobs N] [--keep DIR]
 
-route.sh keeps the board as it stood before its first net stage in /tmp/hubcore_locked.kicad_pcb (the default input).
+route.sh keeps the board as it stood before its first net stage as hubcore_locked.kicad_pcb in its log folder
+(HUBCORE_LOGDIR): that file is the default input when HUBCORE_LOGDIR is set, otherwise name the board.
 For each case a scratch copy has one tile moved by one router lattice step (0.1 mm) along x or y: the tile's parts,
 and every track, via and reference pour that lies wholly inside the box of those parts. Copper that crosses the box
 edge stays where it is, so nothing is bent off 45 degrees (it then ends 0.1 mm off its pad or via centre, which still
@@ -81,7 +82,11 @@ def main():
         src, dst, tile, axis = args[args.index("--shift") + 1:args.index("--shift") + 5]
         print("shifted %d parts, %d copper items; %d crossings kept" % shift(src, dst, tile, axis))
         return 0
-    board = next((a for a in args if a.endswith(".kicad_pcb")), "/tmp/hubcore_locked.kicad_pcb")
+    logdir = os.environ.get("HUBCORE_LOGDIR")
+    board = next((a for a in args if a.endswith(".kicad_pcb")), os.path.join(logdir, "hubcore_locked.kicad_pcb") if logdir else None)
+    if not board or not os.path.exists(board):
+        print("tile shift test: no board. Name it, or set HUBCORE_LOGDIR to the log folder of the route.sh run that kept it")
+        return 2
     cases = [("base", None)] + [tuple(c.split(":")) for c in opt("--cases", DEFAULT).split(",")]
     jobs = int(opt("--jobs", "7"))
     work = opt("--keep", None) or tempfile.mkdtemp(prefix="hubcore_shift_")
