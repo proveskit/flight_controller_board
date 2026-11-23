@@ -805,7 +805,7 @@ def watchdog_tlv1704(u, ser7=None, ser10=None, keep=()):
     copper += [("zone", P + "12", [(-0.3, 7.5), (-0.3, 6.2), (4.25, 6.2), (4.25, 7.2), (0.65, 7.2), (0.65, 7.5)]), ("via", P + "12", (3.55, 6.7))]
     keep = list(keep)
     if ser7:          # pad 1 to the node at R30
-        copper.append(("trk", f"{ser7}.1", [(-5.3, 2.15), (-5.3, 2.91), (-4.86, 3.35)], 0.2))
+        copper.append(("trk", f"{ser7}.1@{u}", [(-5.3, 2.15), (-5.3, 2.91), (-4.86, 3.35)], 0.2))
     else:             # the resistor's place: its courtyard kept free, the pad 2 position joined to the node in one run
         copper.append(("trk", P + "7", [(-4.28, 2.15), (-5.0, 2.15), (-5.3, 2.45), (-5.3, 2.91), (-4.86, 3.35)], 0.2))
         keep.append((u, (-5.77, 1.63, -3.81, 2.67)))
