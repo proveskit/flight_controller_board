@@ -589,7 +589,7 @@ def paint_via(c, x, y, held=False, d=VIA_D):
     """d: the via's own diameter; it counts only inside the escape area of an N_ESC stage, where a small via stands."""
     r = d / 2 if esc_in(x, y, d / 2) else VIA_D / 2
     for li in range(len(LAYERS)):
-        paint(li, c, disc_dist(x, y, r), (x - r, y - r, x + r, y + r), extra=GUARDC.get(c, 0.0), enc=esc_in(x, y, r))
+        paint(li, c, disc_dist(x, y, r), (x - r, y - r, x + r, y + r), copper=not held, extra=GUARDC.get(c, 0.0), enc=esc_in(x, y, r))
     add_hole(x, y, VIA_DR / 2, c)
     if held:              # a held via (n_reserve_escapes) is room kept, not a barrel: its own net may set its via there
         HELD.add((c, round(x, 3), round(y, 3)))

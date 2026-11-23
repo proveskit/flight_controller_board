@@ -1978,6 +1978,13 @@ def n_link_rows():
 escapes = [0, [], 0]
 
 
+def _hold(li, c, a, e, w):
+    """A lane held for net c: room in the centreline map, not copper. Marked as copper, ok() let a 0.2 mm track of the
+    net stand anywhere on the lane, clearance or not: off the lane's centreline by a lattice step it ran 0.17 mm from
+    the next pad (VBUSP at R19 and R30, DRC)."""
+    paint(li, c, seg_dist(a, e, w / 2), (min(a[0], e[0]) - w, min(a[1], e[1]) - w, max(a[0], e[0]) + w, max(a[1], e[1]) + w), copper=False)
+
+
 def n_reserve_escapes():
     """Before this stage lays copper, every bare pad of a net it does not route (a fine-pitch pin, a pull resistor)
     keeps a way out: the shortest 0.2 mm lane on its own layer to a spot where a via fits (on its pour, for a plane
@@ -2031,7 +2038,7 @@ def n_reserve_escapes():
                                          stop=lambda l_, x, y, k: n_via_ok(x, y, c) and (n not in L5 or on_plane(n, x, y, new=True)))
                 if path:
                     for l_, a, e, w_ in n_plan(c, path, x_, False, okx)[0]:
-                        paint(l_, c, seg_dist(a, e, w_ / 2), (min(a[0], e[0]) - w_, min(a[1], e[1]) - w_, max(a[0], e[0]) + w_, max(a[1], e[1]) + w_))
+                        _hold(l_, c, a, e, w_)
                     paint_via(c, path[-1][1], path[-1][2], held=True)
                     got = True
                     break
@@ -2051,8 +2058,8 @@ def n_reserve_escapes():
             if path:
                 segs, _, _ = n_plan(c, path, 0.2, False, ok)
                 for l_, a, e, w_ in segs:
-                    if n.split("/")[-1] in STAGE_NETS[STAGE]:      # a net of this stage: its own copper to walk on, but no track its own search would shun
-                        paint(l_, c, seg_dist(a, e, w_ / 2), (min(a[0], e[0]) - w_, min(a[1], e[1]) - w_, max(a[0], e[0]) + w_, max(a[1], e[1]) + w_))
+                    if n.split("/")[-1] in STAGE_NETS[STAGE]:      # a net of this stage: room of its own to walk in, but no track its own search would shun
+                        _hold(l_, c, a, e, w_)
                     else:
                         paint_track(l_, c, a, e, w_)
                 vx, vy = path[-1][1], path[-1][2]      # the via's land on the pad's layer: no other net's via or track there
