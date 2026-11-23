@@ -21,7 +21,8 @@ RAIL = {  # volts, worst case
     "ADC_DECAP": 1.8, "Net-(U15-CAP)": 3.3, "Net-(U10-SS)": 2.0, "Net-(U12-TR/SS)": 2.0, "Net-(U12-FB)": 1.0, "Net-(U37-SDRV)": 5.5,
     "F0_PWR": 3.3, "F1_PWR": 3.3, "F2_PWR": 3.3, "F3_PWR": 3.3, "F4_PWR": 3.3, "F5_PWR": 3.3, "PAYLOAD_PWR": 3.3,   # e-fuse outputs from +3V3
     "DEPLOY1": 8.4, "DEPLOY2": 8.4, "Heater Output": 8.4, "Net-(BT1-+-Pad1)": 3.3, "SS)": 2.0,                      # "SS)": Net-(U12-TR/SS)
-    "WDT_WDI": 3.3, "Net-(U1B-+)": 8.4, "WDT_DISABLE": 8.4, "Net-(U1D--)": 3.7, "Net-(C20-Pad2)": 3.3,
+    "WDT_WDI": 3.3, "Net-(U1B-+)": 8.4, "WDT_DISABLE": 8.4, "Net-(U1D--)": 3.7, "Net-(C21-Pad2)": 8.4, "Net-(C24-Pad2)": 3.7,      # the last two: C21, C24 behind series resistors (tiles.WATCHDOG_SERIES_R)
+    "Net-(C20-Pad2)": 3.3,
 }
 ACROSS = {  # capacitors between two non-ground nets: (net fragment, volts across)
     "VBST": 5.5, "BST": 5.5, "BTST": 5.5, "SNUB": 8.4, "U12-FB": 5.0, "C20-Pad2": 3.3,

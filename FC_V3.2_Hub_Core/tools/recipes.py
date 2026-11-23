@@ -680,3 +680,136 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
            ("trk", P_ + "99", [g, (g[0], g[1] - 0.7), (g[0] + 0.47, g[1] - 1.17), (g[0] + 0.47, g[1] - 3.1)], 0.25), ("via", P_ + "99", (g[0] + 0.47, g[1] - 3.1))]
     keep.append((u, (-7.4, -12.9, -4.1, -8.6)))
     return steps, cu, keep
+
+
+def watchdog_tlv1704(u, ser7=None, ser10=None, keep=()):
+    """External watchdog on a TLV1704 in TSSOP-14 (TLV170x 11.1-11.2 p15: input networks at the pins, short leads), drawn
+    whole: every part of the sheet at a fixed place and every net of the tile as locked copper. The arrangement follows
+    the flown V5e board (FC_V5e_Production_Rev1), compacted for 0402 parts. Frame: the package at rotation 0, pins 1-7
+    down the west side (1 OUT B, 2 OUT A, 3 V+, 4 A-, 5 A+, 6 B-, 7 B+), pins 8-14 up the east side (8 C- the timer,
+    9 C+, 10 D-, 11 D+, 12 GND, 13 OUT D the reset, 14 OUT C on the D+ node).
+    West of the package: the divider taps R19 / R20 on pins 5 and 6, the pulse detector R28 / R22 / C20 on pin 4, and at
+    pin 7 the place of a series resistor with R30 and C21 on its far side. East of the package: R31 and the timer
+    capacitors at pin 8, R32 at pin 9, at pin 10 the place of a series resistor with C24, R17 and R18 on its far side.
+    ser7, ser10: the two 1 k series resistors (input clamp current limit, hub-core-evidence/routing/watchdog/c24/NOTE.md),
+    pad 2 on the pin, pad 1 on the capacitor node. Not fitted (None, as flown): the place stays free (a keep box) and
+    a straight track joins the two pad positions, so fitting one later moves nothing else.
+    Under the package: both outputs leave on lanes to the south end (R29, R31), the timer and C+ on lanes to the north
+    end (R35, R33, R34), pin 11 joins pin 14, V+ drops to the L5 pour on a via at its pin.
+    Two links are on L3, both low impedance: B- from a via at pin 6 to R18 (a ladder tap; the flown V5e hops this net
+    too), and V+ from the via at pin 3 to R36, which stands over the +3V3 pour. The timer node leaves on a via between
+    R31 and the timer capacitors, the reset output on a via beside C24, WDT_WDI at R21 / C20. No bypass capacitor
+    (owner decision 2026-11-22).
+    High-impedance nodes (tiles.py hiz=): 0.3 mm or more to every other net but GND along their tracks, 0.5 mm or more
+    from V+ and BM at their pads; tile_rule_check.py measures both."""
+    P = f"{u}."
+    n7, n10 = (f"{ser7}.1" if ser7 else P + "7"), (f"{ser10}.1" if ser10 else P + "10")      # the capacitor nodes
+    steps = [
+        ("C24", n10, dict(at=dict(rel=u, pose=(4.875, -1.475, 270)), gnd=P + "12", max=1.4 if ser10 else 2.6, rule="C24 on its node at pin 10, behind the series resistor when one is fitted (V5e: at the pin)")),      # 1.27 mm
+        ("C21", n7, dict(at=dict(rel=u, pose=(-6.13, 4.6, 270)), gnd=P + "12", max=3.5 if ser7 else 4.9, rule="C21 on its node at pin 7, behind the series resistor when one is fitted")),      # 3.33 mm
+        ("R30", n7, dict(at=dict(rel=u, pose=(-4.35, 3.35, 180)))),      # 1.28 mm
+        ("R29", P + "2", dict(at=dict(rel=u, pose=(-0.4, 4.32, 270)))),      # 5.39 mm
+        ("R19", P + "6", dict(at=dict(rel=u, pose=(-4.79, 1.2, 180)), max=1.6, rule="input networks at the input pins, short leads (TLV170x 11.1 p15)")),      # 1.42 mm
+        ("R20", P + "5", dict(at=dict(rel=u, pose=(-6.34, -0.01, 90)))),      # 3.48 mm
+        ("R28", P + "4", dict(at=dict(rel=u, pose=(-4.79, -0.45, 0)), max=1.6, rule="input resistor at the pin (p15)")),      # 1.49 mm
+        ("R22", "R28.1", dict(at=dict(rel=u, pose=(-4.8, -2.1, 90)))),      # 1.24 mm
+        ("C20", "R28.1", dict(at=dict(rel=u, pose=(-6.13, -3.075, 270)), max=2.2, rule="DC-block capacitor at the R28 / R22 node, as on V5e")),      # 2.03 mm
+        ("R21", "C20.1", dict(at=dict(rel=u, pose=(-0.4, -4.4, 90)))),      # 5.73 mm
+        ("D6", "R21.2", dict(at=dict(rel=u, pose=(-0.4, -6.9, 270)))),      # 1.20 mm
+        ("C22", P + "8", dict(at=dict(rel=u, pose=(4.95, 3.575, 180)), gnd=P + "12", max=2.2, rule="timer capacitor at pin 8, as on V5e")),      # 2.09 mm
+        ("C23", P + "8", dict(at=dict(rel=u, pose=(4.95, 5.175, 180)), gnd=P + "12", max=3.6, rule="timer capacitor at pin 8, as on V5e")),      # 3.48 mm
+        ("R31", P + "8", dict(at=dict(rel=u, pose=(1.85, 4.35, 90)), max=2.0, rule="timer discharge resistor at pin 8, as on V5e")),      # 1.87 mm
+        ("R32", P + "9", dict(at=dict(rel=u, pose=(4.79, 1.5, 0)), max=1.6, rule="C+ threshold resistor at pin 9")),      # 1.43 mm
+        ("R17", n10, dict(at=dict(rel=u, pose=(6.35, 1.6, 90)))),      # 1.20 mm
+        ("R16", "R17.1", dict(at=dict(rel=u, pose=(7.95, 2.85, 180)))),      # 1.32 mm
+        ("R18", n10, dict(at=dict(rel=u, pose=(7.9, 1.15, 0)))),      # 2.19 mm
+        ("R34", P + "9", dict(at=dict(rel=u, pose=(1.86, -3.4, 0)), max=5.1, rule="C+ feedback resistor: beyond the package end, on the lane under it")),      # 4.94 mm
+        ("R35", P + "11", dict(at=dict(rel=u, pose=(1.86, -4.6, 180)), max=4.8, rule="4.7 M timer charge resistor on the D+ node")),      # 4.63 mm
+        ("R36", P + "11", dict(at=dict(rel=u, pose=(5.4, -5.9, 90)))),      # 5.96 mm
+        ("D7", P + "11", dict(at=dict(rel=u, pose=(3.9, -5.3, 90)), max=4.5, rule="D7 on the D+ node")),      # 4.37 mm
+        ("R33", "D7.2", dict(at=dict(rel=u, pose=(1.86, -5.8, 180)))),      # 1.63 mm
+    ]
+    if ser7:
+        steps.insert(0, (ser7, P + "7", dict(at=dict(rel=u, pose=(-4.79, 2.15, 0)), max=1.6, rule="series resistor at pin 7, between the C21 node and the pin: input clamp current limit (SBOS589D 7.1)")))
+    if ser10:
+        steps.insert(0, (ser10, P + "10", dict(at=dict(rel=u, pose=(4.79, 0.5, 180)), max=1.6, rule="series resistor at pin 10, between the C24 node and the pin: input clamp current limit (SBOS589D 7.1)")))
+#NODE7
+    copper = [
+        ("trk", P + "7", [(-3.5, 2.0), (-3.65, 2.15), (-4.28, 2.15)], 0.2),
+        ("trk", "C21.2@" + u, [(-4.86, 3.35), (-4.86, 3.95), (-4.66, 4.15), (-1.45, 4.15), (-0.7, 4.9)], 0.2),
+        ("trk", "C21.2@" + u, [(-5.85, 5.2), (-5.3, 4.65), (-5.3, 3.79), (-4.86, 3.35)], 0.2),
+        ("trk", P + "10", [(3.5, 0.65), (3.65, 0.5), (4.28, 0.5)], 0.2),
+        ("trk", "C24.2@" + u, [(5.3, 0.5), (5.3, 0.1), (5.05, -0.15), (5.05, -0.4)], 0.2),
+        ("trk", "C24.2@" + u, [(5.3, 0.5), (5.75, 0.5), (6.15, 0.9), (6.15, 1.05)], 0.2),
+        ("trk", "R16.2@" + u, [(5.3, 1.5), (5.85, 2.05), (6.15, 2.05)], 0.2),
+        ("trk", "C20.2@" + u, [(-4.85, -1.6), (-5.25, -2.0), (-5.85, -2.0)], 0.2),
+        ("trk", P + "3", [(-2.35, -0.65), (-1.6, -0.65)], 0.25),
+        ("via", P + "3", (-1.6, -0.65)),
+        ("trk", P + "6", [(-2.35, 1.3), (-1.6, 1.3)], 0.2),
+        ("via", P + "6", (-1.6, 1.3)),
+        ("trk", P + "2", [(-2.25, -1.3), (-1.35, -1.3), (-1.0, -0.95), (-1.0, 2.6), (-0.5, 3.1), (-0.5, 3.5)], 0.2),
+        ("trk", P + "1", [(-2.25, -1.95), (-0.95, -1.95), (-0.6, -1.6), (-0.6, 2.1), (-0.05, 2.65), (0.4, 2.65), (0.75, 3.0), (0.75, 4.9), (1.025, 5.175), (1.65, 5.175)], 0.2),
+        ("trk", P + "8", [(2.25, 1.95), (0.95, 1.95), (0.65, 1.65), (0.65, -5.4), (1.05, -5.8), (1.25, -5.8)], 0.2),
+        ("trk", P + "8", [(0.65, -4.6), (1.25, -4.6)], 0.2),
+        ("trk", P + "9", [(2.25, 1.3), (1.45, 1.3), (1.15, 1.0), (1.15, -3.0), (1.35, -3.2), (1.35, -3.4)], 0.2),
+        ("trk", P + "14", [(2.25, -0.0), (1.95, -0.0), (1.65, -0.3), (1.65, -1.65), (1.95, -1.95), (2.25, -1.95)], 0.2),
+        ("via", P + "12", (3.9, -0.65)),
+        ("trk", P + "12", [(3.45, -0.65), (3.9, -0.65)], 0.25),
+        ("via", P + "6", (9.55, 1.15)),
+        ("trk", P + "6", [(8.41, 1.15), (9.55, 1.15)], 0.2),
+        ("trk", P + "6", [(-1.6, 1.3), (9.4, 1.3), (9.55, 1.15)], 0.2, "L3"),
+        ("trk", P + "3", [(-3.84, 3.35), (-1.4, 3.35)], 0.25),
+        ("via", P + "3", (-1.4, 3.35)),
+        ("trk", P + "3", [(8.46, 2.85), (9.55, 2.85)], 0.25),
+        ("via", P + "3", (9.55, 2.85)),
+        ("trk", P + "3", [(5.4, -6.41), (6.25, -6.41)], 0.25),
+        ("via", P + "3", (6.25, -6.41)),
+        ("trk", P + "3", [(-1.6, -0.65), (0.49, -0.65), (6.25, -6.41)], 0.3, "L3"),
+        ("trk", P + "13", [(3.45, -1.3), (3.8, -1.3), (4.0, -1.5), (4.0, -3.0), (4.25, -3.25)], 0.2),
+        ("via", P + "13", (4.25, -3.25)),
+        ("via", P + "8", (3.05, 4.35)),
+        ("via", P + "12", (-6.34, -1.25)),
+        ("trk", P + "12", [(-6.34, -0.52), (-6.34, -1.25)], 0.25),
+        ("via", P + "12", (-5.05, -3.4)),
+        ("trk", P + "12", [(-4.8, -2.61), (-4.8, -3.15), (-5.05, -3.4)], 0.25),
+        ("via", P + "12", (-5.95, 2.85)),
+        ("trk", P + "12", [(-5.95, 3.825), (-5.95, 2.85)], 0.25),
+        ("via", P + "12", (6.0, 4.375)),
+        ("trk", P + "12", [(6.0, 5.175), (6.0, 3.575)], 0.25),
+        ("via", P + "12", (5.4, -3.05)),
+        ("trk", P + "12", [(5.15, -2.25), (5.15, -2.8), (5.4, -3.05)], 0.25),
+        ("via", P + "12", (0.45, -7.7)),
+        ("trk", P + "12", [(-0.4, -7.688), (0.45, -7.688)], 0.25),
+        ("trk", P + "4", [(-4.05, -0.15), (-3.55, -0.15)], 0.2),
+        ("trk", P + "5", [(-5.55, 0.9), (-5.9, 0.9), (-6.05, 0.75)], 0.2),
+        ("trk", P + "5", [(-5.05, 0.9), (-4.7, 0.55), (-3.55, 0.55)], 0.2),
+        ("trk", P + "6", [(-4.05, 1.4), (-3.55, 1.4)], 0.2),
+        ("trk", "C20.2@" + u, [(-5.1, -0.75), (-5.1, -1.35)], 0.2),
+        ("trk", "C24.2@" + u, [(6.65, 1.35), (7.15, 1.35)], 0.2),
+        ("trk", "R16.2@" + u, [(6.65, 2.35), (7.0, 2.35), (7.2, 2.55)], 0.2),
+        ("trk", "D7.2@" + u, [(2.6, -6.05), (3.7, -6.05)], 0.2),
+        ("trk", P + "9", [(4.05, 1.45), (3.55, 1.45)], 0.2),
+        ("trk", P + "14", [(2.15, -3.7), (2.15, -4.3)], 0.2),
+        ("trk", P + "14", [(2.15, -3.1), (2.15, -2.1)], 0.2),
+        ("trk", P + "14", [(2.6, -4.3), (3.7, -4.3)], 0.2),
+        ("trk", P + "14", [(4.1, -4.5), (4.75, -5.15), (5.1, -5.15)], 0.2),
+        ("trk", P + "8", [(2.3, 3.9), (2.75, 4.35)], 0.2),
+        ("trk", P + "8", [(3.3, 4.2), (3.5, 4.0), (3.75, 4.0)], 0.2),
+        ("trk", P + "8", [(3.3, 4.5), (3.5, 4.5), (3.75, 4.75)], 0.2),
+        ("trk", P + "8", [(2.15, 3.15), (2.15, 2.1)], 0.2),
+        ("trk", "D6.2@" + u, [(-0.7, -5.15), (-0.7, -5.7)], 0.2),
+        ("trk", "C20.1@" + u, [(-5.7, -4.0), (-0.7, -4.0)], 0.2),
+    ]
+    # ground guard on the margin beyond the timer capacitors, between them and the pack stage's BM and cell lanes; its
+    # foot toward the fuses stands where the ground pad of C23 stood before the tile was drawn (the BM run was laid against it)
+    copper += [("zone", P + "12", [(-0.3, 7.5), (-0.3, 6.2), (4.25, 6.2), (4.25, 7.2), (0.65, 7.2), (0.65, 7.5)]), ("via", P + "12", (3.55, 6.7))]
+    keep = list(keep)
+    if ser7:          # pad 1 to the node at R30
+        copper.append(("trk", f"{ser7}.1", [(-5.3, 2.15), (-5.3, 2.91), (-4.86, 3.35)], 0.2))
+    else:             # the resistor's place: its courtyard kept free, the pad 2 position joined to the node in one run
+        copper.append(("trk", P + "7", [(-4.28, 2.15), (-5.0, 2.15), (-5.3, 2.45), (-5.3, 2.91), (-4.86, 3.35)], 0.2))
+        keep.append((u, (-5.77, 1.63, -3.81, 2.67)))
+    if not ser10:     # pad 2 to pad 1, straight
+        copper.append(("trk", P + "10", [(4.28, 0.5), (5.3, 0.5)], 0.2))
+        keep.append((u, (3.81, -0.02, 5.77, 1.02)))
+    return steps, copper, keep

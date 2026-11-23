@@ -156,13 +156,17 @@ def best_pose(board, name, rec, views, region, fixed_rot=None):
         if fixed_rot is not None and deg != fixed_rot:
             continue
         bb = view["bbox"]
-        x = math.ceil(region[0] - bb[0])
+        # 1 mm steps; 0.25 mm along an axis on which the region is less than 1 mm larger than the tile (a drawn tile held
+        # to its pocket: the 1 mm grid may hold no pose at all)
+        sx = 1.0 if region[2] - region[0] - (bb[2] - bb[0]) >= 1.0 else 0.25
+        sy = 1.0 if region[3] - region[1] - (bb[3] - bb[1]) >= 1.0 else 0.25
+        x = math.ceil((region[0] - bb[0]) / sx) * sx
         while x + bb[2] <= region[2]:
-            y = math.ceil(region[1] - bb[1])
+            y = math.ceil((region[1] - bb[1]) / sy) * sy
             while y + bb[3] <= region[3]:
                 cands.append((pose_cost(board, name, view, x, y, tg), deg, x, y))
-                y += 1.0
-            x += 1.0
+                y += sy
+            x += sx
     cands.sort()
     if not cands:
         return None, None

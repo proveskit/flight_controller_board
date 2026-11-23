@@ -225,6 +225,110 @@ for f in sorted(b.GetFootprints(), key=lambda f_: f_.GetReference()):
     if under:
         fails.append(f"fuse {ref}: copper between its pads ({x0:.2f}..{x1:.2f}, {y0:.2f}..{y1:.2f}): {', '.join(sorted(under))}")
 print(f"fuse bodies: {fuses} fuses, {sum(1 for x in fails if x.startswith('fuse '))} with copper between their pads")
+# high-impedance nodes of a drawn tile (tiles.py hiz=), measured on the board's copper, F.Cu: their pads keep pad_keep
+# from the nets named there, their tracks and vias keep track_keep from every other net but GND (the anchor's own pads
+# excepted: the package's pitch), and no L3 track of a net foreign to the tile lies under the parts of l3
+
+
+def _seg_d(a, b, c, d):
+    """Distance between segments ab and cd."""
+    def pt(p, q, r):
+        vx, vy = r[0] - q[0], r[1] - q[1]
+        L = vx * vx + vy * vy
+        t = 0.0 if L == 0 else max(0.0, min(1.0, ((p[0] - q[0]) * vx + (p[1] - q[1]) * vy) / L))
+        return math.hypot(p[0] - q[0] - t * vx, p[1] - q[1] - t * vy)
+
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+        return 0.0
+    return min(pt(a, c, d), pt(b, c, d), pt(c, a, b), pt(d, a, b))
+
+
+def _dist(s1, s2):
+    """Copper to copper: a shape is (segments, radius, box or None); a box is a filled rectangle."""
+    for u_, v_ in ((s1, s2), (s2, s1)):
+        if u_[2] and any(u_[2][0] <= q[0] <= u_[2][2] and u_[2][1] <= q[1] <= u_[2][3] for sg in v_[0] for q in sg):
+            return 0.0
+    return max(0.0, min(_seg_d(a_, b_, c_, d_) for a_, b_ in s1[0] for c_, d_ in s2[0]) - s1[1] - s2[1])
+
+
+def _rect(x0, y0, x1, y1):
+    q = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return (list(zip(q, q[1:] + q[:1])), 0.0, (x0, y0, x1, y1))
+
+
+for t in T.TILES:
+    hz = t.get("hiz")
+    if not hz:
+        continue
+    mem, anchor = set(T.members(t)), t["anchor"]
+    own_nets = {p.GetNetname() for f in b.GetFootprints() if f.GetReference() in mem for p in f.Pads() if p.GetNetname()}
+    cu = []          # (net, kind, ref, shape) on F.Cu; a via is on every layer
+    for f in b.GetFootprints():
+        for p in f.Pads():
+            if p.GetNumber() and p.IsOnLayer(pcbnew.F_Cu):
+                q = p.GetBoundingBox()
+                cu.append((short(p.GetNetname()), "pad", f.GetReference(), _rect(mm(q.GetLeft()), mm(q.GetTop()), mm(q.GetRight()), mm(q.GetBottom()))))
+    l3 = []
+    for k in b.GetTracks():
+        if k.GetClass() == "PCB_VIA":
+            q = (mm(k.GetPosition().x), mm(k.GetPosition().y))
+            cu.append((short(k.GetNetname()), "via", "", ([(q, q)], mm(k.GetWidth(pcbnew.F_Cu)) / 2, None)))
+        else:
+            sg = ((mm(k.GetStart().x), mm(k.GetStart().y)), (mm(k.GetEnd().x), mm(k.GetEnd().y)))
+            if k.GetLayer() == pcbnew.F_Cu:
+                cu.append((short(k.GetNetname()), "track", "", ([sg], mm(k.GetWidth()) / 2, None)))
+            elif k.GetLayer() == pcbnew.In2_Cu:
+                l3.append((k.GetNetname(), sg, mm(k.GetWidth()) / 2))
+    for z in b.Zones():
+        if not z.GetIsRuleArea() and z.IsOnLayer(pcbnew.F_Cu) and z.IsFilled() and short(z.GetNetname()) in hz["pad_keep"]:
+            ps = z.GetFilledPolysList(pcbnew.F_Cu)
+            for i in range(ps.OutlineCount()):
+                o = ps.Outline(i)
+                q = [(mm(o.CPoint(k).x), mm(o.CPoint(k).y)) for k in range(o.PointCount())]
+                cu.append((short(z.GetNetname()), "pour", "", (list(zip(q, q[1:] + q[:1])), 0.0, None)))
+    hi = [c for c in cu if c[0] in hz["nets"]]
+    worst = {}       # what -> (mm, text)
+    for n1, k1, r1, s1 in hi:
+        for n2, k2, r2, s2 in cu:
+            if n2 == n1 or n2 == "GND" or (k1 == "pad" and k2 == "pad" and r1 == r2):
+                continue
+            if k1 == "pad" and r1 in mem and n2 in hz["pad_keep"]:
+                key, need = f"pads to {n2}", hz["pad_keep"][n2]
+            elif k1 != "pad" and not (k2 == "pad" and r2 == anchor):
+                key, need = "tracks to other nets", hz["track_keep"]
+            elif k1 != "pad":
+                key, need = f"tracks to {anchor}'s own pads", 0.2
+            else:
+                continue
+            xs1, xs2 = [q[0] for sg in s1[0] for q in sg], [q[0] for sg in s2[0] for q in sg]
+            ys1, ys2 = [q[1] for sg in s1[0] for q in sg], [q[1] for sg in s2[0] for q in sg]
+            if min(xs2) - max(xs1) > 3 or min(xs1) - max(xs2) > 3 or min(ys2) - max(ys1) > 3 or min(ys1) - max(ys2) > 3:
+                continue
+            d = _dist(s1, s2)
+            if key not in worst or d < worst[key][0]:
+                worst[key] = (d, need, f"{n1} {k1} {r1} to {n2} {k2} {r2}".replace("  ", " "))
+    for key, (d, need, what) in sorted(worst.items()):
+        checked += 1
+        if d < need - 0.005:
+            fails.append(f"{t['name']}: high-impedance {key}: {d:.3f} mm ({what}), keeps {need} mm")
+    boxes = []
+    for r in hz["l3"]:
+        q = b.FindFootprintByReference(r).GetCourtyard(pcbnew.F_CrtYd).BBox()
+        g = hz["l3_grow"]
+        boxes.append((mm(q.GetLeft()) - g, mm(q.GetTop()) - g, mm(q.GetRight()) + g, mm(q.GetBottom()) + g))
+    under = {}
+    for n, sg, r in l3:
+        k = max(1, int(math.dist(*sg) / 0.05))
+        if any(x0 <= sg[0][0] + (sg[1][0] - sg[0][0]) * i / k <= x1 and y0 <= sg[0][1] + (sg[1][1] - sg[0][1]) * i / k <= y1 for i in range(k + 1) for x0, y0, x1, y1 in boxes):
+            under[n] = under.get(n, 0) + 1
+    foreign = sorted(short(n) for n in under if n not in own_nets)
+    checked += 1
+    if foreign:
+        fails.append(f"{t['name']}: L3 tracks of {', '.join(foreign)} under the high-impedance nodes (tiles.py hiz l3)")
+    print(f"high-impedance nodes of {t['name']}: " + "; ".join(f"{k} {v[0]:.2f} mm (keeps {v[1]})" for k, v in sorted(worst.items()))
+          + f"; on L3 under them: {', '.join(sorted(short(n) for n in under if n in own_nets)) or 'nothing'} of the tile, {len(foreign)} foreign nets")
 for line in fails:
     print("FAIL rule", line)
 print(f"tile rule check: {checked} rules ({loops} decoupling loops), {len(fails)} failures")

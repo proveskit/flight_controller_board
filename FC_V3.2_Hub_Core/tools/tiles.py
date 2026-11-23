@@ -40,6 +40,12 @@ ZONE = dict(A=(7.9, 12.9, 22.0, 36.6), B=(28.4, 12.9, 46.5, 38.0), C=(45.5, 12.9
             RTC=(13.0, 58.0, 30.0, 77.4), FE=(62.0, 12.9, 90.4, 78.0), FN=(8.0, 0.6, 83.0, 32.0), FW=(0.6, 8.0, 30.0, 83.0), FS=(22.0, 60.0, 83.0, 90.4))
 import recipes as R  # noqa: E402
 
+# The watchdog's two 1 k series resistors, R190 at U1 pin 7 and R189 at pin 10 (input clamp current at a supply collapse,
+# hub-core-evidence/routing/watchdog/c24/NOTE.md). False: as flown, the circuit of the V5e boards, with each
+# resistor's place kept free in the drawn tile and its two pads' positions joined by a straight track. True: fitted;
+# tools/add_watchdog_series_r.py adds them to the schematic, the BOM data base and the pin gate, and sets this.
+WATCHDOG_SERIES_R = False
+
 
 def _recipe_tile(name, subsystem, anchor, recipe, steps, **more):
     """A tile built on a reference layout (recipes.py): the recipe's fixed parts first, then the tile's own steps."""
@@ -189,16 +195,29 @@ TILES = [
     _recipe_tile("ilmadc", "Load switches", "U50", R.adc_ads7128("U50", "C138", "C139", "C140"),
                  [("R186", "U50.10", dict(w=1))],   # ~{EFUSE_FLT} pull-up, +3V3 side
                  kind="sensitive", source=[("ads7128", "ADS7128 SBAS868A 11.1-11.2 p78")]),
-    dict(name="watchdog", subsystem="Watchdog", anchor="U1",
-         source=[("tlv1704", "TLV170x 11.1-11.2 Fig 22 p15")],
-         steps=[
-             ("R30", "U1.7", dict(rule="input networks at the input pins, short leads (p15)")), ("R29", "U1.7", {}), ("C21", "U1.7", {}),
-             ("R18", "U1.6", {}), ("R19", "U1.5", {}), ("R20", "U1.5", {}),
-             ("R17", "U1.10", {}), ("C24", "U1.10", {}), ("R16", "R17.1", {}),
-             ("R34", "U1.9", {}), ("R32", "U1.9", {}), ("R36", "U1.11", {}), ("R35", "U1.11", {}), ("D7", "U1.11", {}),
-             ("R33", "D7.2", {}), ("R31", "U1.1", {}), ("C22", "U1.8", {}), ("C23", "U1.8", {}),
-             ("R28", "U1.4", {}), ("R22", "R28.1", {}), ("C20", "R28.1", {}), ("R21", "C20.1", {}), ("D6", "R21.2", {}),
-         ], rest=[]),
+    # The watchdog is drawn whole (recipes.watchdog_tlv1704): every part of the sheet at a fixed place round U1 and every
+    # net of the tile as locked copper. It stands in the one pocket that holds it, between the two BM cell tabs (BT13.2,
+    # BT14.2: BM copper on every layer), the debug connector, the charger's inductor and INA219 and the face 5 switch:
+    # region is that pocket to 0.2 mm, so the placer has one pose (tile_place.best_pose steps 0.25 mm in a region this
+    # tight), and rot is the pocket's (pins 8-14 toward the charger). Keep boxes: the vias that stand outside the parts'
+    # own boxes, and the margin beyond the timer capacitors (its ground guard, and the neighbour the cell fuses F1 / F2
+    # stand against: without it the placer moved them 2.4 mm and the pack stage's BM and cell runs with them).
+    # WATCHDOG_SERIES_R (below the table) says whether the two 1 k series resistors are fitted.
+    # hiz: the high-impedance timing nodes (the timer WDT_DISABLE on 4.7 M, the comparator inputs on pins 7 and 10 with
+    # their capacitor nodes, the C+ and D+ feedback nodes). maze_route.py keeps every net stage N_HIZ_CLR off their pads
+    # and N_GUARD_CLR off their tracks, and lays no L3 track of a net foreign to the tile under the parts named in l3
+    # (grown by l3_grow mm); tile_rule_check.py measures the clearances on the board (pads to V+ and BM, tracks to any
+    # net but GND) and fails the build on an L3 track of a foreign net under them.
+    _recipe_tile("watchdog", "Watchdog", "U1",
+                 R.watchdog_tlv1704("U1", *(("R190", "R189") if WATCHDOG_SERIES_R else ()),
+                                    keep=[("U1", (8.85, 0.65, 9.9, 3.3)), ("U1", (0.35, -8.1, 0.8, -7.3)), ("U1", (-0.6, 5.9, 0.95, 7.85)),
+                                          ("U1", (5.85, -6.8, 6.6, -6.0)), ("U1", (3.9, -3.6, 5.75, -2.7))]), [],
+                 region=(57.6, 7.8, 74.0, 24.7), rot=270,
+                 hiz=dict(nets=("WDT_DISABLE", "Net-(U1B-+)", "Net-(U1D--)", "Net-(U1C-+)", "Net-(U1D-+)", "Net-(C21-Pad2)", "Net-(C24-Pad2)"),
+                          pad_keep={"VBUSP": 0.5, "BM": 0.5}, track_keep=0.3,
+                          l3=("U1", "R32", "R34", "R35", "R33", "D7", "R36", "R31", "C22", "C23") + (("R190", "R189") if WATCHDOG_SERIES_R else ()),
+                          l3_grow=0.5),
+                 source=[("tlv1704", "TLV170x 11.1-11.2 Fig 22 p15"), ("v5e", "flown layout FC_V5e_Production_Rev1, same circuit and references")]),
     dict(name="i2cmux", subsystem="I2C mux", anchor="U3",
          source=[("tca9548a", "TCA9548A 8.4.1 p24, 8.4.2 Fig 8-8 p25")],
          steps=[("C43", "U3.24", dict(gnd="U3.12", rule="bypass capacitor at VCC (p24)")),

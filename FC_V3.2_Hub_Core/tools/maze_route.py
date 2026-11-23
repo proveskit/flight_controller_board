@@ -77,7 +77,8 @@ STAGES = {"power": ["buck3v3", "buck5v", "charger", "deploy", "heater", "paybatt
 # A net stage routes its nets in the order its table lists them. A load pad is joined at the table width, a tap at
 # TAP_W (n_is_load says which is which).
 # "pack": the pack and solar current loop, routed before any other net-stage copper (stage 5 review B1, B2).
-# "feeds": VBUSP pads that stand off their L5 pour (watchdog, battery entry Q38, D15) drop to it.
+# "feeds": VBUSP pads that stand off their L5 pour (battery entry Q38, D15) drop to it. The watchdog's V+ pads are
+# part of its drawn tile (recipes.watchdog_tlv1704).
 STAGE_NETS = {"feeds": {"VBUSP": 0.5},
               # short links first (the FET-to-FET and FET-to-shunt hops), then the cell and fuse runs, the long charge run last
               "pack": {"PROT_MID": 1.5, "PACK-": 1.5, "B-": 1.5, "INHIB_B": 1.5, "SOL_M1": 1.5, "SOL_M2": 1.5, "PACK_RAW": 1.5, "INHIB_MID": 1.5,
@@ -96,16 +97,15 @@ STAGE_NETS = {"feeds": {"VBUSP": 0.5},
 # "drops", the scripted pre-pass, in table order: GND pads that no ground copper reaches drop to the planes
 # (n_gnd_drops: 0.3 mm stub, via within N_DROP_NEAR of the pad, a second via for an IC ground or a hot-loop
 # capacitor), plane-net copper that stands off its pour is joined to it, then the RTC backup link R64 to BT1.
-# The watchdog's comparator input nets and WDT_DISABLE (N_GUARD_NETS) are NOT routed here: on this placement the
-# net-stage search left 7 to 9 of the tile's 32 connections open in each of five trials and made the rest on L3 or
-# B.Cu hops of 2 vias and up to 21 mm for a 3 mm link (pins 5, 6, 9 and 12 of U1 have 0402 parts 0.9 mm off their
-# pad ends, the BM pour lies under the tile on B.Cu, and the feeds stage's VBUSP via and track stand between R19 and
-# R20). They need a drawn layout. A signal stage keeps N_GUARD_CLR from their pads, and from their tracks and vias
-# once they have some.
+# The watchdog's nets are not routed here: the tile is drawn whole (recipes.watchdog_tlv1704, tiles.py), after five
+# trials of this stage left 7 to 9 of its 32 connections open on the solved tile. A signal stage keeps N_GUARD_CLR
+# from the pads, tracks and vias of its input nets (N_GUARD_NETS). The timer node WDT_DISABLE leaves the tile on a
+# via beside R31 / C23 and still has its leg to J16 pin 9 and J4 to make (a later step: on L3, north-west from the via).
 # "mcubus": the buses that end on the MCU (buses.py). Routed now: the SD NAND's six lines and SWCLK. The PSRAM, SPI0,
 # the radio control lines and SWDIO are left open (buses.LEFT_OPEN, with the trial results).
 N_LOCKED = ("feeds", "pack", "outputs")
-N_GUARD_NETS = ("Net-(U1D-+)", "Net-(U1D--)", "Net-(U1B-+)", "Net-(U1B--)", "Net-(U1C-+)", "Net-(U1A--)", "WDT-VP", "WDT_DISABLE")
+N_GUARD_NETS = ("Net-(U1D-+)", "Net-(U1D--)", "Net-(U1B-+)", "Net-(U1B--)", "Net-(U1C-+)", "Net-(U1A--)", "WDT-VP", "WDT_DISABLE",
+                "Net-(C21-Pad2)", "Net-(C24-Pad2)")
 N_GUARD_CLR = 0.3    # a signal stage's copper stays this far from a guarded net's pads, tracks and vias
 N_DROP_NEAR = 1.5    # a GND drop's via stands within this of its pad
 N_SIG_LCOST = (1.0, 0.8, 2.5)      # cost per mm on F.Cu, L3, B.Cu: two vias (VIA_COST each) pay for themselves on L3 after 16 mm
@@ -138,14 +138,17 @@ N_NOGO = [("U13", (0,), (0, 0, 0, 0), True, ()), ("U18", (1, 2), (0, 0, 0, 0), T
           ("U18", (1, 2), (0, 0, 3.0, 0), False, ("Heater Output",)),
           (T.MAG, (0, 1, 2), (T.MAG_KEEP,) * 4, False, (), dict(wide=1.5, pads=True))] + \
     [(y_, (0,), (1.0,) * 4, False, ()) for y_ in ("Y2", "Y3")] + [(c_, (0,), (0.8,) * 4, False, ()) for c_ in ("C89", "C90", "C91", "C92")]
-# High-impedance nodes a net stage keeps N_HIZ_CLR from, pads and all (stage 5 review 3, m5: a VBUSP track 0.22 mm from
-# the watchdog's U1D+ feedback node, a BM tap 0.30 mm from WDT_DISABLE, which hangs on 4.7 M). The watchdog tile is
-# re-solved on the board, so the room is kept here and not in a drawn layout. Round the pads of the watchdog tile's own
-# parts only: the same room round the J4 header's WDT_DISABLE pin shut VSOLAR's one way out of the north connector J41
-# at 1.5 mm, 2 mm away (NARROW VSOLAR J41.2 0.5 mm).
-N_HIZ = ("WDT_DISABLE", "Net-(U1D-+)")
-N_HIZ_CLR = 0.5
-N_HIZ_PARTS = set(T.members(next(t_ for t_ in T.TILES if t_["name"] == "watchdog")))
+# High-impedance nodes (tiles.py, the watchdog tile's hiz=): a net stage keeps N_HIZ_CLR from their pads (stage 5
+# review 3, m5: a VBUSP track 0.22 mm from the watchdog's U1D+ feedback node, a BM tap 0.30 mm from WDT_DISABLE, which
+# hangs on 4.7 M) and N_GUARD_CLR from their drawn tracks and vias. Round the pads of the watchdog tile's own parts
+# only: the same room round the J4 header's WDT_DISABLE pin shut VSOLAR's one way out of the north connector J41 at
+# 1.5 mm, 2 mm away (NARROW VSOLAR J41.2 0.5 mm). No net foreign to the tile runs on L3 under the parts of hiz l3
+# (N_NOGO below): L2 is solid ground under the nodes, and nothing switches on the far side of it.
+_WD = next(t_ for t_ in T.TILES if t_["name"] == "watchdog")
+N_HIZ = _WD["hiz"]["nets"]
+N_HIZ_CLR = max(_WD["hiz"]["pad_keep"].values())
+N_HIZ_PARTS = set(T.members(_WD))
+N_NOGO += [(r_, (1,), (_WD["hiz"]["l3_grow"],) * 4, False, (), dict(members=tuple(T.members(_WD)))) for r_ in _WD["hiz"]["l3"]]
 # Plane slots (stage 5 review 2, X3). Two barrels whose antipads merge in a plane leave a slot there. A net stage lays
 # no track centre line over a slot that holds no barrel of its net, pays SLOT_OWN per mm inside a slot of its own (it
 # ends on the barrel, it does not cross), ROW_NARROW for a three-via row at the narrow pitch (its antipads merge) and
@@ -412,7 +415,8 @@ for f in FPS:
                                 N_GUARD_CLR - 0.2 if N_SIG and n.split("/")[-1] in N_GUARD_NETS else 0.0))
         if n:
             pads_by_net.setdefault(n, []).append((f.GetReference(), p))
-GUARDC = {ncode(n_): N_GUARD_CLR - 0.2 for n_ in pads_by_net if N_SIG and n_.split("/")[-1] in N_GUARD_NETS}      # net code -> extra clearance
+GUARDC = {ncode(n_): N_GUARD_CLR - 0.2 for n_ in pads_by_net      # net code -> extra clearance round its tracks and vias
+          if (N_SIG and n_.split("/")[-1] in N_GUARD_NETS) or (STAGE in STAGE_NETS and n_.split("/")[-1] in N_HIZ)}
 # pads in a fixed order (reference, pad number, side, position), not the order KiCad happened to save the footprints
 # in: which of two capacitors got its plane via first, and so whether the second shared it, changed from build to build
 for _pl in pads_by_net.values():
@@ -1209,6 +1213,10 @@ if STAGE in STAGE_NETS:
         for p_ in f_.Pads():
             if p_.GetNetname() and own_:
                 N_EXEMPT.setdefault(ncode(p_.GetNetname()), set()).add(q_ + 1)
+        for r_ in opt_.get("members", ()):      # the nets of a whole tile may enter (its own links and exits)
+            for p_ in (b.FindFootprintByReference(r_).Pads() if b.FindFootprintByReference(r_) else ()):
+                if p_.GetNetname():
+                    N_EXEMPT.setdefault(ncode(p_.GetNetname()), set()).add(q_ + 1)
         for li_ in lis_:
             if nogo[li_] is None:
                 nogo[li_] = bytearray(N)
@@ -2956,9 +2964,9 @@ N_GND_JOIN = 3.0
 # GND pads the pre-pass is known to leave open on this placement (pad -> how many of that name), each closed in by
 # locked copper. Six F.Cu card-edge fingers: the outputs stage's VSOLAR trunk (1.5 mm, 0.45 mm from the finger's
 # inboard end) or the neighbouring finger's VSOLAR / Fn_PWR track and via (0.5 mm away) stand where the finger's via
-# would; the finger's B.Cu twin is on the ground pour. U1.12, the watchdog comparator's ground pin: 0402 parts 0.9 mm
-# off the pad's end on F.Cu, the BM pour under the package on B.Cu. One more than listed fails the stage.
-N_GND_OPEN = {"J40.3": 2, "J41.3": 1, "J42.3": 1, "J43.3": 2, "U1.12": 1}
+# would; the finger's B.Cu twin is on the ground pour. One more than listed fails the stage. (U1.12, the watchdog
+# comparator's ground pin, was on this list until the tile was drawn: it has its via in recipes.watchdog_tlv1704.)
+N_GND_OPEN = {"J40.3": 2, "J41.3": 1, "J42.3": 1, "J43.3": 2}
 gnd_open = {}
 gnd_notes = []
 gnd_drops = [0, 0, {}]
