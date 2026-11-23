@@ -273,6 +273,9 @@ if PCB == "--inputs":
     # the stage cache (stage_cache.py). A file this stage reads belongs in this list: a missing one makes a stale hit.
     _here = os.path.dirname(os.path.abspath(__file__))
     _files = [os.path.abspath(__file__), T.__file__, T.R.__file__]
+    _plib = os.path.join(_here, "paint_rs", "target", "release", "libpaint_rs.dylib")
+    if os.environ.get("MAZE_PAINT", "") != "0" and os.path.exists(_plib):
+        _files.append(_plib)
     if STAGE in STAGE_NETS and os.environ.get("MAZE_RUST", "") != "0":
         import maze_rs_glue as RS  # noqa: E402
         _files += [RS.__file__] + ([RS.LIB] if os.path.exists(RS.LIB) else [])
@@ -383,6 +386,24 @@ cu = [array("i", [0]) * N for _ in LAYERS]     # exact copper owner
 tk = [array("i", [0]) * N for _ in LAYERS]     # tracks only, grown 0.25 mm: a new track of the same net pays to run in here
 padf = [bytearray(N) for _ in LAYERS]          # non-thermal SMD pad copper: no via here
 ovr = [bytearray(N) for _ in LAYERS]           # pad centreline cells forced over a neighbour's inflation: 0.2 mm only
+# paint() runs in Rust when tools/paint_rs is built (build_maze_rs.sh): the same maps, cell for cell. MAZE_PAINT=0 keeps
+# the Python paint. A library of its own, so the locked stages load nothing of the net stages' search (maze_rs).
+PAINT_LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "paint_rs", "target", "release", "libpaint_rs.dylib")
+
+
+class _Grid(ctypes.Structure):
+    _fields_ = [("x0", ctypes.c_double), ("y0", ctypes.c_double), ("r", ctypes.c_double), ("nx", ctypes.c_int), ("ny", ctypes.c_int)]
+
+
+_PT = None
+if os.environ.get("MAZE_PAINT", "") != "0" and os.path.exists(PAINT_LIB):
+    _PT = ctypes.CDLL(PAINT_LIB).pt_paint
+    _PT.argtypes = [ctypes.POINTER(_Grid), ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int,
+                    ctypes.POINTER(ctypes.c_double), ctypes.POINTER(ctypes.c_double), ctypes.c_double]
+    _PT.restype = None
+    _PT_GRID = _Grid(X0, Y0, R, NX, NY)
+    _PT_CL, _PT_CU, _PT_TK = ([a_.buffer_info()[0] for a_ in m_] for m_ in (cl, cu, tk))      # the arrays are never resized
+    _D4, _DN = ctypes.c_double * 4, {n_: ctypes.c_double * n_ for n_ in (3, 4, 5)}
 holes = {}
 BAR = []                                       # barrels: (x, y, land radius, net code)
 BARG = {}                                      # the same by 2 mm square, for slot_near
@@ -408,7 +429,12 @@ def cells(box, infl):
 
 
 def paint(li, c, dist, box, copper=True, extra=0.0, enc=False):
-    """enc: the obstacle lies wholly inside the escape area (inside ESC_CELL it is grown by ESC_INF)."""
+    """dist: a function made by rect_dist, seg_dist or disc_dist (the Rust paint reads its kind and numbers).
+    enc: the obstacle lies wholly inside the escape area (inside ESC_CELL it is grown by ESC_INF); the Rust paint knows
+    one inflation only, so an enclosed obstacle of an escape-class stage is painted here."""
+    if _PT is not None and not (enc and ESC_CELL is not None):
+        _PT(_PT_GRID, _PT_CL[li], _PT_CU[li] if copper else None, c, dist.kind, _DN[len(dist.p)](*dist.p), _D4(*box), INF + extra)
+        return
     o = cl[li]
     for k, x, y in cells(box, INF + extra):
         d = dist(x, y)
@@ -423,7 +449,17 @@ def paint(li, c, dist, box, copper=True, extra=0.0, enc=False):
 
 
 def rect_dist(cx, cy, hw, hh):
-    return lambda x, y: math.hypot(max(abs(x - cx) - hw, 0), max(abs(y - cy) - hh, 0))
+    def f(x, y):
+        return math.hypot(max(abs(x - cx) - hw, 0), max(abs(y - cy) - hh, 0))
+    f.kind, f.p = 0, (cx, cy, hw, hh)
+    return f
+
+
+def disc_dist(cx, cy, r):
+    def f(x, y):
+        return math.hypot(x - cx, y - cy) - r
+    f.kind, f.p = 2, (cx, cy, r)
+    return f
 
 
 def seg_dist(a, e, r):
@@ -434,6 +470,7 @@ def seg_dist(a, e, r):
     def f(x, y):
         u = 0.0 if L == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / L))
         return math.hypot(x - ax - u * dx, y - ay - u * dy) - r
+    f.kind, f.p = 1, (ax, ay, e[0], e[1], r)
     return f
 
 
@@ -528,9 +565,13 @@ def paint_track(li, c, a, e, w, extra=0.0):
     r = w / 2
     rs = r + 0.25
     f = seg_dist(a, e, rs)
-    for k, x, y in cells((min(a[0], e[0]) - rs, min(a[1], e[1]) - rs, max(a[0], e[0]) + rs, max(a[1], e[1]) + rs), 0.0):
-        if f(x, y) <= 0:
-            tk[li][k] = c
+    box = (min(a[0], e[0]) - rs, min(a[1], e[1]) - rs, max(a[0], e[0]) + rs, max(a[1], e[1]) + rs)
+    if _PT is not None:
+        _PT(_PT_GRID, None, _PT_TK[li], c, f.kind, _DN[len(f.p)](*f.p), _D4(*box), 0.0)
+    else:
+        for k, x, y in cells(box, 0.0):
+            if f(x, y) <= 0:
+                tk[li][k] = c
     paint(li, c, seg_dist(a, e, r), (min(a[0], e[0]) - r, min(a[1], e[1]) - r, max(a[0], e[0]) + r, max(a[1], e[1]) + r), extra=extra,
           enc=esc_in(a[0], a[1], r) and esc_in(e[0], e[1], r))
 
@@ -539,7 +580,7 @@ def paint_via(c, x, y, held=False, d=VIA_D):
     """d: the via's own diameter; it counts only inside the escape area of an N_ESC stage, where a small via stands."""
     r = d / 2 if esc_in(x, y, d / 2) else VIA_D / 2
     for li in range(len(LAYERS)):
-        paint(li, c, lambda px, py: math.hypot(px - x, py - y) - r, (x - r, y - r, x + r, y + r), extra=GUARDC.get(c, 0.0), enc=esc_in(x, y, r))
+        paint(li, c, disc_dist(x, y, r), (x - r, y - r, x + r, y + r), extra=GUARDC.get(c, 0.0), enc=esc_in(x, y, r))
     add_hole(x, y, VIA_DR / 2, c)
     if held:              # a held via (n_reserve_escapes) is room kept, not a barrel: its own net may set its via there
         HELD.add((c, round(x, 3), round(y, 3)))
@@ -3243,7 +3284,7 @@ def n_reserve_escapes():
                 if n in L5 or own:
                     paint_via(c, vx, vy, held=True)  # a pour net's pad needs the via itself: held on every layer, hole and all
                 else:
-                    paint(li, c, lambda px, py: math.hypot(px - vx, py - vy) - VIA_D / 2, (vx - VIA_D / 2, vy - VIA_D / 2, vx + VIA_D / 2, vy + VIA_D / 2))
+                    paint(li, c, disc_dist(vx, vy, VIA_D / 2), (vx - VIA_D / 2, vy - VIA_D / 2, vx + VIA_D / 2, vy + VIA_D / 2))
                 got = True
                 break
         if got:
@@ -3421,6 +3462,16 @@ def n_sig_key(n):
 
 
 _T["setup"] = time.perf_counter()
+if os.environ.get("MAZE_GRIDS"):         # debug: a hash of the obstacle maps after set-up and at the end, to compare two runs
+    import hashlib  # noqa: E402
+
+    def grids(when):
+        h_ = hashlib.sha256()
+        for m_ in (cl, cu, tk, padf, ovr):
+            for a_ in m_:
+                h_.update(bytes(a_))
+        print("grids %s %s" % (when, h_.hexdigest()[:16]))
+    grids("set-up")
 if N_SIG and "GND" in STAGE_NETS[STAGE] and not (ONLY and ONLY not in "GND"):
     n_gnd_drops()
 # signals first, on 0.2 mm; the wide joins of plane-net pads that stand off their pour go last, around them
@@ -3490,6 +3541,8 @@ for f_ in thin_changes:
     print("THIN", f_)
 for f_ in narrows:
     print("NARROW", f_)
+if os.environ.get("MAZE_GRIDS"):
+    grids("end")
 if not DRY:
     for it in new_items:
         if not any(it is o_ for o_ in on_board):
