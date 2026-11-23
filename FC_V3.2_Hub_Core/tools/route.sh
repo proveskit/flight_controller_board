@@ -24,8 +24,15 @@ export PYTHONHASHSEED=0      # set and dict-of-set iteration order is otherwise 
 BULK_NEEDS="DEPLOY1,DEPLOY2,Heater Output,PAYLOAD_BATT,ARM_RAIL,VBUSP,VSOLAR,VSOLAR_INH,V_SOLAR_SENSE"
 BULK_NEEDS="$BULK_NEEDS,C11P,C12P,C13P,C14P,BM,VBATT_SENSE,PACK_LS,PROT_MID,INHIB_B,INHIB_MID,INHIB_MID2,SOL_M1,SOL_M2,B-,PACK-,PACK_RAW,Dir_Chrg_In"
 # the pack stage (pack and solar current loop) always goes before outputs, whose copper would stand in its links
-STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; echo $s; done)
+# and the buses drawn across those stages' trunks (tiles copper_late=) are laid before the first signal stage
+STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; if [ "$s" = drops ] || [ "$s" = mcubus ]; then [ -n "$late" ] || echo late; late=1; fi; echo $s; done)
 for s in $STAGES; do
+    if [ "$s" = late ]; then
+        $PY $T/route_recipes.py $B --late 2>/dev/null > $L/hubcore_recipes_late.log || rc=1
+        cat $L/hubcore_recipes_late.log
+        grep -q "^reference copper, late pass: .*; 0 drawing errors$" $L/hubcore_recipes_late.log || { echo "FAIL late reference copper ($L/hubcore_recipes_late.log)"; rc=1; }
+        continue
+    fi
     if [ "$s" = bulk ] || [ "$s" = drops ] || [ "$s" = mcubus ]; then
         $PY $T/routing_debt.py $B --require "$BULK_NEEDS" 2>/dev/null | grep "^required nets"
         $PY $T/routing_debt.py $B --require "$BULK_NEEDS" >/dev/null 2>&1 || { echo "$s stage refused: power outputs and solar nets first"; exit 1; }

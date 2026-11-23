@@ -1,6 +1,9 @@
 """Lay the locked reference copper of every tile (tiles.py copper=, drawn in recipes.py) on the board.
 
-KiCad python: route_recipes.py <board.kicad_pcb>
+KiCad python: route_recipes.py <board.kicad_pcb> [--late]
+--late lays the copper a tile names copper_late= and nothing else: buses drawn across the trunks of the pack, output
+and feed stages, laid once those stand (route.sh, before the first signal stage). Nothing is removed, and an item
+that is on the board already is not laid again.
 Each item is in the frame of the part its pad names, so it lands wherever the tile placer put and turned that part.
 Tracks and vias are locked; zones are named recipe:<tile>. Rerunning replaces them (anything locked or named
 recipe:* is removed first). Every polyline is checked to be H, V or 45 degrees, and every track is checked to
@@ -20,15 +23,17 @@ b = pcbnew.LoadBoard(PCB)
 mm, MM = pcbnew.ToMM, pcbnew.FromMM
 LAYER = {"F": pcbnew.F_Cu, "L3": pcbnew.In2_Cu, "B": pcbnew.B_Cu, "L5": pcbnew.In4_Cu}
 VIA_D, VIA_DR = 0.6, 0.3
-removed_t = [t for t in b.GetTracks() if t.IsLocked()]      # kept referenced, like the zones below
+LATE = "--late" in sys.argv
+removed_t = [] if LATE else [t for t in b.GetTracks() if t.IsLocked()]      # kept referenced, like the zones below
 for t in removed_t:
     b.Remove(t)
 AREAS = {t["rule_area"][0]: t["rule_area"][1] for t in T.TILES if t.get("rule_area")}
-removed = [z for z in b.Zones() if z.GetZoneName().startswith("recipe:") or z.GetZoneName() in AREAS]   # kept referenced: see layer_plan.py
+removed = [] if LATE else [z for z in b.Zones() if z.GetZoneName().startswith("recipe:") or z.GetZoneName() in AREAS]   # kept referenced: see layer_plan.py
 for z in removed:
     b.Remove(z)
 fps = {f.GetReference(): f for f in b.GetFootprints()}
 bad, n_trk, n_via, n_zone = [], 0, 0, 0
+have = {(t.GetNetname(), t.GetClass(), t.GetLayer(), t.GetStart().x, t.GetStart().y, t.GetEnd().x, t.GetEnd().y) for t in b.GetTracks() if t.IsLocked()}
 
 
 def frame(spec):
@@ -49,12 +54,14 @@ def V(q):
 
 
 for t in T.TILES:
-    for it in t.get("copper", ()):
+    for it in t.get("copper_late" if LATE else "copper", ()):
         pad, to_board = frame(it[1])
         net = pad.GetNet()
         if it[0] == "via":
             v = pcbnew.PCB_VIA(b)
             v.SetPosition(V(to_board(it[2])))
+            if (net.GetNetname(), "PCB_VIA", v.GetLayer(), v.GetPosition().x, v.GetPosition().y, v.GetPosition().x, v.GetPosition().y) in have:
+                continue
             v.SetWidth(MM(it[3] if len(it) > 3 else VIA_D))
             v.SetDrill(MM(it[4] if len(it) > 4 else VIA_DR))
             v.SetNet(net)
@@ -75,6 +82,8 @@ for t in T.TILES:
                 tr.SetLayer(layer)
                 tr.SetNet(net)
                 tr.SetLocked(True)
+                if (net.GetNetname(), "PCB_TRACK", layer, tr.GetStart().x, tr.GetStart().y, tr.GetEnd().x, tr.GetEnd().y) in have:
+                    continue
                 b.Add(tr)
                 n_trk += 1
         elif it[0] == "zone":
@@ -96,7 +105,7 @@ for t in T.TILES:
                 o.Append(MM(x), MM(y))
             b.Add(z)
             n_zone += 1
-for name, ref in AREAS.items():      # a rule area on the part's courtyard: the scope of a design rule (enclosedByArea)
+for name, ref in ({} if LATE else AREAS).items():      # a rule area on the part's courtyard: the scope of a design rule (enclosedByArea)
     bb = fps[ref].GetCourtyard(pcbnew.F_CrtYd).BBox()
     z = pcbnew.ZONE(b)
     z.SetIsRuleArea(True)
@@ -124,7 +133,7 @@ for t in b.GetTracks():
                 bad.append(f"{t.GetNetname()} copper at ({mm(q.x):.2f}, {mm(q.y):.2f}) lands on {p.GetParentFootprint().GetReference()}.{p.GetNumber()} ({pn})")
 pcbnew.ZONE_FILLER(b).Fill([z for z in b.Zones() if not z.GetIsRuleArea()])
 b.Save(PCB)
-print(f"reference copper: {n_trk} segments, {n_via} vias, {n_zone} zones, all locked; {len(bad)} drawing errors")
+print(f"reference copper{', late pass' if LATE else ''}: {n_trk} segments, {n_via} vias, {n_zone} zones, all locked; {len(bad)} drawing errors")
 for x in bad:
     print("FAIL", x)
 sys.exit(1 if bad else 0)

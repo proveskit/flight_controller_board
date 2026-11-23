@@ -809,6 +809,53 @@ def psram_landing(u):
     ]
 
 
+def spi0_bus(u):
+    """SPI0 from the MCU (pins 30 to 33, frame of u at rotation 0) to the radio module 25 to 45 mm west, drawn whole for
+    the placement of the two parts on this board and laid after the pack, output and feed stages (tiles copper_late=,
+    route_recipes.py --late): the lines cross three of their trunks. West of the MCU the BM tap closes L3 (x 146.6, y
+    160 to 171), PAYLOAD_BATT closes B.Cu (x 148.3 to 150) and Dir_Chrg_In the top layer. The module's pins lie in
+    the reverse order of the MCU's (SCK the westmost there, the eastmost here), so the bus is split:
+      - MISO and MOSI leave on L3 under the south pad row, rise east of PAYLOAD_BATT's edge to two of the five via
+        sites between BM and PAYLOAD_BATT (x 147.3 and 147.9), pass under BM and Dir_Chrg_In on 3.2 and 3.8 mm of
+        B.Cu to vias west of them, and run on L3 to a via in the kept column below their pin.
+      - CS0 and SCK leave their escape vias on B.Cu, under those L3 lanes, come up east of PAYLOAD_BATT and take the
+        two L3 lanes round the south end of BM (between the B- via at (141.65, 171.08) and PAYLOAD_PWR: exactly two
+        fit), then north and west as the two southern lanes, so that each line turns north at its own pin without
+        crossing another. CS0 ends on a via beside its pull-up's pad, outside the module's courtyard.
+    Vias pad to pad: MISO and MOSI 4, CS0 and SCK 3 (buses.py: 4). SCK runs beside CS0 only. The top layer carries
+    1.6 mm at each module pin and nothing else; the lanes at y 168.05 and 169.2 (169.6) out of the MCU's corner, the
+    via sites at (147.3, 160.75), (147.3, 166.05) and (147.3, 167.35) and the lane at y 160.85 west of BM stay free
+    for the radio's control lines."""
+    return [
+        # SPI0_SCK
+        ("trk", f"{u}.30", [(-4, 4.375), (-4, 8.3), (-4.3, 8.6), (-8.55, 8.6)], 0.15, "B"),
+        ("trk", f"{u}.30", [(-8.55, 8.6), (-9.9, 8.6), (-11.17, 9.87), (-11.65, 9.87)], 0.2, "B"),
+        ("trk", f"{u}.30", [(-11.65, 9.87), (-13.724, 9.87), (-16.454, 12.6), (-19.75, 12.6), (-24.35, 8), (-24.35, 1.2), (-24.65, 0.9), (-44.315, 0.9), (-44.615, 0.6), (-44.615, -4.15)], 0.2, "L3"),
+        ("trk", f"{u}.30", [(-44.615, -4.15), (-44.615, -5.75)], 0.2),
+        ("via", f"{u}.30", (-11.65, 9.87)), ("via", f"{u}.30", (-44.615, -4.15)),
+        # SPI0_MISO
+        ("trk", f"{u}.31", [(-3.5, 6.375), (-3.5, 7.4), (-3.75, 7.65), (-8.55, 7.65)], 0.15, "L3"),
+        ("trk", f"{u}.31", [(-8.55, 7.65), (-11.1, 7.65), (-12.35, 6.4), (-12.35, 0.95), (-12.65, 0.65), (-14.3, 0.65), (-14.95, 1.3)], 0.2, "L3"),
+        ("trk", f"{u}.31", [(-14.95, 1.3), (-18.15, 1.3)], 0.2, "B"),
+        ("trk", f"{u}.31", [(-18.15, 1.3), (-18.55, 1.3), (-21.6, -1.75), (-28.595, -1.75), (-28.895, -2.05), (-28.895, -4.15)], 0.2, "L3"),
+        ("trk", f"{u}.31", [(-28.895, -4.15), (-28.895, -5.75)], 0.2),
+        ("via", f"{u}.31", (-14.95, 1.3)), ("via", f"{u}.31", (-18.15, 1.3)), ("via", f"{u}.31", (-28.895, -4.15)),
+        # SPI0_MOSI
+        ("trk", f"{u}.32", [(-3, 5.375), (-3, 7.7), (-3.35, 8.05), (-8.55, 8.05)], 0.15, "L3"),
+        ("trk", f"{u}.32", [(-8.55, 8.05), (-12.5, 8.05), (-13.75, 6.8), (-13.75, 2.9), (-14.05, 2.6), (-14.35, 2.6)], 0.2, "L3"),
+        ("trk", f"{u}.32", [(-14.35, 2.6), (-18.15, 2.6)], 0.2, "B"),
+        ("trk", f"{u}.32", [(-18.15, 2.6), (-18.5, 2.6), (-22.4, -1.3), (-32.525, -1.3), (-32.825, -1.6), (-32.825, -4.15)], 0.2, "L3"),
+        ("trk", f"{u}.32", [(-32.825, -4.15), (-32.825, -5.75)], 0.2),
+        ("via", f"{u}.32", (-14.35, 2.6)), ("via", f"{u}.32", (-18.15, 2.6)), ("via", f"{u}.32", (-32.825, -4.15)),
+        # SPI0_CS0
+        ("trk", f"{u}.33", [(-2.5, 4.375), (-2.5, 8.45)], 0.15, "B"),
+        ("trk", f"{u}.33", [(-2.5, 8.45), (-2.5, 8.7), (-2.8, 9), (-8.9, 9), (-9.95, 10.05), (-10.25, 10.05)], 0.2, "B"),
+        ("trk", f"{u}.33", [(-10.25, 10.05), (-11.05, 9.25), (-13.67, 9.25), (-16.62, 12.2), (-19.58, 12.2), (-23.95, 7.83), (-23.95, 0.8), (-24.25, 0.5), (-39.535, 0.5), (-39.835, 0.2), (-39.835, -4.35)], 0.2, "L3"),
+        ("trk", f"{u}.33", [(-39.835, -4.35), (-40.685, -4.35)], 0.2),
+        ("via", f"{u}.33", (-10.25, 10.05)), ("via", f"{u}.33", (-39.835, -4.35)),
+    ]
+
+
 def watchdog_tlv1704(u, ser7=None, ser10=None, keep=()):
     """External watchdog on a TLV1704 in TSSOP-14 (TLV170x 11.1-11.2 p15: input networks at the pins, short leads), drawn
     whole: every part of the sheet at a fixed place and every net of the tile as locked copper. The arrangement follows

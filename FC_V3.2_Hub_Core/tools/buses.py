@@ -5,6 +5,11 @@ the copper path from the MCU's pad to any other of its pads. Every via on that p
 MCU and the landing at the far end included; bus_report.py counts them on the board. Clocks and data hold two (one
 layer change out and back); control lines and lines that also feed a test point hold four. A net that needs more
 is named in VIA_WAIVER with the count it may hold and the reason.
+SPI0 and the radio's control lines hold four (owner's decision, stage 6 review A, M2: they cross the BM, PAYLOAD_BATT
+and Dir_Chrg_In trunks, which takes two layer changes more). The LR1121 takes an SPI clock of up to 16 MHz (SCK
+period t2 61.5 ns minimum, LR1121 data sheet v2.0 p23, SPI timing); the flight software's radio node runs its
+bus at 125 kHz today (proves-core-reference de87c83, proves_flight_control_board_v5.dtsi, an SX1276: there is no
+LR1121 node yet). At either a 50 mm line with four barrels is electrically short.
 BOOT0 is routed as a bus of one net. FC_RESET is not: the stage joins it whole, but on 104 mm of top-layer track.
 """
 BUSES = {
@@ -12,7 +17,7 @@ BUSES = {
                  data=("OSPI_IO0", "OSPI_IO1", "OSPI_IO2", "OSPI_IO3")),
     "SDMMC": dict(clock="SDMMC1_CK", nets=("SDMMC1_CK", "SDMMC1_CMD", "SDMMC1_D0", "SDMMC1_D1", "SDMMC1_D2", "SDMMC1_D3"), vias=2,
                   data=("SDMMC1_D0", "SDMMC1_D1", "SDMMC1_D2", "SDMMC1_D3")),
-    "SPI0": dict(clock="SPI0_SCK", nets=("SPI0_SCK", "SPI0_MOSI", "SPI0_MISO", "SPI0_CS0"), vias=2, data=("SPI0_MOSI", "SPI0_MISO")),
+    "SPI0": dict(clock="SPI0_SCK", nets=("SPI0_SCK", "SPI0_MOSI", "SPI0_MISO", "SPI0_CS0"), vias=4, data=("SPI0_MOSI", "SPI0_MISO")),
     "RADIO": dict(clock=None, nets=("RF1_IO0", "RF1_IO1", "RF1_RST", "RF_CE"), vias=4, data=()),
     "SWD": dict(clock="SWCLK", nets=("SWCLK", "SWDIO"), vias=2, data=("SWDIO",)),
     "BOOT": dict(clock=None, nets=("BOOT0",), vias=4, data=()),
@@ -29,16 +34,12 @@ VIA_WAIVER = {
 }
 # Bus nets the mcubus stage does not route yet: net -> why. bus_report.py lists them as left open and does not fail on
 # them. A bus is routed whole or left whole.
-_WEST = ("eight nets leave the MCU's south-west corner and pin 2 for the radio module 20 to 45 mm west. With the drawn fan-out "
-         "and the escape class the searches join 4 of the 8 (trials of 2026-11-23: SCK, MISO, RF1_RST and RF_CE; MOSI, CS0, "
-         "RF1_IO1 and RF1_IO0's branch to TP8 do not), on up to 26 mm of top-layer track. West of the MCU the BM run on L3 "
-         "(x 146.5 and its diagonal), PAYLOAD_BATT on B.Cu (x 148.3 to 150) and Dir_Chrg_In on the top layer close all "
-         "three layers. Measured ways across: 6 L3 lanes between the MCU's corner vias and the PACK- via at x 155.65; on L3 "
-         "south of the end of BM 6 lanes at x 144 (y 172.6 to 174.9) that narrow to 2 at x 141.4, between the B- via at "
-         "(141.65, 171.08) and PAYLOAD_PWR; 5 via sites between BM and PAYLOAD_BATT (x 147.3 to 147.9, y 160.8 to 163.6 "
-         "and 166.0 to 167.2). The searches fill them in the order they come; the two buses need the crossing and the "
-         "module's end drawn, as the PSRAM's are (recipes.psram_landing)")
-LEFT_OPEN = {n_: _WEST for n_ in BUSES["SPI0"]["nets"] + BUSES["RADIO"]["nets"]}
+_RADIO = ("not drawn yet. SPI0 is (recipes.spi0_bus) and keeps their ways free: L3 lanes at y 168.05, 169.2 and 169.6 out of "
+          "the MCU's south-west corner, the via sites (147.3, 160.75), (147.3, 166.05) and (147.3, 167.35) between BM and "
+          "PAYLOAD_BATT, the L3 lane at y 160.85 west of BM. Not solved: RF1_IO1 and RF1_RST have their module pins east of "
+          "MISO's and must reach them from the north or on the top layer (RF1_RST leaves the MCU at pin 2, north of the "
+          "crystals), RF_CE goes to the module's north row, and RF1_IO0's branch to TP8 runs 50 mm north through the charger")
+LEFT_OPEN = {n_: _RADIO for n_ in BUSES["RADIO"]["nets"]}
 FAN = "U18"      # the part the buses fan out from: its pin order sets the routing order (maze_route.n_river)
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
 PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper is closer than this

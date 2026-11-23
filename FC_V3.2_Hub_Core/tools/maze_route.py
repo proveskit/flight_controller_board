@@ -105,7 +105,7 @@ STAGE_NETS = {"feeds": {"VBUSP": 0.5},
 # pin that has its via is continued from the via only (n_anchors), on the escape class inside the mcu_escape area
 # (N_ESC, further down), and a via of the other piece is an end as good as a pad (n_connect), so a bus whose far end is drawn too is
 # joined via to via. Routed now: the SD NAND's six lines, SWCLK, SWDIO and BOOT0; the PSRAM's six lines are drawn
-# whole (recipes.psram_landing) and the stage finds them joined. SPI0 and the radio control lines are left open
+# whole (recipes.psram_landing, recipes.spi0_bus) and the stage finds them joined. The radio control lines are left open
 # (buses.LEFT_OPEN, with the trial results).
 N_LOCKED = ("feeds", "pack", "outputs")
 N_GUARD_NETS = ("Net-(U1D-+)", "Net-(U1D--)", "Net-(U1B-+)", "Net-(U1B--)", "Net-(U1C-+)", "Net-(U1A--)", "WDT-VP", "WDT_DISABLE",
