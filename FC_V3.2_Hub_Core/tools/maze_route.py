@@ -21,8 +21,9 @@ The net stages (STAGE_NETS: named nets across the whole board at set widths) sha
 with the tile stages: they join a net piece by piece from exact anchors to pads (n_connect, further down). A net
 stage first drops the plane-net pads that stand under its pours (n_drops_under_pours), draws the pours (N_POURS), holds
 a way out for its own bare pads of the 0.5 mm class and of plane nets, then for every bare pad of the nets it does not
-route (n_reserve_escapes), keeps out of the courtyards in N_NOGO, then joins the load pieces of all its nets, the output
-clamps (N_OUT_CLAMP) and last the taps. A path's end in a pad does not depend on the phase of the search lattice
+route (n_reserve_escapes), keeps out of the courtyards in N_NOGO and 0.5 mm off the high-impedance nodes in N_HIZ, sets
+no via that would neck a current-carrying leg of an L5 pour (l5_leg), then joins the load pieces of all its nets, the
+output clamps (N_OUT_CLAMP) and last the taps. A path's end in a pad does not depend on the phase of the search lattice
 against that pad: n_exact moves it onto the pad's own lattice by sliding the corner before the last run.
 tile_shift_test.py (on demand) moves a tile one lattice step and expects the same connections.
 """
@@ -92,8 +93,28 @@ TAP_W = 0.25         # a tap (no load current: sense, gate reference, clamp, pul
 # and the other nets that may. The 3 mm east of U18 on L3 and B.Cu are the lanes its east pin rows escape through;
 # Dir_Chrg_In and VBATT_SENSE ran 0.8 and 1.0 mm outside the courtyard there and closed them (stage 5 review 2, X5).
 # F.Cu stays open. The heater e-fuse stands against the MCU and its exit row is inside the strip: Heater Output leaves it there.
+# A sixth value holds options. wide: the entry binds only the nets this stage routes at that width or wider, and not a
+# net with a pad of its own inside the box (it has to get there). pads: the box of the part's pads, not its courtyard.
+# U15: no copper of the 1.5 mm class within T.MAG_KEEP of the magnetometer's body, on any layer (stage 5 review 3, M2).
+# (Shutting the first 1.6 mm of the strip to Heater Output as well, stage 5 review 3, m1, left it no way out at 1.5 mm:
+# D24's ground vias stand at x 172.3 and 173.2, the pack stage's trunk closes the south and east, and the stage joined
+# U48.5 at 0.6 mm on single vias. The strip stays open to it.)
+# Y2, Y3 and their load capacitors: no net-stage track on F.Cu and no via within 1.0 mm of the crystals' courtyards or
+# 0.8 mm of the capacitors' (m3: PAYLOAD_BATT ran 0.255 mm from the LSE_IN pad on F.Cu). B.Cu and L3 stay open, with
+# both ground planes between them and the crystals: shut too, PAYLOAD_BATT found no way from U49 to J18 at all (the
+# ground vias of D25, C91 and C92 close the west, the MCU the east).
 N_NOGO = [("U13", (0,), (0, 0, 0, 0), True, ()), ("U18", (1, 2), (0, 0, 0, 0), True, ()),
-          ("U18", (1, 2), (0, 0, 3.0, 0), False, ("Heater Output",))]
+          ("U18", (1, 2), (0, 0, 3.0, 0), False, ("Heater Output",)),
+          (T.MAG, (0, 1, 2), (T.MAG_KEEP,) * 4, False, (), dict(wide=1.5, pads=True))] + \
+    [(y_, (0,), (1.0,) * 4, False, ()) for y_ in ("Y2", "Y3")] + [(c_, (0,), (0.8,) * 4, False, ()) for c_ in ("C89", "C90", "C91", "C92")]
+# High-impedance nodes a net stage keeps N_HIZ_CLR from, pads and all (stage 5 review 3, m5: a VBUSP track 0.22 mm from
+# the watchdog's U1D+ feedback node, a BM tap 0.30 mm from WDT_DISABLE, which hangs on 4.7 M). The watchdog tile is
+# re-solved on the board, so the room is kept here and not in a drawn layout. Round the pads of the watchdog tile's own
+# parts only: the same room round the J4 header's WDT_DISABLE pin shut VSOLAR's one way out of the north connector J41
+# at 1.5 mm, 2 mm away (NARROW VSOLAR J41.2 0.5 mm).
+N_HIZ = ("WDT_DISABLE", "Net-(U1D-+)")
+N_HIZ_CLR = 0.5
+N_HIZ_PARTS = set(T.members(next(t_ for t_ in T.TILES if t_["name"] == "watchdog")))
 # Plane slots (stage 5 review 2, X3). Two barrels whose antipads merge in a plane leave a slot there. A net stage lays
 # no track centre line over a slot that holds no barrel of its net, pays SLOT_OWN per mm inside a slot of its own (it
 # ends on the barrel, it does not cross), ROW_NARROW for a three-via row at the narrow pitch (its antipads merge) and
@@ -111,6 +132,19 @@ SLOT_OWN, ROW_NARROW, NEAR_OWN = 2.0, 2.0, 2.0
 L5_KEEP = ("VBUSP", "RF_VCC")
 L5_COST = 15.0
 L5_SHUT = ("VSOLAR",)
+# The leg rule (stage 5 review 3, M1: three C12P vias stood diagonally across the 4 mm VBUSP strip and left 1.8 mm of
+# it). No net-stage via of another net may leave less than L5_LEG_MIN of a kept pour's copper on a line through it
+# from edge to edge of the pour: the two ways from the via's antipad to the pour's edge, nearly opposite (L5_LEG_TURN
+# degrees apart or more, so the corner of a bend is no neck but the throat between two corners is), measured in
+# copper, the antipads of other nets' barrels on the way left out. In a 4.0 mm leg that leaves a via the leg's edge
+# (a bite of 1.0 mm); wider parts of a pour stay open. A rule about what is left, not a wall.
+# The rule holds where the pour carries current from its source to a load (tiles.L5_FEED): the sheet is solved once
+# per stage on a L5_CELL grid, one unit in at the source and an equal share out at every load, and a cell is live
+# where more than L5_LIVE of one load's share crosses one of its edges. A dead end behind a load's own vias is not:
+# with the whole of the heater e-fuse's island shut, Heater Output set its three-via row in the lanes east of the MCU.
+# tools/l5_leg_check.py measures the result on the finished board as a minimum cut.
+L5_LEG_MIN, L5_LEG_TURN = 3.0, 150.0
+L5_CELL, L5_LIVE = 0.5, 0.02
 # Vias a net stage sets in a pad before it routes: pad -> how many, in a row along the pad's long axis, VIP_PITCH apart
 # (hole to hole 0.275 mm), joined on B.Cu. The cell side of each string fuse goes down in its pad and leaves on B.Cu,
 # so no copper of a string terminal lies under a fuse body (stage 5 review 2, X4: C12P ran under F2 and F1 as a pour,
@@ -287,7 +321,8 @@ for f in FPS:
         lc = mm(lc if isinstance(lc, int) else lc.value() if lc is not None and lc.has_value() else 0)
         for li, L in enumerate(LAYERS):
             if p.IsOnLayer(L):
-                paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh), extra=max(0.0, lc - 0.2))
+                paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh),
+                      extra=max(0.0, lc - 0.2, N_HIZ_CLR - 0.2 if STAGE in STAGE_NETS and n.split("/")[-1] in N_HIZ and f.GetReference() in N_HIZ_PARTS else 0.0))
         if n:
             pads_by_net.setdefault(n, []).append((f.GetReference(), p))
 # pads in a fixed order (reference, pad number, side, position), not the order KiCad happened to save the footprints
@@ -987,13 +1022,90 @@ if STAGE in STAGE_NETS:
 nogo = [None] * len(LAYERS)       # per layer: cell -> 1 + index into N_NOGO, where a net stage lays nothing
 N_EXEMPT = {}                     # net code -> the N_NOGO indices it may enter (it has a pad on the part)
 l5keep = None                     # cell -> net code of the L5 pour (L5_KEEP) no other net's via may stand in
+L5_EDGE = {}                      # 2 mm square -> [(x, y, net code)]: points 0.1 mm apart on the edges of the L5_KEEP pours (the leg rule)
+L5_LIVEC = {}                     # net code -> {(i, j)}: L5_CELL cells of that pour that carry source-to-load current
+
+
+def l5_live_cells(c, name, fill):
+    """The cells of pour c (L5_CELL squares, by index from the map's origin) that carry current from the pour's source
+    to its loads. fill: {(i, j)} cells the fill covers. Conjugate gradients on the sheet, the source held at zero."""
+    source, loads, info = T.L5_FEED[name]
+    own = [(o[0], o[1]) for o in BAR if o[3] == c]
+
+    def at(ref):
+        f_ = b.FindFootprintByReference(ref)
+        mine = [(mm(p_.GetPosition().x), mm(p_.GetPosition().y)) for p_ in f_.Pads() if p_.GetNetname().split("/")[-1] == name] if f_ else []
+        near = sorted((min(math.dist(q, p_) for p_ in mine), q) for q in own) if mine else []
+        pts = [q for n_, (d_, q) in enumerate(near) if n_ < 2 or d_ <= 4.0]
+        return {(i, j) for x, y in pts for i in range(int((x - X0 - 0.6) / L5_CELL), int((x - X0 + 0.6) / L5_CELL) + 1)
+                for j in range(int((y - Y0 - 0.6) / L5_CELL), int((y - Y0 + 0.6) / L5_CELL) + 1) if (i, j) in fill}
+    src = at(source)
+    seen, todo = set(src), list(src)
+    while todo:          # the piece of the pour the source stands in (at this cell size a neck may read as a gap)
+        i, j = todo.pop()
+        for r_ in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)):
+            if r_ in fill and r_ not in seen:
+                seen.add(r_)
+                todo.append(r_)
+    sinks = [s_ for s_ in (at(r_) - src for r_ in loads + info) if s_]
+    if not src or not sinks or any(not s_ <= seen for s_ in sinks):
+        return set(fill)          # nothing to tell a dead end by: the rule holds everywhere
+    rest, fill = fill - seen, seen
+    idx = {q: n_ for n_, q in enumerate(sorted(fill - src))}
+    nb = [[idx[r_] for r_ in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)) if r_ in idx] for (i, j) in sorted(idx, key=idx.get)]
+    deg = [sum(1 for r_ in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)) if r_ in fill) for (i, j) in sorted(idx, key=idx.get)]
+    rhs = [0.0] * len(idx)
+    for s_ in sinks:
+        for q in s_:
+            rhs[idx[q]] -= 1.0 / (len(sinks) * len(s_))
+    v = [0.0] * len(idx)
+    r = list(rhs)
+    p = list(r)
+    rr = sum(x * x for x in r)
+    r0 = rr
+    for _ in range(4000):
+        if rr <= 1e-14 * r0:
+            break
+        ap = [deg[n_] * p[n_] - sum(p[m_] for m_ in nb[n_]) for n_ in range(len(p))]
+        al = rr / sum(x * y for x, y in zip(p, ap))
+        v = [x + al * y for x, y in zip(v, p)]
+        r = [x - al * y for x, y in zip(r, ap)]
+        rn = sum(x * x for x in r)
+        p = [x + rn / rr * y for x, y in zip(r, p)]
+        rr = rn
+    lim = L5_LIVE / len(sinks)
+    live = set(src) | rest
+    for q, n_ in idx.items():
+        i, j = q
+        if any(abs(v[n_] - (v[idx[r_]] if r_ in idx else 0.0)) > lim for r_ in ((i + 1, j), (i - 1, j), (i, j + 1), (i, j - 1)) if r_ in fill):
+            live.add(q)
+    return live
+
+
+def l5_live(x, y, pc):
+    """Does the pour pc carry current within a via's antipad and one cell of (x, y)?"""
+    cells_ = L5_LIVEC.get(pc)
+    if cells_ is None:
+        return True
+    r = VIA_D / 2 + SLOT_CLR + L5_CELL
+    return any((i, j) in cells_ for i in range(int((x - X0 - r) / L5_CELL), int((x - X0 + r) / L5_CELL) + 1)
+               for j in range(int((y - Y0 - r) / L5_CELL), int((y - Y0 + r) / L5_CELL) + 1))
 L5_NOVIA = set()                  # net codes of L5_SHUT
 if STAGE in STAGE_NETS:
-    for q_, (ref_, lis_, grow_, own_, also_) in enumerate(N_NOGO):
+    for q_, (ref_, lis_, grow_, own_, also_, *opt_) in enumerate(N_NOGO):
+        opt_ = opt_[0] if opt_ else {}
         f_ = b.FindFootprintByReference(ref_)
         cb_ = f_.GetCourtyard(pcbnew.F_CrtYd).BBox()
+        if opt_.get("pads"):
+            cb_ = pcbnew.BOX2I()
+            for p_ in f_.Pads():
+                cb_.Merge(p_.GetBoundingBox())
+        gb_ = (mm(cb_.GetLeft()) - grow_[0], mm(cb_.GetTop()) - grow_[1], mm(cb_.GetRight()) + grow_[2], mm(cb_.GetBottom()) + grow_[3])
         for n_ in pads_by_net:
             if n_.split("/")[-1] in also_:
+                N_EXEMPT.setdefault(ncode(n_), set()).add(q_ + 1)
+            elif "wide" in opt_ and (STAGE_NETS[STAGE].get(n_.split("/")[-1], 0.0) < opt_["wide"] - 1e-9 or
+                                     any(gb_[0] <= mm(p_.GetPosition().x) <= gb_[2] and gb_[1] <= mm(p_.GetPosition().y) <= gb_[3] for _, p_ in pads_by_net[n_])):
                 N_EXEMPT.setdefault(ncode(n_), set()).add(q_ + 1)
         for p_ in f_.Pads():
             if p_.GetNetname() and own_:
@@ -1001,7 +1113,7 @@ if STAGE in STAGE_NETS:
         for li_ in lis_:
             if nogo[li_] is None:
                 nogo[li_] = bytearray(N)
-            for k_, _, _ in cells((mm(cb_.GetLeft()) - grow_[0], mm(cb_.GetTop()) - grow_[1], mm(cb_.GetRight()) + grow_[2], mm(cb_.GetBottom()) + grow_[3]), 0.0):
+            for k_, _, _ in cells(gb_, 0.0):
                 if not nogo[li_][k_]:          # an earlier entry (the courtyard itself) keeps its cells
                     nogo[li_][k_] = q_ + 1
     GNDC = ncode("GND")
@@ -1010,9 +1122,27 @@ if STAGE in STAGE_NETS:
         if z.GetLayer() == pcbnew.In4_Cu and z.GetZoneName().startswith("plan:") and z.IsFilled() and z.GetNetname().split("/")[-1] in L5_KEEP:
             ps_ = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(pcbnew.In4_Cu))
             ps_.Unfracture()
+            for q_ in range(ps_.OutlineCount()):      # the pour's edge; a hole as small as an antipad is counted with its barrel
+                for r_ in [ps_.Outline(q_)] + [ps_.Hole(q_, h_) for h_ in range(ps_.HoleCount(q_))
+                                               if min(mm(ps_.Hole(q_, h_).BBox().GetWidth()), mm(ps_.Hole(q_, h_).BBox().GetHeight())) >= 2.5]:
+                    pts_ = [(mm(r_.CPoint(k_).x), mm(r_.CPoint(k_).y)) for k_ in range(r_.PointCount())]
+                    for a_, e_ in zip(pts_, pts_[1:] + pts_[:1]):
+                        for k_ in range(max(1, math.ceil(math.dist(a_, e_) / 0.1))):
+                            t_ = k_ / max(1, math.ceil(math.dist(a_, e_) / 0.1))
+                            x_, y_ = a_[0] + (e_[0] - a_[0]) * t_, a_[1] + (e_[1] - a_[1]) * t_
+                            L5_EDGE.setdefault((int(x_ // 2), int(y_ // 2)), []).append((x_, y_, ncode(z.GetNetname())))
+            got_ = {}      # L5_CELL cell -> map cells of the fill in it
+            st_ = int(round(L5_CELL / R))
+            for k_ in raster(ps_):
+                q_ = ((k_ % NX) // st_, (k_ // NX) // st_)
+                got_[q_] = got_.get(q_, 0) + 1
+            if z.GetNetname().split("/")[-1] in T.L5_FEED:
+                L5_LIVEC.setdefault(ncode(z.GetNetname()), set()).update(q_ for q_, n_ in got_.items() if 2 * n_ >= st_ * st_)
             ps_.Inflate(MM(VIA_D / 2 + SLOT_CLR), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.01))
             for k_ in raster(ps_):
                 l5keep[k_] = ncode(z.GetNetname())
+    for c_ in list(L5_LIVEC):
+        L5_LIVEC[c_] = l5_live_cells(c_, name_of[c_].split("/")[-1], L5_LIVEC[c_])
     L5_NOVIA.update(ncode(n_) for n_ in pads_by_net if n_.split("/")[-1] in L5_SHUT)
     SLOTS.extend(array("i", [0]) * N for _ in LAYERS)
     for q_ in range(len(BAR)):
@@ -1024,10 +1154,69 @@ def n_nogo(c, li, k):
     return g is not None and g[k] and g[k] not in N_EXEMPT.get(c, ())
 
 
+def l5_leg(pts, c):
+    """The leg rule (L5_LEG_MIN): would vias of net c at pts neck another net's kept L5 pour? The fault as text, or None."""
+    ap = VIA_D / 2 + SLOT_CLR
+    reach = L5_LEG_MIN + ap
+    for x, y in pts:
+        pc = l5keep[K(x, y)]
+        if pc in (0, c) or not l5_live(x, y, pc):
+            continue
+        gx, gy = int(x // 2), int(y // 2)
+        # the nearest edge point of that pour in each of 32 directions
+        near = {}
+        for ax in range(gx - 2, gx + 3):
+            for ay in range(gy - 2, gy + 3):
+                for ex, ey, ec in L5_EDGE.get((ax, ay), ()):
+                    if ec == pc:
+                        d = math.hypot(ex - x, ey - y)
+                        if d < reach:
+                            k = int((math.atan2(ey - y, ex - x) + math.pi) / (math.pi / 16)) % 32
+                            if k not in near or d < near[k][0]:
+                                near[k] = (d, ex, ey)
+        # an edge the antipad itself reaches is one way out, toward its nearest point: a via that stands on a straight
+        # edge sees that edge on both sides of it
+        touch_ = [k for k, v_ in near.items() if v_[0] <= ap]
+        for k in sorted(touch_, key=lambda k_: near[k_][0])[1:]:
+            del near[k]
+        if len(near) < 2:
+            continue
+        holes_ = [(q[0], q[1], ap) for q in pts] + [(o[0], o[1], o[2] + SLOT_CLR) for ax in range(gx - 3, gx + 4) for ay in range(gy - 3, gy + 4)
+                                                     for o in BARG.get((ax, ay), ()) if o[3] != pc]
+        ways = []
+        for d, ex, ey in near.values():
+            ux, uy = ((ex - x) / d, (ey - y) / d) if d > 1e-9 else (1.0, 0.0)
+            iv = []
+            for hx, hy, hr in holes_:      # the part of the way that lies in an antipad
+                t = (hx - x) * ux + (hy - y) * uy
+                h2 = hr * hr - ((hx - x) ** 2 + (hy - y) ** 2 - t * t)
+                if h2 > 0:
+                    iv.append((max(0.0, t - math.sqrt(h2)), min(d, t + math.sqrt(h2))))
+            cu_, end = d, 0.0
+            for a_, e_ in sorted(iv):
+                if e_ > max(a_, end):
+                    cu_ -= e_ - max(a_, end)
+                    end = e_
+            ways.append((cu_, ux, uy))
+        ways.sort()
+        lim = math.cos(math.radians(L5_LEG_TURN))
+        for i_, (ca, ux, uy) in enumerate(ways):
+            if 2 * ca >= L5_LEG_MIN:
+                break
+            for cb, vx, vy in ways[i_ + 1:]:
+                if ca + cb >= L5_LEG_MIN - 1e-6:
+                    break
+                if ux * vx + uy * vy <= lim:
+                    return f"{name_of[pc].split('/')[-1]} L5 leg left {ca + cb:.1f} mm at ({x:.2f},{y:.2f})"
+    return None
+
+
 def n_via_ok(x, y, c):
     k = K(x, y)
     if c in L5_NOVIA and l5keep[k] not in (0, c):
         return False          # L5_SHUT: this net changes layer beside a kept pour, not in it
+    if l5keep[k] not in (0, c) and l5_leg(((x, y),), c):
+        return False          # the leg rule: this via alone would neck a leg of that pour
     return via_ok(x, y, c) and not any(n_nogo(c, li, k) for li in range(len(LAYERS)))
 
 
@@ -1518,6 +1707,9 @@ def n_search(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=None,
                     for P in N_PITCH[d % 2]:
                         if not (i0 <= i + 2 * P * di <= i1 and j0 <= j + 2 * P * dj <= j1) or not (viaok(i + P * di, j + P * dj) and viaok(i + 2 * P * di, j + 2 * P * dj)):
                             continue
+                        row = tuple((ax + (i + s_ * P * di) * G, ay + (j + s_ * P * dj) * G) for s_ in range(3))
+                        if any(l5keep[K(*q_)] not in (0, c) for q_ in row) and l5_leg(row, c):
+                            continue      # the three together would neck a leg that each alone leaves whole
                         if all(free(li, ax + (i + s_ * di) * G, ay + (j + s_ * dj) * G) >= 0 and free(lj, ax + (i + s_ * di) * G, ay + (j + s_ * dj) * G) >= 0
                                for s_ in range(0, 2 * P + 1)):
                             t = (lj, i + 2 * P * di, j + 2 * P * dj, d, 0)
@@ -1776,6 +1968,9 @@ def n_check(c, segs, vias):
         for q in list(vias[i_ + 1:]) + vv[:len(vv) - len(vias)]:
             if 1e-6 < math.dist(p, q) < VIA_DR + HOLE_CLR + 0.01:
                 return f"vias too close at ({(p[0] + q[0]) / 2:.2f},{(p[1] + q[1]) / 2:.2f})"
+    why = l5_leg(vias, c) if l5keep is not None else None      # the path's vias together (a three-via row across a leg)
+    if why:
+        return why
     if c != GNDC:       # a new via whose antipad merges with a neighbour's: no other net's copper may lie over the slot they make
         for i_, p in enumerate(vias):
             for o in [(q[0], q[1], VIA_D / 2, c) for q in vias[i_ + 1:]] + [o_ for o_ in BAR if o_[3] != GNDC and abs(o_[0] - p[0]) < 3.0 and abs(o_[1] - p[1]) < 3.0]:
@@ -2594,7 +2789,7 @@ else:
     nets = sorted({p.GetNetname() for r in members for p in b.FindFootprintByReference(r).Pads() if p.GetNetname()})
 done, failed = 0, []
 straps = 0
-RECIPE = {r for t in T.TILES if t.get("copper") for r in T.members(t)}
+RECIPE = {r for t in T.TILES if t.get("copper") and not t.get("straps") for r in T.members(t)}
 for ref, target, opt in STEPS:           # GND straps first, where no reference layout (recipes.py) already drew them
     if ref not in RECIPE and opt.get("gnd") and any(q.GetNetname() == "GND" for q in b.FindFootprintByReference(ref).Pads()):
         straps += strap(ref, opt["gnd"])

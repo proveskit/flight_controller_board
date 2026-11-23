@@ -111,7 +111,7 @@ def lay(net, a, c, w):
 
 done, skipped, length = 0, [], 0.0
 jobs = []        # (label, net, a, c, width)
-RECIPE = {r for t in T.TILES if t.get("copper") for r in T.members(t)}   # reference-layout tiles carry their own copper
+RECIPE = {r for t in T.TILES if t.get("copper") and not t.get("straps") for r in T.members(t)}   # reference-layout tiles carry their own copper
 for net in NL.members:
     if short(net) in SWITCH and not any(r in RECIPE for r, _ in NL.members[net]):
         pts = sorted({(x, y) for n, x, y, _, _, _, _ in pads if n == net})
@@ -120,7 +120,7 @@ for net in NL.members:
             jobs.append((short(net), net, a, c, max(0.2, round(min(SWITCH[short(net)], dim[a] - 0.05, dim[c] - 0.05), 2))))
 padpos = {(r, n): (net, x, y, hw, hh) for net, x, y, hw, hh, r, n in pads}
 for t in T.TILES:
-    if t.get("copper"):          # a reference-layout tile carries its own locked copper (route_recipes.py)
+    if t.get("copper") and not t.get("straps"):          # a reference-layout tile carries its own locked copper (route_recipes.py)
         continue
     for ref, target, opt in t["steps"]:
         if not ref.startswith("C") or not opt.get("rule"):

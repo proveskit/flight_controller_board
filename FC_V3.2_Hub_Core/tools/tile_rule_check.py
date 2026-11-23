@@ -158,6 +158,33 @@ for t_ in T.TEMP:
             d = math.hypot(cen[t_][0] - cen[h][0], cen[t_][1] - cen[h][1])
             if d < T.KEEP_T - 0.5:
                 fails.append(f"{t_} is {d:.1f} mm from e-fuse {h}, cell thermometers keep {T.KEEP_T} mm (tiles.py)")
+# the magnetometer keeps T.MAG_KEEP mm, in plan, from the VBUSP pour on L5 (stage 5 review 3, M2: the bus current under it)
+_mag = b.FindFootprintByReference(T.MAG)
+if _mag:
+    bx = [p.GetBoundingBox() for p in _mag.Pads()]
+    mx0, my0, mx1, my1 = mm(min(q.GetLeft() for q in bx)), mm(min(q.GetTop() for q in bx)), mm(max(q.GetRight() for q in bx)), mm(max(q.GetBottom() for q in bx))
+    near = None
+    for z in b.Zones():
+        if z.GetLayer() == pcbnew.In4_Cu and short(z.GetNetname()) == "VBUSP" and z.IsFilled():
+            ps = z.GetFilledPolysList(pcbnew.In4_Cu)
+            for i in range(ps.OutlineCount()):
+                o = ps.Outline(i)
+                pts = [(mm(o.CPoint(k).x), mm(o.CPoint(k).y)) for k in range(o.PointCount())]
+                for a_, e_ in zip(pts, pts[1:] + pts[:1]):
+                    if max(a_[0], e_[0]) < mx0 - 25 or min(a_[0], e_[0]) > mx1 + 25 or max(a_[1], e_[1]) < my0 - 25 or min(a_[1], e_[1]) > my1 + 25:
+                        continue
+                    n_ = max(1, int(math.dist(a_, e_) / 0.05))
+                    for k in range(n_ + 1):
+                        x, y = a_[0] + (e_[0] - a_[0]) * k / n_, a_[1] + (e_[1] - a_[1]) * k / n_
+                        d = math.hypot(max(mx0 - x, 0, x - mx1), max(my0 - y, 0, y - my1))
+                        near = d if near is None else min(near, d)
+                if ps.Contains(pcbnew.VECTOR2I(pcbnew.FromMM((mx0 + mx1) / 2), pcbnew.FromMM((my0 + my1) / 2))):
+                    near = 0.0
+    if near is not None:
+        checked += 1
+        print(f"magnetometer {T.MAG} to the VBUSP pour on L5: {'%.2f mm' % near if near < 25 else 'over 25 mm'} in plan (keeps {T.MAG_KEEP})")
+        if near < T.MAG_KEEP - 0.01:
+            fails.append(f"{T.MAG} is {near:.2f} mm in plan from the VBUSP pour on L5, the magnetometer keeps {T.MAG_KEEP} mm (tiles.py MAG_KEEP)")
 # fuses (stage 5 review 2, X4): no copper between the two pads of a fuse on its own layer, of any net. A track, via or
 # pour under the body is one solder bridge away from by-passing the fuse or joining what it separates.
 MM = pcbnew.FromMM

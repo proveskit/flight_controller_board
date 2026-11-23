@@ -208,11 +208,23 @@ TILES = [
          source=[("lsm6dso", "LSM6DSO 7.1 p35, 4.6.2 p16")],
          steps=[("C35", "U7.8", dict(gnd="U7.7", rule="100 nF as near as possible to Vdd (p35)")),
                 ("C34", "U7.5", dict(gnd="U7.6", rule="100 nF as near as possible to Vdd_IO (p35)"))], rest=[]),
+    # SDA1 (pin 16) and SCL1 (pin 1) stand in the package's north-west corner and leave the tile for the bus: each is
+    # drawn out to a via of its own (stage 5 review 3, M2: the sensors stage ran +3V3 from pin 13 round that corner
+    # and left SDA1 1.86 mm2 of reach). The three parts stand where the solver had put them, now drawn (at=), so the
+    # escapes have fixed room. The SCL1 via stands in the pocket between the package and the VDD capacitor, inside the
+    # tile's outline; the SDA1 via 0.25 mm off its pad, in the 1.04 mm the tile has to its neighbour (D17 of the solar
+    # inhibit). No keep box: one that held the neighbour off the via changed the tile's outline, and with it the pose
+    # the placer gives this tile and 13 to 29 others (the neighbour's one pose beside it is found on a 1 mm grid). A
+    # part on the via would be a short in DRC and a drawing error in route_recipes.py.
+    # straps: the router still straps the capacitors of this tile itself.
     dict(name="mag", subsystem="IMU + magnetometer", anchor="U15", kind="sensitive", region=(80.0, 7.5, 90.6, 31.0),
          source=[("mmc5983ma", "MMC5983MA rev A: application p10, pin descriptions p11, land pattern p20")],
-         steps=[("C31", "U15.10", dict(gnd="U15.9", w=6, rule="10 uF low-ESR capacitor in close proximity to CAP (p11)")),
-                ("C32", "U15.2", dict(gnd="U15.11", rule="1 uF at VDD (application circuit p10)")),
-                ("R107", "U15.4", {})], rest=[]),
+         steps=[("C31", "U15.10", dict(at=dict(rel="U15", pose=(3.0, 0.5, 270)), gnd="U15.9", w=6, rule="10 uF low-ESR capacitor in close proximity to CAP (p11)")),
+                ("C32", "U15.2", dict(at=dict(rel="U15", pose=(-2.5, 0.0, 270)), gnd="U15.11", rule="1 uF at VDD (application circuit p10)")),
+                ("R107", "U15.4", dict(at=dict(rel="U15", pose=(-2.5, 2.0, 270))))], rest=[], straps=True,
+         copper=[("trk", "U15.16", [(-0.75, -1.275), (-0.75, -2.05)], 0.2), ("via", "U15.16", (-0.75, -2.05)),
+                 ("trk", "U15.1", [(-1.275, -0.75), (-1.65, -0.75), (-2.25, -1.35)], 0.2), ("via", "U15.1", (-2.25, -1.35))],
+         keep=[]),
     _recipe_tile("rtc", "RTC", "IC3", R.rtc_rv3032("IC3", "R5", "R14", "C18"),
                  [("R64", "IC3.1", dict(rule="VBACKUP series resistor at the pin, short line to BT1 (p10)")),
                   ("C114", "IC3.1", dict(gnd="IC3.5", rule="100 nF on the VBACKUP pin side of the series resistor (application figure p141)"))],
@@ -252,6 +264,20 @@ for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
     if _z:
         _t["region"] = ZONE[_z]
     TILES.append(_t)
+
+# The magnetometer keeps MAG_KEEP mm, in plan, from the VBUSP pour on L5 and from net-stage copper of the 1.5 mm class
+# (stage 5 review 3, M2: U15 stood over the pour's east leg, 148 uT at 3.49 A by the review's Biot-Savart estimate;
+# 29 uT with the leg 6.55 mm away). Measured from the box of U15's pads, which is its body. layer_plan.py routes the legs round the box,
+# maze_route.py keeps the wide nets out of it (N_NOGO), tile_rule_check.py fails the build on a pour inside it.
+MAG, MAG_KEEP = "U15", 6.0
+
+# The L5 power pours, each from its source to its loads: pour -> (source part, heavy loads, loads measured only).
+# VBUSP: the battery entry FET Q38; the ARM, payload and heater e-fuses (2.2 A each), the two bucks and the charger;
+# D15, the USB input diode, is measured and not gated. RF_VCC: the 5 V buck's inductor to the radio module. tools/l5_leg_check.py gates the
+# minimum cut of copper from the source to each heavy load, maze_route.py keeps net-stage vias out of the copper that
+# carries that current (its leg rule), and lets them be in a dead end behind a load.
+L5_FEED = {"VBUSP": ("Q38", ("U45", "U49", "U48", "U10", "U12", "U37"), ("D15",)),
+           "RF_VCC": ("L5", ("U13",), ())}
 
 # Cell thermometers read the cell, not a neighbour's heat: each stays KEEP_T mm (centre to centre) from the VBUSP
 # e-fuses, which carry up to about 2.2 A (0.15 W at 34 mOhm) for burns, the heater and the payload. tile_place.py

@@ -13,14 +13,23 @@ After the fill the pieces of every L5 net are counted: a net is whole when one p
 through-hole pads. Idempotent: zones named plan:* are replaced and refilled. --check only counts.
 """
 import math
+import os
 import sys
 
 import pcbnew
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import tiles as T  # noqa: E402
 
 # net, priority over the +3V3 background. RF_VCC goes first: its run from the 5 V buck to the radio is short, and VBUSP,
 # which reaches everywhere, then finds its way around it instead of forcing RF_VCC into a ring
 ISLANDS = [("RF_VCC", 3), ("VBUSP", 2)]
 JOIN = {"VBUSP": 4.0, "RF_VCC": 4.0}                      # corridor width, mm (review round 1: 3 A and 1.2 A on 0.5 oz)
+# what a corridor pays per drilled pad or via of another net it would swallow (8 unless named). VBUSP: with the
+# magnetometer's box shut, the cheapest way from the battery entry Q38 to the rest led along the charger's row of
+# ground vias (minimum cut 2.0 mm, tools/l5_leg_check.py); at 25 it goes north-west between the solar FETs instead
+# (2.9 mm at the narrowest, 3.5 mm on the trunk). At 40 and over it takes a longer way round Q40 (2.8 mm).
+HOLE = {"VBUSP": 25.0}
 LINK, GROW = 6.0, 1.2                                     # pads within LINK mm form one island; island margin, mm
 P = sys.argv[1]
 CHECK = "--check" in sys.argv
@@ -29,6 +38,10 @@ mm, MM = pcbnew.ToMM, pcbnew.FromMM
 bb = b.GetBoardEdgesBoundingBox()
 X0, Y0, X1, Y1 = mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())
 L5_NETS = ["+3V3"] + [n for n, _ in ISLANDS]
+# no leg within T.MAG_KEEP of the magnetometer's body, in plan (stage 5 review 3, M2): the box a corridor stays out of
+_mag = [p.GetBoundingBox() for p in b.FindFootprintByReference(T.MAG).Pads()]
+MAG_BOX = (min(mm(q.GetLeft()) for q in _mag) - T.MAG_KEEP, min(mm(q.GetTop()) for q in _mag) - T.MAG_KEEP,
+           max(mm(q.GetRight()) for q in _mag) + T.MAG_KEEP, max(mm(q.GetBottom()) for q in _mag) + T.MAG_KEEP)
 
 
 def short(n):
@@ -125,7 +138,7 @@ def corridor(net, hw, a, c):
         i0, j0 = int((x - X0) / CELL), int((y - Y0) / CELL)
         for i in range(max(0, i0 - rh), min(NXC, i0 + rh + 1)):
             for j in range(max(0, j0 - rh), min(NYC, j0 + rh + 1)):
-                cost[j * NXC + i] += 8.0
+                cost[j * NXC + i] += HOLE.get(net, 8.0)
     for bx in taken:
         for i in range(max(0, int((bx[0] - hw - 0.5 - X0) / CELL)), min(NXC, int((bx[2] + hw + 0.5 - X0) / CELL) + 2)):
             for j in range(max(0, int((bx[1] - hw - 0.5 - Y0) / CELL)), min(NYC, int((bx[3] + hw + 0.5 - Y0) / CELL) + 2)):
@@ -138,6 +151,12 @@ def corridor(net, hw, a, c):
             for j in range(max(0, int((bx[1] - Y0) / CELL)), min(NYC, int((bx[3] - Y0) / CELL) + 1)):
                 if cost[j * NXC + i] >= 1e9 and not any(t[0] <= X0 + i * CELL <= t[2] and t[1] <= Y0 + j * CELL <= t[3] for t in taken):
                     cost[j * NXC + i] = 40.0
+
+    # the magnetometer's box is shut to the corridor's whole width, the two islands' own ground included: an island
+    # that stands in the box finds no corridor, and the build fails on a pour that is not whole
+    for i in range(max(0, int((MAG_BOX[0] - hw - X0) / CELL)), min(NXC, int((MAG_BOX[2] + hw - X0) / CELL) + 2)):
+        for j in range(max(0, int((MAG_BOX[1] - hw - Y0) / CELL)), min(NYC, int((MAG_BOX[3] + hw - Y0) / CELL) + 2)):
+            cost[j * NXC + i] = 1e9
 
     def cells(bx):
         return {(i, j) for i in range(int((bx[0] + hw - X0) / CELL) + 1, int((bx[2] - hw - X0) / CELL) + 1)

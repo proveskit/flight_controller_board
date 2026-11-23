@@ -66,7 +66,7 @@ def crosses(seg, box):
     return False
 
 
-net = defaultdict(lambda: dict(len=0.0, vias=0, layers=set(), widths=set(), segs=[], gnd_layer_tracks=0))
+net = defaultdict(lambda: dict(len=0.0, vias=0, layers=set(), widths=set(), segs=[], on=[], gnd_layer_tracks=0))
 for t in b.GetTracks():
     n = t.GetNetname()
     if not n or (pat and not pat.search(n)):
@@ -80,6 +80,7 @@ for t in b.GetTracks():
     d["layers"].add(t.GetLayerName())
     d["widths"].add(round(mm(t.GetWidth()), 3))
     d["segs"].append((a, e))
+    d["on"].append(t.GetLayer())
     if t.GetLayerName() in SOLID_GND and n != "GND":
         d["gnd_layer_tracks"] += 1
 
@@ -99,8 +100,10 @@ def reached(n, segs):
     return out
 
 
-def fragments(segs):
-    """Groups of segments joined end to end (each fragment is scored against the pads it joins)."""
+def fragments(segs, on):
+    """Groups of segments joined end to end, or by an end that lies on the run of another segment of its layer (a T
+    joint: the face rail F0_PWR left its trunk that way, was scored as two fragments, and its 22.9 mm ratsnest read
+    4.4 mm). Each fragment is scored against the pads it joins."""
     par = list(range(len(segs)))
 
     def find(i):
@@ -115,6 +118,18 @@ def fragments(segs):
     for idx in ends.values():
         for j in idx[1:]:
             par[find(j)] = find(idx[0])
+    for i, (a, e) in enumerate(segs):
+        L2 = (e[0] - a[0]) ** 2 + (e[1] - a[1]) ** 2
+        if L2 < 1e-9:
+            continue
+        for j, sg in enumerate(segs):
+            if j == i or on[j] != on[i] or find(i) == find(j):
+                continue
+            for q in sg:
+                u = ((q[0] - a[0]) * (e[0] - a[0]) + (q[1] - a[1]) * (e[1] - a[1])) / L2
+                if 0.0 < u < 1.0 and math.hypot(q[0] - a[0] - u * (e[0] - a[0]), q[1] - a[1] - u * (e[1] - a[1])) < 0.02:
+                    par[find(j)] = find(i)
+                    break
     grp = defaultdict(list)
     for i, sg in enumerate(segs):
         grp[find(i)].append(sg)
@@ -124,7 +139,7 @@ def fragments(segs):
 rows = {}
 for n, d in net.items():
     rat, stub = 0.0, 0.0
-    for fr in fragments(d["segs"]):
+    for fr in fragments(d["segs"], d["on"]):
         rp = reached(n, fr)
         if len(rp) >= 2:
             rat += mst(rp)
