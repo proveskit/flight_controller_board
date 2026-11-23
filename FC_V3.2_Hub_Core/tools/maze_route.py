@@ -870,19 +870,51 @@ def touch(a, bb_):
     return pt_in(bb_, a[1], a[2])          # via against via or pad
 
 
+_BOX = {}            # id of a pad, via or track item -> (the item, its box grown 0.01 mm); the item is kept so the id stays its own
+TREE_CHECK = bool(os.environ.get("MAZE_TREE_CHECK"))      # debug: run touch() on every pair and stop if a box test hid a touch
+
+
+def item_box(it):
+    """Box outside which nothing touches the item (touch() tests points of one item against the copper of the other)."""
+    if it[0] == "zone":      # not kept: a pour's fill can change
+        zb = it[2].BBox()
+        return mm(zb.GetLeft()) - 0.03, mm(zb.GetTop()) - 0.03, mm(zb.GetRight()) + 0.03, mm(zb.GetBottom()) + 0.03
+    got = _BOX.get(id(it))
+    if got is None:
+        if it[0] == "pad":
+            pb = it[2].GetBoundingBox()
+            box = mm(pb.GetLeft()) - 0.01, mm(pb.GetTop()) - 0.01, mm(pb.GetRight()) + 0.01, mm(pb.GetBottom()) + 0.01
+        elif it[0] == "via":
+            r = VIA_D / 2 + 0.01
+            box = it[1] - r, it[2] - r, it[1] + r, it[2] + r
+        else:
+            r = it[4] / 2 + 0.01
+            box = min(it[2][0], it[3][0]) - r, min(it[2][1], it[3][1]) - r, max(it[2][0], it[3][0]) + r, max(it[2][1], it[3][1]) + r
+        got = _BOX[id(it)] = (it, box)
+    return got[1]
+
+
 def tree_of(c, root):
     """Items joined to root (an item index), through copper and, for plane nets, through plane vias."""
     its = items[c]
     n = name_of[c]
     plane = n in PLANES
+    # two items whose boxes are apart cannot touch: the box test spares the pcbnew calls of touch() for all but
+    # neighbours (the power stage spent 87 of 114 s here). The order items are found in is unchanged.
+    bx = [item_box(it) for it in its]
     seen, todo = {root}, [root]
     while todo:
         u = todo.pop()
+        x0, y0, x1, y1 = bx[u]
         for v in range(len(its)):
             if v in seen:
                 continue
-            if touch(its[u], its[v]) or (plane and its[u][0] == "via" and its[v][0] == "via" and on_plane(n, its[u][1], its[u][2])
-                                          and on_plane(n, its[v][1], its[v][2])):
+            q = bx[v]
+            near = q[0] <= x1 and x0 <= q[2] and q[1] <= y1 and y0 <= q[3]
+            if TREE_CHECK and not near:
+                assert not touch(its[u], its[v]), ("box test hid a touch", its[u], its[v])
+            if (near and touch(its[u], its[v])) or (plane and its[u][0] == "via" and its[v][0] == "via" and on_plane(n, its[u][1], its[u][2])
+                                                    and on_plane(n, its[v][1], its[v][2])):
                 seen.add(v)
                 todo.append(v)
     return seen
