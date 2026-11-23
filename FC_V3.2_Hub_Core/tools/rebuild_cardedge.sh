@@ -10,12 +10,21 @@ R=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K netlist $R >/dev/null; echo $
 $PY $T/build_board.py FC_V3.2_Hub_Core $R/netlist.xml "$1" 2>&1 | grep -E "^cloned"
 $PY $T/gen_tiles.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_tiles.log
 $PY $T/place_cardedge.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml > /tmp/hubcore_place.log 2>&1 || true
-grep -E "^(overflow|top|FIXED|NO |valley|tiles|refine)" /tmp/hubcore_place.log
+grep -E "^(overflow|top|FIXED|NO |valley|tiles|refine)" /tmp/hubcore_place.log || true
+# placement is whole or the build stops here: every tile and fixed part placed, nothing handed to the block filler,
+# nothing overflowing (a placer that died leaves none of these lines and fails the same way)
+bad=""
+grep -q "^NO ROOM" /tmp/hubcore_place.log && bad="$bad; $(grep -c "^NO ROOM" /tmp/hubcore_place.log) NO ROOM"
+grep -q "^tiles placed [0-9]*, parts left to the block filler 0:" /tmp/hubcore_place.log || bad="$bad; parts left to the block filler"
+grep -q "^overflow 0:" /tmp/hubcore_place.log || bad="$bad; overflow not 0"
+[ -z "$bad" ] || { echo "FAIL placement${bad#;} (/tmp/hubcore_place.log)"; exit 1; }
 # (cluster_satellites.py is superseded: every support part now has its place in a subsystem tile)
 # critical short nets only (switch nodes, bootstrap, capacitor-to-pin stubs), 45-degree, clearance-checked
 $PY $T/route_critical.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml 2>/dev/null | tee /tmp/hubcore_route.log
 # locked reference copper of the power tiles (recipes.py): laid before anything else is routed
-$PY $T/route_recipes.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null | tee /tmp/hubcore_recipes.log
+$PY $T/route_recipes.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_recipes.log || true
+cat /tmp/hubcore_recipes.log
+grep -q "^reference copper: .*; 0 drawing errors$" /tmp/hubcore_recipes.log || { echo "FAIL reference copper: drawing errors, or route_recipes.py did not finish (/tmp/hubcore_recipes.log)"; exit 1; }
 python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 $PY $T/layer_plan.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null || L5_BAD=1
 # waive only the allowed through-hole-over-cradle overlaps (thermal vias, J12 relief, valley reliefs)
@@ -28,7 +37,6 @@ grep "^access check" /tmp/hubcore_access.log
 # every cited datasheet layout rule held on the board, and no part parked off the board
 $PY $T/tile_rule_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb FC_V3.2_Hub_Core/tiles 2>/dev/null > /tmp/hubcore_rules.log || { grep -E "^FAIL|^tile rule" /tmp/hubcore_rules.log; exit 1; }
 grep "^tile rule" /tmp/hubcore_rules.log
-grep -q "^overflow 0:" /tmp/hubcore_place.log || { grep "^overflow" /tmp/hubcore_place.log; exit 1; }
 # RF feeds: coplanar gap, via fence, clear corridor, solid L2 (measured)
 $PY $T/rf_feed_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > /tmp/hubcore_rf.log || { cat /tmp/hubcore_rf.log; exit 1; }
 cat /tmp/hubcore_rf.log
