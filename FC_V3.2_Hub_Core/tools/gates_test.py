@@ -12,6 +12,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   ABI           a field added to maze_rs_glue.Search, another ABI number, a field added to maze_route._Grid
   source hash   a .rs file added below src/
   DRC           a track put 0.1 mm from a pad of another net
+  late moves    a part that is not where tiles.LATE_MOVE says; a target that overlaps a courtyard
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
@@ -184,6 +185,19 @@ def main():
     pad = near_pad_track(os.path.join(work, "routed.kicad_pcb"), copy_board(routed, os.path.join(work, "near.kicad_pcb")))
     rc, out, err = drc(os.path.join(work, "near.kicad_pcb"), sound)
     case("DRC: a track 0.1 mm from %s fails" % pad, rc == 1 and "clearance" in out.split("beyond the waived")[0], out + err)
+
+    # late moves (tiles.LATE_MOVE): the routed board passes; a target inside a courtyard fails once the part is moved there,
+    # and a table the board does not follow fails as it stands
+    lm = "late_move_check.py"
+    rc, out, err = run([py, os.path.join(sound, lm), os.path.join(work, "routed.kicad_pcb")])
+    case("late move: the routed board passes", rc == 0 and ", 0 failures" in out, out + err)
+    d = tools(work, "late_court", [("tiles.py", 'LATE_MOVE = {"TP8": ("U13", (-1.965, -13.22))}', 'LATE_MOVE = {"TP8": ("U13", (-0.9, -13.22))}')])
+    rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
+    case("late move: a part that is not where the table says fails", rc == 1 and "tiles.LATE_MOVE says" in out, out + err)
+    moved = copy_board(routed, os.path.join(work, "late_court.kicad_pcb"))
+    run([py, os.path.join(d, "route_recipes.py"), moved, "--late"])
+    rc, out, err = run([py, os.path.join(d, lm), moved])
+    case("late move: a target that overlaps a courtyard fails", rc == 1 and "courtyard overlaps the courtyard of R110" in out and "tiles.LATE_MOVE says" not in out, out + err)
 
     # MAZE_RUST=2
     rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")

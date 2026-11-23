@@ -130,6 +130,12 @@ esac
 # the routed board still prints no reference designator and still has its labels
 $PY $T/silk.py $B --check 2>/dev/null > $L/hubcore_silkcheck.log || rc=1
 grep -E "^FAIL|^silk check" $L/hubcore_silkcheck.log
+# parts moved after placement (tiles.LATE_MOVE) stand where the placement-time gates would have let them, and the
+# hand-serviced parts are still reachable with those parts where they ended
+$PY $T/late_move_check.py $B 2>/dev/null > $L/hubcore_latemove.log || rc=1
+grep -E "^FAIL|^late move" $L/hubcore_latemove.log
+$PY $T/access_check.py $B 2>/dev/null > $L/hubcore_access_routed.log || rc=1
+grep -E "^FAIL|^access check" $L/hubcore_access_routed.log
 # DRC of the board as it stands, on a copy (kicad-cli writes beside the board it reads): no error of any type beyond
 # the waived count, no clearance, hole clearance, short or crossing at any severity (drc_gate.py)
 rm -rf $L/hubcore_drc; mkdir -p $L/hubcore_drc
