@@ -1,9 +1,10 @@
 """Signal buses of the bulk-signal stages (stage 6): what maze_route.py routes together and bus_report.py measures.
 
-One entry per bus: nets by short name, the clock first where the bus has one, and the most vias one net may hold.
-The limit is on the vias the signal stages add: the drawn (locked) vias of a net, its escape at the MCU and its
-landing at the far end, are counted on the board and LOCKED_VIAS counts the ones the tile stages laid. Clocks and
-data hold two (one layer change out and back); control lines and lines that also feed a test point hold four.
+One entry per bus: nets by short name, the clock first where the bus has one, and the most vias one net may hold on
+the copper path from the MCU's pad to any other of its pads. Every via on that path counts, the drawn escape at the
+MCU and the landing at the far end included; bus_report.py counts them on the board. Clocks and data hold two (one
+layer change out and back); control lines and lines that also feed a test point hold four. A net that needs more
+is named in VIA_WAIVER with the count it may hold and the reason.
 BOOT0 is routed as a bus of one net. FC_RESET is not: the stage joins it whole, but on 104 mm of top-layer track.
 """
 BUSES = {
@@ -16,10 +17,16 @@ BUSES = {
     "SWD": dict(clock="SWCLK", nets=("SWCLK", "SWDIO"), vias=2, data=("SWDIO",)),
     "BOOT": dict(clock=None, nets=("BOOT0",), vias=4, data=()),
 }
-# Vias the tile stages laid on a bus net before the signal stages (not locked, so not counted on the board): the two
-# of SDMMC1_D1's pull-up hop at the SD NAND, measured at 1dab3c5. A net may hold its bus's limit on top of these and of
-# its drawn vias.
+# Vias the tile stages laid on a bus net before the signal stages (not locked): the two of SDMMC1_D1's pull-up hop at
+# the SD NAND, measured at 1dab3c5. The router's budget only (maze_route.n_viamax): a signal stage may add its bus's
+# limit on top of these and of the net's drawn vias. What a net ends up with is checked on the board, pad to pad.
 LOCKED_VIAS = {"SDMMC1_D1": 2}
+# Nets that may hold more vias pad to pad than their bus: net -> (count allowed, reason). bus_report.py prints each
+# one and fails on a waiver the board no longer needs.
+VIA_WAIVER = {
+    "SDMMC1_D1": (4, "the data path U18.66 to U2.7 holds 2; the other 2 are the hop of its pull-up R145 from the U2.7 pad (3.1 mm on L3, "
+                     "laid by the SD NAND's tile stage): a stub behind the receiver, not on the path the data takes"),
+}
 # Bus nets the mcubus stage does not route yet: net -> why. bus_report.py lists them as left open and does not fail on
 # them. A bus is routed whole or left whole.
 _WEST = ("eight nets leave the MCU's south-west corner and pin 2 for the radio module 20 to 45 mm west. With the drawn fan-out "

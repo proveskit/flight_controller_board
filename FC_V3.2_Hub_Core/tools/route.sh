@@ -61,7 +61,7 @@ case " $(echo $STAGES) " in *" mcubus "*)
     # the MCU's fan-out (recipes.MCU_FAN): every escape via where it was drawn, a ground-plane web between it and its
     # neighbours, and no signal pin left bare
     $PY $T/fanout_report.py $B --check 2>/dev/null > $L/hubcore_fanout.log || rc=1
-    grep -E "^FAIL|^fan-out" $L/hubcore_fanout.log;;
+    grep -E "^FAIL|^fan-out|^USB pair" $L/hubcore_fanout.log;;
 esac
 # the routed board still prints no reference designator and still has its labels
 $PY $T/silk.py $B --check 2>/dev/null > $L/hubcore_silkcheck.log || rc=1

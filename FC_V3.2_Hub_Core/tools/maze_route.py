@@ -130,6 +130,13 @@ TAP_W = 0.25         # a tap (no load current: sense, gate reference, clamp, pul
 # F.Cu stays open. The heater e-fuse stands against the MCU and its exit row is inside the strip: Heater Output leaves it there.
 # A sixth value holds options. wide: the entry binds only the nets this stage routes at that width or wider, and not a
 # net with a pad of its own inside the box (it has to get there). pads: the box of the part's pads, not its courtyard.
+# strip: the box is only the part the courtyard is grown by, east of it. The top-layer strip of N_EAST_VIA east of U18
+# takes no via (a via stands on every layer) of a net foreign to the MCU: with the fan-out drawn no bare pad holds a
+# lane there any more, and Heater Output set its three-via row at x 171.75, 0.42 mm from the MCU area and across the
+# lanes of pins 59 to 64 (stage 6 review A, m1). Its tracks on L3 and B.Cu still pass. Trials: the L3 / B.Cu strip shut
+# to it for 1.5 mm left it no way out at 1.5 mm (NARROW at U48.5); 1.0 mm of this strip moved the row 0.7 mm east
+# (x 172.45) and left its B.Cu trunk across the pins; at 2.3 mm it stays on L3 from its exit vias at the e-fuse, with
+# no via row and nothing on B.Cu beside the MCU.
 # U15: no copper of the 1.5 mm class within T.MAG_KEEP of the magnetometer's body, on any layer (stage 5 review 3, M2).
 # (Shutting the first 1.6 mm of the strip to Heater Output as well, stage 5 review 3, m1, left it no way out at 1.5 mm:
 # D24's ground vias stand at x 172.3 and 173.2, the pack stage's trunk closes the south and east, and the stage joined
@@ -138,8 +145,9 @@ TAP_W = 0.25         # a tap (no load current: sense, gate reference, clamp, pul
 # 0.8 mm of the capacitors' (m3: PAYLOAD_BATT ran 0.255 mm from the LSE_IN pad on F.Cu). B.Cu and L3 stay open, with
 # both ground planes between them and the crystals: shut too, PAYLOAD_BATT found no way from U49 to J18 at all (the
 # ground vias of D25, C91 and C92 close the west, the MCU the east).
+N_EAST_VIA = 2.3
 N_NOGO = [("U13", (0,), (0, 0, 0, 0), True, ()), ("U18", (1, 2), (0, 0, 0, 0), True, ()),
-          ("U18", (1, 2), (0, 0, 3.0, 0), False, ("Heater Output",)),
+          ("U18", (1, 2), (0, 0, 3.0, 0), False, ("Heater Output",)), ("U18", (0,), (0, 0, N_EAST_VIA, 0), True, (), dict(strip=True)),
           (T.MAG, (0, 1, 2), (T.MAG_KEEP,) * 4, False, (), dict(wide=1.5, pads=True))] + \
     [(y_, (0,), (1.0,) * 4, False, ()) for y_ in ("Y2", "Y3")] + [(c_, (0,), (0.8,) * 4, False, ()) for c_ in ("C89", "C90", "C91", "C92")]
 # High-impedance nodes (tiles.py, the watchdog tile's hiz=): a net stage keeps N_HIZ_CLR from their pads (stage 5
@@ -1262,6 +1270,8 @@ if STAGE in STAGE_NETS:
             for p_ in f_.Pads():
                 cb_.Merge(p_.GetBoundingBox())
         gb_ = (mm(cb_.GetLeft()) - grow_[0], mm(cb_.GetTop()) - grow_[1], mm(cb_.GetRight()) + grow_[2], mm(cb_.GetBottom()) + grow_[3])
+        if opt_.get("strip"):
+            gb_ = (mm(cb_.GetRight()),) + gb_[1:]
         for n_ in pads_by_net:
             if n_.split("/")[-1] in also_:
                 N_EXEMPT.setdefault(ncode(n_), set()).add(q_ + 1)
