@@ -140,7 +140,7 @@ for ref, (u, at) in sorted(T.LATE_MOVE.items()):
                     fails.append(f"{ref}: its label {d.GetText()} lies in the courtyard of {o2.GetReference()}")
                 if any(gap(tb, bb(p.GetBoundingBox())) < 0 for p in o2.Pads()):
                     fails.append(f"{ref}: its label {d.GetText()} lies on a pad of {o2.GetReference()}")
-        elif o is not f and any(gap(tb, p) < 0 for p in pads) and any(d.HitTest(pcbnew.VECTOR2I(MM((p[0] + p[2]) / 2 + sx * (p[2] - p[0]) / 2), MM((p[1] + p[3]) / 2 + sy * (p[3] - p[1]) / 2)))
+        elif o is not f and any(gap(tb, p) < 0 for p in pads) and any(d.HitTest(pcbnew.VECTOR2I(MM((p[0] + p[2]) / 2 + sx * (p[2] - p[0]) / 2), MM((p[1] + p[3]) / 2 + sy * (p[3] - p[1]) / 2)), 0)
                                                                        for p in pads for sx in (-0.7, 0, 0.7) for sy in (-0.7, 0, 0.7)):
             fails.append(f"{ref}: silk of {o.GetReference() if o else 'the board'} lies on its pad")
     kd.sort()

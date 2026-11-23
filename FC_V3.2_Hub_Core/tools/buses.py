@@ -18,8 +18,10 @@ line with overshoot. Worst crosstalk by the reviewer's field solve, both ends op
 SCK, 71 mV on RF1_IO0 from MOSI.
 CRYSTAL KEEP-OUT WAIVER (same review, F2): drawn (late) copper is not checked against the router's rule of no via
 within 1.0 mm of a crystal's courtyard, nor the stage 6 plan's "no track on L3 under a crystal". Recorded as built at
-ed20b53: the SPI0_MOSI via at (147.9, 163.35) has its land 0.18 mm from Y2's courtyard (HSE); SPI0_MISO runs 3.3 mm
-on L3 under Y2 and 1.2 mm under its load capacitor C90. L2 and L4 are solid between; the nearest new barrel to the
+ed20b53: the SPI0_MOSI via at (147.9, 163.35) has its land 0.25 mm from Y2's courtyard outline (HSE), by the measure of crystal_keepout_check.py (0.18 mm to the
+courtyard's bounding box, which KiCad draws 0.05 mm larger per side: review A3, G4); SPI0_MISO's centre line runs
+3.01 mm on L3 inside Y2's courtyard and 0.91 mm inside that of its load capacitor C90. L2 is solid between L3 and
+the crystal; the nearest new barrel to the
 HSE_IN side is about 1.4 mm from C89's courtyard. Accepted on those grounds; the free via site at (147.3, 160.75)
 beside Y2 is not to be used without a new entry here.
 BOOT0 is routed as a bus of one net. FC_RESET is not: the stage joins it whole, but on 104 mm of top-layer track.
@@ -62,7 +64,7 @@ PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper 
 CLOCK_PARALLEL_MAX = 5.0  # mm a clock may run beside a data line of another bus
 # Late copper inside the crystals' keep-out (crystal_keepout_check.py): (net, part, kind) -> (bound, reason). kind "via" and
 # "F.Cu": the smallest distance to the part's courtyard the board may show, mm; "L3": the longest run under it, mm.
-_SPI0_XTAL = "SPI0 crosses the BM trunk beside the HSE crystal (recipes.spi0_bus, stage 6 review A2, F2): both ground planes lie between L3 and the crystal"
+_SPI0_XTAL = "SPI0 crosses the BM trunk beside the HSE crystal (recipes.spi0_bus, stage 6 review A2, F2): the L2 ground plane lies between L3 and the crystal"
 CRYSTAL_WAIVER = {
     ("SPI0_MOSI", "Y2", "via"): (0.24, _SPI0_XTAL + "; the via site (147.9, 163.35)"),
     ("SPI0_MISO", "Y2", "via"): (0.75, _SPI0_XTAL + "; the via site (147.3, 162.05)"),

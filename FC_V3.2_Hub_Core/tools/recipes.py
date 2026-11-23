@@ -909,9 +909,12 @@ def rtc_int(u):
     its escape via to a via beside R5: north-west under the package between the vias of the supply pins, north under
     the west pad row, west through the gap north of PAYLOAD_BATT's end at (150.3, 152.0) as the southmost line there,
     south between that trunk and the ground vias at x 148.5, then south-west and west along y 160.975. It takes the
-    place against PAYLOAD_BATT, so every other line through the gap passes north and west of it, and it uses none of
-    the via sites between BM and PAYLOAD_BATT. No via stands near the crystals; B.Cu passes under the LSE load
-    capacitors with both ground planes between. Vias pad to pad: 2 (buses.py: 4). A slow line: the RV-3032 pulls it
+    place against PAYLOAD_BATT, so every other line through the gap passes north and west of it, and it lays no via between
+    BM and PAYLOAD_BATT, though its diagonal covers the via site at (146.0 to 146.7, 156.7 to 157.6) and half of the
+    one at (146.0, 158.4) (review A3, R2). It runs beside PAYLOAD_BATT for 6.2 mm within 0.30 mm (least gap 0.205 mm).
+    No via stands near the crystals; B.Cu passes 1.29 mm under the LSE load capacitor C91 (not C92; Y3's courtyard is
+    0.51 mm away) with both ground planes and the L5 pour between. Its 24 mm run on y 160.975 leaves 9 north-south
+    B.Cu lanes across y 161 west of the wall, where there were 51. Vias pad to pad: 2 (buses.py: 4). A slow line: the RV-3032 pulls it
     low on an alarm and holds it until the flag is cleared."""
     return [
         ("trk", f"{u}.36", [(-1, 4.375), (-1, 2.625), (-8.45, -4.825), (-8.45, -6.2)], 0.15, "B"),
