@@ -4,8 +4,8 @@ KiCad python: route_recipes.py <board.kicad_pcb> [--late]
 --late lays the copper a tile names copper_late= and nothing else: buses drawn across the trunks of the pack, output
 and feed stages, laid once those stand (route.sh, before the first signal stage). Nothing is removed, and an item
 that is on the board already is not laid again.
---late also moves the test points of tiles.LATE_MOVE to the pin they probe (a courtyard that then overlaps another
-part's is a drawing error).
+--late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
+table gives an orientation (a courtyard that then overlaps another part's is a drawing error).
 Each item is in the frame of the part its pad names, so it lands wherever the tile placer put and turned that part.
 Tracks and vias are locked; zones are named recipe:<tile>. Rerunning replaces them (anything locked or named
 recipe:* is removed first). Every polyline is checked to be H, V or 45 degrees, and every track is checked to
@@ -44,11 +44,14 @@ def court(f):
 
 
 n_moved = 0
-for ref, (u, at) in (T.LATE_MOVE if LATE else {}).items():
+for ref in (T.LATE_MOVE if LATE else {}):
+    u, at, turn = T.late_pose(ref)
     f, a = fps[ref], fps[u]
     x, y = rot(at[0], at[1], int(round(a.GetOrientationDegrees())) % 360)
     to = pcbnew.VECTOR2I(MM(round(mm(a.GetPosition().x) + x, 4)), MM(round(mm(a.GetPosition().y) + y, 4)))
-    if f.GetPosition() != to:
+    deg = f.GetOrientationDegrees() if turn is None else (a.GetOrientationDegrees() + turn) % 360
+    if f.GetPosition() != to or abs((f.GetOrientationDegrees() - deg + 180) % 360 - 180) > 1e-6:
+        f.SetOrientationDegrees(deg)
         f.SetPosition(to)
         n_moved += 1
     c = court(f)

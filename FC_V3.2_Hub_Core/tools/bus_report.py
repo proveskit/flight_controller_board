@@ -8,8 +8,8 @@ another net (copper closer than PARALLEL_GAP, within 25 degrees of parallel, on 
 an upper bound of its longest single run) and which net that is most, the length that does not lie over solid ground
 (F.Cu over L2, L3 between L2 and L4; the net's own via antipads left out), and for B.Cu the L5 pours under it.
 Per bus: the spread of routed length among its data lines, and the length the clock runs beside a net of another bus.
-Differential pairs (buses.PAIRS): per line the length, the part that runs coupled at the pair's gap, the longest run
-made alone, the vias; the skew between the two lines. A pair in buses.PAIR_OPEN is listed while it is not whole.
+Differential pairs (buses.PAIRS): per line the length, the part that runs coupled at the pair's gap, the most copper
+it has alone at one place (branches included), the vias; the skew between the two lines. A pair in buses.PAIR_OPEN is listed while it is not whole.
 --check exits 1 when a bus net is not whole (the nets of buses.LEFT_OPEN excepted: they are listed with the reason),
 holds more vias on a pad-to-pad path than its bus allows (or than buses.VIA_WAIVER allows that net: each waiver is
 printed with its reason, and one that is no longer needed fails too), or a clock runs beside another bus's net for
@@ -147,16 +147,34 @@ def measure(n):
 
 
 def pair_measure(na, nb, gap, tol):
-    """Two nets as a pair: per net the length, and what of it runs coupled (on the other net's layer, parallel to
-    it, edge to edge within gap + tol), the gaps met on the coupled part, and the longest run made alone."""
+    """Two nets as a pair: per net the length, what of it runs coupled (on the other net's layer, parallel to it,
+    edge to edge within gap + tol), the gaps met on the coupled part, and the most copper it has alone at one place:
+    the uncoupled pieces that touch (end to end, in a via's land or on a pad) are one place, branches included."""
     out = {}
     for n, o_ in ((na, nb), (nb, na)):
-        tot = cpl = run = alone = 0.0
-        gaps = []
+        tot = cpl = 0.0
+        gaps, pieces, at = [], [], {}      # pieces: uncoupled length each; at: junction -> pieces that end there
+        up = {}
+
+        def find(i):
+            while up.get(i, i) != i:
+                i = up[i]
+            return i
+
+        def junction(q, L):
+            for i, v in enumerate(vias.get(n, ())):
+                if math.dist(q, v[:2]) < v[2]:
+                    return ("via", i)
+            for p in pads.get(n, ()):
+                if p.IsOnLayer(L) and p.HitTest(pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))):
+                    return ("pad", p.m_Uuid.AsString())
+            return ("end", L, round(q[0], 3), round(q[1], 3))
+
         for _, a, e, hw, L in segs.get(n, ()):
             ln = math.dist(a, e)
             tot += ln
             k = max(1, int(round(ln / STEP)))
+            cur = None
             for s in range(k):
                 q = (a[0] + (e[0] - a[0]) * (s + 0.5) / k, a[1] + (e[1] - a[1]) * (s + 0.5) / k)
                 g = min((pdist(q, o[1], o[2]) - o[3] - hw for o in segs.get(o_, ()) if o[4] == L and
@@ -164,11 +182,23 @@ def pair_measure(na, nb, gap, tol):
                 if g <= gap + tol + 1e-6:
                     cpl += ln / k
                     gaps.append(g)
-                    run = 0.0
-                else:
-                    run += ln / k
-                    alone = max(alone, run)
-        out[n] = dict(length=tot, coupled=cpl, gap=(min(gaps), max(gaps)) if gaps else None, alone=alone)
+                    cur = None
+                    continue
+                if cur is None:
+                    cur = len(pieces)
+                    pieces.append(0.0)
+                    if s == 0:
+                        at.setdefault(junction(a, L), []).append(cur)
+                pieces[cur] += ln / k
+                if s == k - 1:
+                    at.setdefault(junction(e, L), []).append(cur)
+        for group in at.values():
+            for i in group[1:]:
+                up[find(i)] = find(group[0])
+        place = {}
+        for i, x in enumerate(pieces):
+            place[find(i)] = place.get(find(i), 0.0) + x
+        out[n] = dict(length=tot, coupled=cpl, gap=(min(gaps), max(gaps)) if gaps else None, alone=max(place.values(), default=0.0))
     return out
 
 
@@ -213,14 +243,26 @@ for name, v in PAIRS.items():
         continue
     pm = pair_measure(na, nb, v["gap"], v["tol"])
     rows = {n: measure(n) for n in (na, nb)}
+    left = v.get("open_pads", {})
+    for n in (na, nb):      # whole without the pads the pair leaves open; one of those that is joined is a branch
+        name_of = {p.m_Uuid.AsString(): f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}" for p in pads[n]}
+        seed = next(p for p in pads[n] if name_of[p.m_Uuid.AsString()] not in left)
+        on = {o.m_Uuid.AsString() for o in conn.GetConnectedItems(seed) if o.GetClass() == "PAD"} | {seed.m_Uuid.AsString()}
+        rows[n]["whole"] = all(u in on for u, r in name_of.items() if r not in left)
+        rows[n]["branch"] = sorted(r for u, r in name_of.items() if r in left and u in on)
     whole = all(r["whole"] for r in rows.values())
     skew = abs(pm[na]["length"] - pm[nb]["length"])
     print(f"pair {name}: {'whole' if whole else 'OPEN'}, skew {skew:.2f} mm (limit {v['skew']}), gap {v['gap']} mm")
     for n in (na, nb):
         m, r = pm[n], rows[n]
         print(f"  {n}: {m['length']:.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0) + f"), coupled {m['coupled']:.1f} mm"
-              + (f" at {m['gap'][0]:.3f} to {m['gap'][1]:.3f} mm" if m["gap"] else "") + f", alone {m['length'] - m['coupled']:.1f} mm (longest run {m['alone']:.1f}), "
+              + (f" at {m['gap'][0]:.3f} to {m['gap'][1]:.3f} mm" if m["gap"] else "") + f", alone {m['length'] - m['coupled']:.1f} mm (most at one place {m['alone']:.1f}), "
               f"{r['path']} vias pad to pad ({r['vias']} on the net), not over solid ground {r['off_ground']:.1f} mm")
+    for r, why in sorted(left.items()):
+        print(f"    pad left open: {r}: {why}")
+    for n in (na, nb):
+        for r in rows[n]["branch"]:
+            bad.append(f"pair {name}: {r} is joined to {n}: a branch off the pair; its open_pads entry no longer holds")
     if not whole and name in PAIR_OPEN:
         print(f"    left open: {PAIR_OPEN[name]}")
         continue
@@ -236,7 +278,7 @@ for name, v in PAIRS.items():
         if rows[n]["path"] > v["vias"]:
             bad.append(f"pair {name}: {n} holds {rows[n]['path']} vias pad to pad, over {v['vias']}")
         if pm[n]["alone"] > v["alone"] + 1e-6:
-            bad.append(f"pair {name}: {n} runs {pm[n]['alone']:.1f} mm away from the other line at one place, over {v['alone']}")
+            bad.append(f"pair {name}: {n} has {pm[n]['alone']:.1f} mm away from the other line at one place, over {v['alone']}")
         if pm[n]["gap"] and pm[n]["gap"][0] < v["gap"] - v["tol"] - 1e-6:
             bad.append(f"pair {name}: {n} comes within {pm[n]['gap'][0]:.3f} mm of the other line, under {v['gap']}")
 for l in bad:

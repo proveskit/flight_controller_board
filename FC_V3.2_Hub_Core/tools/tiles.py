@@ -87,7 +87,7 @@ TILES = [
                                  c_1011="C71", c_vbat="C2", c_nrst="C94", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
                                  c_usb="C78", c_75="C74", c_100="C76", c_100b="C75", far=R.psram_landing("U5")),
                  [("R1", "U18.14", {})],
-                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18") + R.radio_control("U18") + R.rtc_int("U18"),
+                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18") + R.radio_control("U18") + R.rtc_int("U18") + R.usb_pair_run("U18"),
                  source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
@@ -259,7 +259,7 @@ TILES = [
                 ("R26", "J12.A5", dict(w=5, rule="separate 5.1k Rd on CC1 and CC2 at the receptacle (Type-C spec text)")),
                 ("R27", "J12.B5", dict(w=5, rule="Rd at the receptacle")),
                 ("R8", "U36.6", dict(rule="series resistors after the ESD array on the pair, no stubs")), ("R7", "U36.4", {}),
-                ("D15", "J12.A4", dict(w=2, rule="VBUS diode at the receptacle"))], rest=[]),
+                ("D15", "J12.A4", dict(w=2, rule="VBUS diode at the receptacle"))], rest=[], copper_late=R.usb_connector("J12")),
     dict(name="ui", subsystem="Buttons + LEDs", anchor="SW2",
          source=[("-", "no manufacturer layout")],
          steps=[("SW1", "SW2.B", dict(w=0.5)), ("D1", "SW1.B", dict(w=0.2)), ("R4", "D1.1", {}), ("D2", "D1.1", dict(w=0.2)),
@@ -325,7 +325,21 @@ FIXED = {"J40", "J41", "J42", "J43", "J1", "J2", "J6", "J9", "J11", "J13", "J21"
 # from the start re-routed VSOLAR, DEPLOY1 and F1_PWR at the charger and left two ground drops of J41 open). TP8
 # (RF1_IO0, the LR1121's BUSY) stands between the keep columns of R110 and MOSI, 3.4 mm south of the module's pin 14
 # and 2 mm outside the module: its branch is 1.6 mm (recipes.radio_control), not 50 mm through the charger.
-LATE_MOVE = {"TP8": ("U13", (-1.965, -13.22))}
+# A third field turns the part: its orientation relative to the anchor part's, degrees. R7 (USB_DM / USB_D-) leaves the
+# place the tile placer gave it east of U36, 6.9 mm from R8, for the row south of U36: its pad 1 is 2.7 mm from R8's
+# and its pad 2 1.8 mm of track from U36's pin 3, so neither line of the USB pair runs more than 4 mm alone at the
+# resistors (buses.PAIRS). Directly under R8 its pad 2 would be 4 mm from pin 3. As a tile member beside R8 it moved
+# 74 other parts (stage 6, trial pB2).
+LATE_MOVE = {
+    "TP8": ("U13", (-1.965, -13.22)),
+    "R7": ("U36", (-3.205, -0.3), -90),
+}
+
+
+def late_pose(ref):
+    """(anchor part, offset in its frame at rotation 0, orientation relative to the anchor or None: as placed)."""
+    u, at, *turn = LATE_MOVE[ref]
+    return u, at, (turn[0] if turn else None)
 
 # Parts a person plugs, inserts or pulls by hand after assembly. ring: clear mm around the part's outline, so a
 # plug, a latch, a shunt or fingers fit. mouth: the side the plug or cell goes in, as a unit vector in the

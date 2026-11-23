@@ -152,9 +152,9 @@ for k in R.USB_PAIR:
     net = u.FindPadByNumber(str(k)).GetNetname()
     pair[short(net)] = sum(mm(t.GetLength()) for t in b.GetTracks() if t.GetNetname() == net and t.GetClass() != "PCB_VIA" and t.IsLocked()) + 0.7
 (n1, l1), (n2, l2) = sorted(pair.items())
-print(f"USB pair: {n1} {l1:.2f} mm, {n2} {l2:.2f} mm from the pad to the end of the drawn pair, {abs(l1 - l2):.2f} mm apart (limit {R.USB_PAIR_MAX:.1f})")
+print(f"USB pair: {n1} {l1:.2f} mm, {n2} {l2:.2f} mm pad to pad, {abs(l1 - l2):.2f} mm apart (limit {R.USB_PAIR_MAX:.1f})")
 if abs(l1 - l2) > R.USB_PAIR_MAX + 1e-9:
-    fails.append(f"USB pair: {n1} and {n2} differ by {abs(l1 - l2):.2f} mm at the package, over {R.USB_PAIR_MAX:.1f} mm")
+    fails.append(f"USB pair: {n1} and {n2} differ by {abs(l1 - l2):.2f} mm pad to pad, over {R.USB_PAIR_MAX:.1f} mm")
 print(f"fan-out: {len(rows)} escape vias on {len({r_[0] for r_ in rows})} pins ({sum(1 for r_ in rows if r_[9] == 'drawn')} of MCU_FAN), "
       f"{len(thin)} plane webs under {WEB_LIST} mm (listed above, smallest {min(thin.values(), default=WEB_LIST):.3f} mm); {len(fails)} failures")
 for f_ in fails:

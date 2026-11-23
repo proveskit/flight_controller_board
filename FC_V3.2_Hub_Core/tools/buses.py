@@ -53,11 +53,26 @@ LEFT_OPEN = {}
 # Differential pairs: the two nets, the gap their copper keeps where they run as a pair (edge to edge, with the
 # tolerance bus_report.py allows), the most they may differ in length pad to pad, the longest run one line may make
 # away from the other at one place (the split to two parts that do not stand side by side is such a run), and the
-# vias one line may hold pad to pad: the drawn escape at the MCU and two more (stage 6 plan: at most 2 per line, both
-# lines change layer together). bus_report.py measures them; a pair named in PAIR_OPEN is listed with its reason
-# while it is not whole and fails once it is whole and out of rule.
-PAIRS = {"USB": dict(nets=("USB_DM", "USB_DP"), gap=0.2, tol=0.03, skew=1.0, alone=2.0, vias=3)}
-PAIR_OPEN = {"USB": "the pair is drawn from the MCU to the end of its escape only (recipes.mcu_usb_pair): the run to R7 / R8 is not laid yet"}
+# vias one line may hold pad to pad. bus_report.py measures them and fails on a breach; a pair named in PAIR_OPEN is
+# listed with its reason while it is not whole and fails once it is whole and out of rule.
+# USB: alone 4.0 and skew 2.0 (owner's layout decision, relayed 2026-11-23 20:18Z; the stage 6 plan first said 2.0
+# and 1.0). Reason: the STM32U575's USB is full speed only, 12 Mbit/s with edges of 4 to 20 ns (DS13737 Rev 10: 3.47
+# p88-89 "USB on-the-go full-speed (OTG_FS)", "On-chip full-speed PHY"; features p1 "1 USB OTG 2.0 full-speed
+# controller"; Table 150 p303-304; the data sheet names no high-speed PHY). 4 mm is 28 ps and 2 mm of skew 14 ps on
+# this board, against a 83 ns bit. The locked escape at pins 70 / 71 runs about 3.4 mm alone (recipes.mcu_usb_pair)
+# and is not redrawn. The rest of the rule stands: over solid L2 / L4 ground, no stub, the series resistors and the
+# ESD array in the line, both lines change layer together.
+# USB: MCU to R7 / R8, the escape via and one more per line (limit 3). USB_CONN: R7 / R8 through U36 to the
+# receptacle J12, 2 vias per line. open_pads: pads of the pair's nets that stay unjoined, with the reason; the pair
+# is whole without them, and fails once one of them is joined (the entry is then to be removed and the branch
+# measured).
+_J16_USB = ("J16's pins 3 and 4 are on USB_D+ / USB_D- in the schematic: joining them is a branch of about 25 mm off the pair at "
+            "U36, against the no-stub rule; left open until the owner decides (a tee, a jumper pair, or no USB at J16)")
+PAIRS = {
+    "USB": dict(nets=("USB_DM", "USB_DP"), gap=0.2, tol=0.03, skew=2.0, alone=4.0, vias=3),
+    "USB_CONN": dict(nets=("USB_D-", "USB_D+"), gap=0.2, tol=0.03, skew=2.0, alone=4.0, vias=2, open_pads={"J16.3": _J16_USB, "J16.4": _J16_USB}),
+}
+PAIR_OPEN = {}
 FAN = "U18"      # the part the buses fan out from: its pin order sets the routing order (maze_route.n_river)
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
 PARALLEL_GAP = 0.3       # two tracks run "beside" each other when their copper is closer than this

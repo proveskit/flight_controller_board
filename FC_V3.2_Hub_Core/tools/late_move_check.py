@@ -4,7 +4,7 @@ KiCad python: late_move_check.py <routed board.kicad_pcb>
 route_recipes.py --late moves these parts once the power stages are routed, so the gates that run at placement time
 (the placer's own boxes, the tile rules, the access check, the silk pass) saw them in their strip. This is the same
 ground on the board as it ends, per moved part:
-  place      the part is where the table says (the anchor's pose and the offset), to 1 um;
+  place      the part is where the table says (the anchor's pose and the offset), to 1 um, and turned as it says;
   edge       its box (courtyard and pads, as the placer sees a part) is EDGE mm or more inside Edge.Cuts;
   courtyard  its courtyard overlaps no courtyard on its side, and no through-hole pad of a part on the other side;
   keep       its pads, grown by the copper clearance, enter no keep box of any tile (recipes.py: the room reference
@@ -80,8 +80,11 @@ for t in T.TILES:
         KEEPS.append((t["name"], (ox + l, oy + tp, ox + r, oy + bt)))
 LABELS = {**T.SILK_LABELS, **T.SILK_LABELS_IF_ROOM}
 fails = []
-for ref, (u, at) in sorted(T.LATE_MOVE.items()):
+for ref in sorted(T.LATE_MOVE):
+    u, at, turn = T.late_pose(ref)
     f, a = fps[ref], fps[u]
+    if turn is not None and abs((f.GetOrientationDegrees() - a.GetOrientationDegrees() - turn + 180) % 360 - 180) > 0.01:
+        fails.append(f"{ref}: turned {f.GetOrientationDegrees():.1f} degrees, the table says {(a.GetOrientationDegrees() + turn) % 360:.1f} ({u} and {turn})")
     x, y = rot(at[0], at[1], int(round(a.GetOrientationDegrees())) % 360)
     want = (round(mm(a.GetPosition().x) + x, 4), round(mm(a.GetPosition().y) + y, 4))
     got = (mm(f.GetPosition().x), mm(f.GetPosition().y))
@@ -145,7 +148,7 @@ for ref, (u, at) in sorted(T.LATE_MOVE.items()):
             fails.append(f"{ref}: silk of {o.GetReference() if o else 'the board'} lies on its pad")
     kd.sort()
     kc.sort()
-    print(f"late move {ref}: at ({got[0]:.3f}, {got[1]:.3f}) beside {u}; nearest courtyard {near[1]} {near[0]:.3f} mm; pads to the nearest keep box "
+    print(f"late move {ref}: at ({got[0]:.3f}, {got[1]:.3f}), {f.GetOrientationDegrees():.0f} degrees, beside {u}; nearest courtyard {near[1]} {near[0]:.3f} mm; pads to the nearest keep box "
           f"({kd[0][1]}) {kd[0][0] + CLEAR:.3f} mm, courtyard to it {kc[0][0]:.3f} mm; RF feed {fd[0]:.1f} mm; labels of its own on silk {own}")
 for line in fails:
     print("FAIL late move", line)

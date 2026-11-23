@@ -12,7 +12,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   ABI           a field added to maze_rs_glue.Search, another ABI number, a field added to maze_route._Grid
   source hash   a .rs file added below src/
   DRC           a track put 0.1 mm from a pad of another net
-  late moves    a part that is not where tiles.LATE_MOVE says; a target that overlaps a courtyard
+  late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard
   crystals      a late via inside a crystal's keep-out without a waiver
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
@@ -192,13 +192,17 @@ def main():
     lm = "late_move_check.py"
     rc, out, err = run([py, os.path.join(sound, lm), os.path.join(work, "routed.kicad_pcb")])
     case("late move: the routed board passes", rc == 0 and ", 0 failures" in out, out + err)
-    d = tools(work, "late_court", [("tiles.py", 'LATE_MOVE = {"TP8": ("U13", (-1.965, -13.22))}', 'LATE_MOVE = {"TP8": ("U13", (-0.9, -13.22))}')])
+    d = tools(work, "late_court", [("tiles.py", '"TP8": ("U13", (-1.965, -13.22)),', '"TP8": ("U13", (-0.9, -13.22)),')])
     rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
     case("late move: a part that is not where the table says fails", rc == 1 and "tiles.LATE_MOVE says" in out, out + err)
     moved = copy_board(routed, os.path.join(work, "late_court.kicad_pcb"))
     run([py, os.path.join(d, "route_recipes.py"), moved, "--late"])
     rc, out, err = run([py, os.path.join(d, lm), moved])
     case("late move: a target that overlaps a courtyard fails", rc == 1 and "courtyard overlaps the courtyard of R110" in out and "tiles.LATE_MOVE says" not in out, out + err)
+
+    d = tools(work, "late_turn", [("tiles.py", '"R7": ("U36", (-3.205, -0.3), -90),', '"R7": ("U36", (-3.205, -0.3), 0),')])
+    rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
+    case("late move: a part that is not turned as the table says fails", rc == 1 and "R7: turned" in out and "tiles.LATE_MOVE says (" not in out, out + err)
 
     # crystal keep-out of the late copper: the routed board passes with its waivers; a breach without a waiver fails
     rc, out, err = run([py, os.path.join(sound, "crystal_keepout_check.py"), os.path.join(work, "routed.kicad_pcb")])
