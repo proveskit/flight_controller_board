@@ -17472,7 +17472,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Value" "22"
+		(property "Value" "0R"
 			(at 190.246 37.0332 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -21061,7 +21061,7 @@
 				(justify bottom)
 			)
 		)
-		(property "Value" "22"
+		(property "Value" "0R"
 			(at 190.3476 45.0596 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -24561,6 +24561,17 @@
 			(justify left top)
 		)
 		(uuid "3a998fbd-0ce0-4ca3-97f2-5857692b39cc")
+	)
+	(text "R7 / R8 are 0 ohm: the STM32U575's full-speed\ndriver has its matching impedance inside\n(DS13737 Rev 10, Table 150 note 2, p303-304).\nThe footprints remain so 22 ohm can be fitted\nif ever needed."
+		(exclude_from_sim no)
+		(at 96.52 55.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "45513ef3-78e8-41fc-8974-eb5666457505")
 	)
 	(sheet_instances
 		(path "/"
