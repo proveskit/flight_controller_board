@@ -3,7 +3,9 @@
 # that read copper. Stages run in the order given (default: power). The full build is
 #   power mcu radio sensors outputs feeds drops mcubus
 # (tile stages, the locked net stages pack / outputs / feeds, then the bulk-signal stages of stage 6: drops = GND and
-# plane-net drops and the RTC backup link, mcubus = the buses at the MCU, from the escape vias of its drawn fan-out). Exits 1 when a
+# plane-net drops and the RTC backup link, mcubus = the buses at the MCU, from the escape vias of its drawn fan-out;
+# the owner's hand-sketched I2C copper follows mcubus by itself: route_recipes.py --sketch, a no-op without
+# tools/recipes_sketch.py). Exits 1 when a
 # stage leaves a connection it should have made, a net stage lays a connection NARROW or THIN that narrow_gate.py does
 # not list as accepted, a MAZE_RUST=2 stage finds a search that differs, the board has a DRC error beyond the waived
 # ones (drc_gate.py), or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
@@ -31,7 +33,7 @@ sh $T/build_maze_rs.sh > $L/hubcore_build_rs.log 2>&1 || echo "build_maze_rs.sh 
 python3 $T/rs_lib.py check || exit 1
 python3 $T/narrow_gate.py --selftest > $L/hubcore_narrow_selftest.log || { cat $L/hubcore_narrow_selftest.log; exit 1; }
 state=$(python3 $T/route_state.py read $B) || state="?"
-net_copper() { case " $state " in *" ? "*|*" pack "*|*" outputs "*|*" feeds "*|*" late "*|*" drops "*|*" mcubus "*) return 0;; esac; return 1; }
+net_copper() { case " $state " in *" ? "*|*" pack "*|*" outputs "*|*" feeds "*|*" late "*|*" drops "*|*" mcubus "*|*" sketch "*) return 0;; esac; return 1; }
 # entry gate of the bulk-signal stage: the high-current outputs, the battery entry and the solar nets are routed first
 # (1.9-2 A on F.Cu or 1.5 mm and wider, three or more vias at Q38), and VSOLAR has its lanes before signals take L3
 # and the pack and solar current loop is whole (stage 5 review B1)
@@ -39,7 +41,7 @@ BULK_NEEDS="DEPLOY1,DEPLOY2,Heater Output,PAYLOAD_BATT,ARM_RAIL,VBUSP,VSOLAR,VSO
 BULK_NEEDS="$BULK_NEEDS,C11P,C12P,C13P,C14P,BM,VBATT_SENSE,PACK_LS,PROT_MID,INHIB_B,INHIB_MID,INHIB_MID2,SOL_M1,SOL_M2,B-,PACK-,PACK_RAW,Dir_Chrg_In"
 # the pack stage (pack and solar current loop) always goes before outputs, whose copper would stand in its links
 # and the buses drawn across those stages' trunks (tiles copper_late=) are laid before the first signal stage
-STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; if [ "$s" = drops ] || [ "$s" = mcubus ]; then [ -n "$late" ] || echo late; late=1; fi; echo $s; done)
+STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; if [ "$s" = drops ] || [ "$s" = mcubus ]; then [ -n "$late" ] || echo late; late=1; fi; echo $s; [ "$s" = mcubus ] && echo sketch; done)
 for s in $STAGES; do
     if [ "$s" = late ]; then
         $PY $T/route_recipes.py $B --late 2>/dev/null > $L/hubcore_recipes_late.log || rc=1
@@ -47,6 +49,18 @@ for s in $STAGES; do
         # the late pass draws on the board: on record as a stage of its own, so the board's record stays its own
         case " $state " in *" ? "*) ;; *) state="$state late"; python3 $T/route_state.py write $B $state;; esac
         grep -q "^reference copper, late pass: .*; 0 drawing errors$" $L/hubcore_recipes_late.log || { echo "FAIL late reference copper ($L/hubcore_recipes_late.log)"; rc=1; }
+        continue
+    fi
+    if [ "$s" = sketch ]; then
+        # the hand sketch (sketch_import.py -> recipes_sketch.py) was drawn on the board as mcubus leaves it: laid after
+        # every stage that searches, so no earlier copper moves for it, and locked, so a later stage routes round it.
+        # Without a recipe the pass does not touch the board and its record stays as it is
+        $PY $T/route_recipes.py $B --sketch 2>/dev/null > $L/hubcore_recipes_sketch.log || rc=1
+        cat $L/hubcore_recipes_sketch.log
+        if ! grep -q "^sketch pass: nothing to lay" $L/hubcore_recipes_sketch.log; then
+            case " $state " in *" ? "*|*" sketch "*) ;; *) state="$state sketch"; python3 $T/route_state.py write $B $state;; esac
+        fi
+        grep -q "^reference copper, sketch pass: .*; 0 drawing errors$" $L/hubcore_recipes_sketch.log || { echo "FAIL sketch reference copper ($L/hubcore_recipes_sketch.log)"; rc=1; }
         continue
     fi
     if [ "$s" = bulk ] || [ "$s" = drops ] || [ "$s" = mcubus ]; then
