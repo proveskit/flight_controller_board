@@ -779,54 +779,57 @@ def usb_pair_run(u):
     planes, 0.2 mm lines at 0.2 mm: north-east out of the pocket between the vias at x 173.5 and x 175.3, north-west
     along the F5_PWR trunk and north beside it (west of its vertical run, east of the supply vias at x 171.45), then
     north-east past the trunk's end to a place south of the resistors. One via per line there, 1.05 mm apart; on the
-    top layer DP goes 2.5 mm round to R8's pad 1 and DM 0.65 mm to R7's pad 1 (R7 stands where tiles.LATE_MOVE puts it),
-    which takes back most of the 2.0 mm DM is longer by at the package. Vias pad to pad: 2 per line with the escape's.
+    top layer DP goes 2.6 mm round to R8's pad 1 and DM 0.74 mm to R7's pad 1 (R7 stands where tiles.LATE_MOVE puts it),
+    which takes back most of the 2.0 mm DM is longer by at the package. Each line ends on the centre of its pad, so
+    the length across the resistor is the same 1.02 mm for both. Vias pad to pad: 2 per line with the escape's.
     The STM32U575's USB is full speed only (12 Mbit/s; DS13737 Rev 10, 3.47 p88: "On-chip full-speed PHY"), so the
     pair rule is the one of buses.PAIRS: 4 mm alone at an end, 2 mm of skew."""
     return [
         # USB_DM
         ("trk", f"{u}.70", [(10.65, -3.5), (10.8156, -3.5), (12.35, -5.0344), (12.35, -9.4328), (10.25, -11.5328), (10.25, -14.4328), (9.85, -14.8328), (9.85, -36.0672), (12.7328, -38.95), (14.6328, -38.95), (19.35, -43.6672), (19.35, -44.35), (19.35, -44.85), (19.7, -45.2), (19.7, -45.35)], 0.2, "L3"),
-        ("trk", f"{u}.70", [(19.7, -45.35), (20.35, -45.35)], 0.2),
+        ("trk", f"{u}.70", [(19.7, -45.35), (20.44, -45.35)], 0.2),
         ("via", f"{u}.70", (19.7, -45.35)),
         # USB_DP
         ("trk", f"{u}.71", [(10.65, -3.9), (11.95, -5.2), (11.95, -9.2672), (9.85, -11.3672), (9.85, -14.2672), (9.45, -14.6672), (9.45, -36.2328), (12.5672, -39.35), (14.4672, -39.35), (18.95, -43.8328), (18.95, -44.35), (18.95, -44.85), (18.65, -45.15), (18.65, -45.45)], 0.2, "L3"),
-        ("trk", f"{u}.71", [(18.65, -45.45), (17.45, -45.45), (17.2, -45.7), (17.2, -45.85), (17.74, -46.39), (17.74, -46.45)], 0.2),
+        ("trk", f"{u}.71", [(18.65, -45.45), (17.45, -45.45), (17.2, -45.7), (17.2, -46.015), (17.74, -46.555)], 0.2),
         ("via", f"{u}.71", (18.65, -45.45)),
     ]
 
 
 def usb_connector(j):
     """The USB-C receptacle's side (frame of j, the receptacle, at rotation 0; drawn for the placement of U36, R8, R26,
-    R27, SW1 and the late place of R7 on this board, laid late like usb_pair_run).
+    R27, SW1 and the late place of R7 on this board, laid late like usb_pair_run). Every track ends on the centre of
+    its pad, so the pair gate's pad-to-pad lengths are those of the copper.
     USB_D+ / USB_D-: from the resistors' pad 2 on the top layer to the south pins of the ESD array U36 (pin 1 D+, pin 3
     D-); each line goes on through its pad, under the package to the via between the part's two pins of that line and
     to the north pin (pins 6 and 4, the same node inside the part), so the array sits in the line with no branch.
     The north pins cannot take the line onward: pin 6 is closed in by the VBUS track to pin 5, the battery slot BT14.2
     and VBUS on L3. From the two vias on L3 between both ground planes, joined to a pair 0.85 mm on: north, west
-    between the receptacle's shield pads, south-west past its east peg to two vias north of the pad row. The pads of a
-    line are not neighbours (B6, A7, A6, B7 at 0.5 mm): D+ lands on B6 and reaches A6 round the south end of A7, D- lands
-    on A7 and reaches B7 from the same via, round the north end of A6 (1.6 mm branches, as every USB 2.0 Type-C receptacle has).
-    On L3 D+ is the south line and ends at the west via, so the top-layer lines to B6 and A7 do not cross.
+    between the receptacle's shield pads, south-west past its east peg and west along the north of the pad row.
+    Each line has its via on a 0.2 mm step out of the pair (D- north of it, above the gap between A7 and B7; D+ south
+    of it, 1.1 mm further west, above B6), 0.2 mm from the other line. The pads of a line are not neighbours (B6, A7,
+    A6, B7 at 0.5 mm): D- reaches A7 and B7 from its via on two equal tracks, D+ lands on B6 and reaches A6 round the
+    south end of A7 (1.4 mm outside the pads; the difference between the two plug orientations is that loop).
     Vias pad to pad: 2 per line. J16's pins 3 and 4 share these nets and are not joined here (buses.PAIRS).
     CC1 and CC2 to their 5.1 k resistors R26 and R27 on the top layer, north of the pad row and of the pegs.
     USBBOOT from R141 to the button SW1 and between the button's two pads; J16.1 is not joined here."""
     return [
         # USB_D+
-        ("trk", f"U36.1@{j}", [(-4.01, -10), (-5, -10), (-5.4, -9.6)], 0.2),
-        ("trk", f"U36.1@{j}", [(-5.55, -8.555), (-5.55, -8.005)], 0.2),
-        ("trk", f"U36.1@{j}", [(-5.55, -8.005), (-5.55, -7.455)], 0.2),
-        ("trk", f"U36.1@{j}", [(-5.55, -8.005), (-6.4, -7.155), (-6.4, -1.7878), (-5.9172, -1.305), (-2.4828, -1.305), (-1.1828, -2.605), (1, -2.605)], 0.2, "L3"),
-        ("trk", f"U36.1@{j}", [(1, -2.605), (1, -2.805), (0.75, -3.055), (0.75, -3.405)], 0.2),
-        ("trk", f"U36.1@{j}", [(0.75, -4.705), (0.75, -4.905), (0.55, -5.105), (-0.05, -5.105), (-0.25, -4.905), (-0.25, -4.705)], 0.2),
-        ("via", f"U36.1@{j}", (-5.55, -8.005)), ("via", f"U36.1@{j}", (1, -2.605)),
+        ("trk", f"U36.1@{j}", [(-4.01, -10), (-4.6875, -10), (-5.55, -9.1375)], 0.2),
+        ("trk", f"U36.1@{j}", [(-5.55, -9.1375), (-5.55, -8.005)], 0.2),
+        ("trk", f"U36.1@{j}", [(-5.55, -8.005), (-5.55, -6.8625)], 0.2),
+        ("trk", f"U36.1@{j}", [(-5.55, -8.005), (-6.4, -7.155), (-6.4, -1.7878), (-5.9172, -1.305), (-2.4828, -1.305), (-1.1828, -2.605), (0.55, -2.605), (0.75, -2.805), (0.85, -2.805)], 0.2, "L3"),
+        ("trk", f"U36.1@{j}", [(0.85, -2.805), (0.75, -2.905), (0.75, -4.045)], 0.2),
+        ("trk", f"U36.1@{j}", [(0.75, -4.045), (0.75, -4.855), (0.52, -5.085), (-0.02, -5.085), (-0.25, -4.855), (-0.25, -4.045)], 0.2),
+        ("via", f"U36.1@{j}", (-5.55, -8.005)), ("via", f"U36.1@{j}", (0.85, -2.805)),
         # USB_D-
-        ("trk", f"U36.3@{j}", [(-6.71, -11.205), (-7.45, -10.465), (-7.45, -9.705)], 0.2),
-        ("trk", f"U36.3@{j}", [(-7.45, -8.555), (-7.45, -8.005)], 0.2),
-        ("trk", f"U36.3@{j}", [(-7.45, -8.005), (-7.45, -7.455)], 0.2),
-        ("trk", f"U36.3@{j}", [(-7.45, -8.005), (-6.8, -7.355), (-6.8, -1.6222), (-6.0828, -0.905), (-2.3172, -0.905), (-1.0172, -2.205), (-0.15, -2.205), (0.1, -1.955)], 0.2, "L3"),
-        ("trk", f"U36.3@{j}", [(0.1, -1.955), (0.25, -2.105), (0.25, -3.405)], 0.2),
-        ("trk", f"U36.3@{j}", [(0.1, -1.955), (-0.3, -1.955), (-0.75, -2.405), (-0.75, -3.405)], 0.2),
-        ("via", f"U36.3@{j}", (-7.45, -8.005)), ("via", f"U36.3@{j}", (0.1, -1.955)),
+        ("trk", f"U36.3@{j}", [(-6.71, -11.205), (-7.45, -10.465), (-7.45, -9.1375)], 0.2),
+        ("trk", f"U36.3@{j}", [(-7.45, -9.1375), (-7.45, -8.005)], 0.2),
+        ("trk", f"U36.3@{j}", [(-7.45, -8.005), (-7.45, -6.8625)], 0.2),
+        ("trk", f"U36.3@{j}", [(-7.45, -8.005), (-6.8, -7.355), (-6.8, -1.6222), (-6.0828, -0.905), (-2.3172, -0.905), (-1.0172, -2.205), (-0.55, -2.205), (-0.35, -2.005), (-0.25, -2.005)], 0.2, "L3"),
+        ("trk", f"U36.3@{j}", [(-0.25, -2.005), (0.25, -2.505), (0.25, -4.045)], 0.2),
+        ("trk", f"U36.3@{j}", [(-0.25, -2.005), (-0.75, -2.505), (-0.75, -4.045)], 0.2),
+        ("via", f"U36.3@{j}", (-7.45, -8.005)), ("via", f"U36.3@{j}", (-0.25, -2.005)),
         # Net-(J12-CC1)
         ("trk", f"{j}.A5", [(-1.25, -3.405), (-1.25, -2.305), (-1.85, -1.705), (-4.9, -1.705), (-5.455, -2.26), (-5.9, -2.26)], 0.2),
         # Net-(J12-CC2)

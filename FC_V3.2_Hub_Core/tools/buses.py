@@ -58,9 +58,14 @@ LEFT_OPEN = {}
 # listed with its reason while it is not whole and fails once it is whole and out of rule.
 # No stub (stage 6 review A4, U2): every end of a pair net's copper lies in a pad of the net; a track end in no pad,
 # via or track is a stub and fails, and so does a via one track reaches. A tee fails unless its branch is named in
-# branches (pad -> reason): real copper that ends in a pad, measured from that pad back to where it leaves the line,
-# at most branch_max. BRANCH_MAX is the longest such branch on the board at 8cee107 (2.04 mm, the via under J12 to
-# B7) and 0.16 mm more: a branch of 2.2 mm is 31 ps there and back, against edges of 4 ns or slower.
+# branches (pad -> reason): real copper that ends in a pad, measured from that pad's edge back to where it leaves the
+# line, at most branch_max. BRANCH_MAX is the longest such branch on the board at 8cee107 (2.04 mm, the via under J12
+# to B7; 1.52 mm since the trim) and 0.16 mm more: a branch of 2.2 mm is 31 ps there and back, against edges of 4 ns
+# or slower.
+# Copper in a pad: every track of the pair ends on the centre of its pad (the pad-to-pad lengths are then those of the
+# copper). The piece of a track that lies inside a pad of its own net is the pad, not track: the alone measure of
+# PAIRS and a branch's length leave it out, as they did while the tracks stopped at the pads' edges. The chain
+# measure (PAIR_CHAINS) counts it: its lengths run from pad centre to pad centre.
 # The skew is not a figure of one net: it is measured pad to pad over the chain of PAIR_CHAINS.
 # USB: alone 4.0 and skew 2.0 (owner's layout decision, relayed 2026-11-23 20:18Z; the stage 6 plan first said 2.0
 # and 1.0). Reason: the STM32U575's USB is full speed only, 12 Mbit/s with edges of 4 to 20 ns (DS13737 Rev 10: 3.47
@@ -96,6 +101,9 @@ PAIR_OPEN = {}
 # owner has accepted is in PAIR_WAIVER as (chain, kind, which) -> (bound, reason): the gate prints it, fails on a
 # board worse than the bound and on a waiver the board no longer needs. The uncoupled 4.0 per section by the track
 # measure and the vias per section stay gated in PAIRS.
+# After the trim of 2026-11-24 (measured by this gate): overall skew 1.24 mm with the plug on A6 / A7 and 1.57 mm
+# turned over (2.0 gated), MCU to R 0.65, R to J12 1.89 / 0.92 (2.0 gated; the waiver of 2.13 for plug A is gone).
+# Waived with a bound: alone through R7 / R8 and U36 and the 4 vias of the whole chain.
 PAIR_CHAINS = {
     "USB": dict(pairs=("USB", "USB_CONN"), gap=0.2, tol=0.03, skew=2.0, alone=4.0, vias=3,
                 lines={"D+": dict(a=("USB_DP", "U18.71", "R8.1"), b=("USB_D+", "R8.2", "J12.{}6"), mid="U36.1"),
@@ -105,11 +113,10 @@ PAIR_CHAINS = {
 _FS = ("accepted for full speed (layout call relayed 2026-11-23 21:53Z): the port is full speed only (DS13737 Rev 10 section 3.47 p88) and the "
        "rule is conservative by about 10 times at 12 Mbit/s (stage 6 review A4)")
 PAIR_WAIVER = {
-    ("USB", "alone", "D+"): (8.8, "R8, the hop to U36 and U36's pin as one place, 8.62 mm with the pad crossings and the resistor's body; " + _FS),
-    ("USB", "alone", "D-"): (7.0, "R7, the hop to U36 and U36's pin as one place, 6.83 mm with the pad crossings and the resistor's body; " + _FS),
+    ("USB", "alone", "D+"): (8.7, "R8, the hop to U36 and U36's pin as one place, 8.61 mm with the pad crossings and the resistor's body; " + _FS),
+    ("USB", "alone", "D-"): (6.9, "R7, the hop to U36 and U36's pin as one place, 6.83 mm with the pad crossings and the resistor's body; " + _FS),
     ("USB", "vias", "D+"): (4, "2 per section: the escape and one more to R8, 2 from U36 to J12; " + _FS),
     ("USB", "vias", "D-"): (4, "2 per section: the escape and one more to R7, 2 from U36 to J12; " + _FS),
-    ("USB", "skew", "R to J12, plug A"): (2.2, "one section, to the second pad A6 (2.13 mm); the gated figure is the overall one, MCU pad to J12 pad; " + _FS),
 }
 FAN = "U18"      # the part the buses fan out from: its pin order sets the routing order (maze_route.n_river)
 BUS_OF = {n: k for k, v in BUSES.items() for n in v["nets"]}
