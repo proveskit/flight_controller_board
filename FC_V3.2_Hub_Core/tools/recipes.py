@@ -810,9 +810,20 @@ def usb_connector(j):
     of it, 1.1 mm further west, above B6), 0.2 mm from the other line. The pads of a line are not neighbours (B6, A7,
     A6, B7 at 0.5 mm): D- reaches A7 and B7 from its via on two equal tracks, D+ lands on B6 and reaches A6 round the
     south end of A7 (1.4 mm outside the pads; the difference between the two plug orientations is that loop).
-    Vias pad to pad: 2 per line. J16's pins 3 and 4 share these nets and are not joined here (buses.PAIRS).
+    Vias pad to pad: 2 per line.
+    The branch to the debug header J16 (pins 3 D+ and 4 D-; the stub waiver "J16 USB" of buses.PAIRS): the L3 pair
+    runs on west through the two vias, so each line has one tee, at its via. North-west between the west peg and
+    the shield pads, west to two vias 0.8 mm apart east of the +3V3 feed that closes L3 there (x 169.6), then on
+    the top layer over the L2 plane: north-west past J16's east end and west along the north of its pad row, D-
+    the north line. D+ turns into pin 3 at the pad's west flank; D- goes on round it through the gap between the
+    pin columns 1 / 2 and 3 / 4 into pin 4. That way round is 4.9 mm longer, which D+ takes up in two bumps of
+    1.3 mm on the diagonal, to the free side. The gap between the columns 3 / 4 and 5 / 6 stays free: it is pin 5's
+    (SDA_Top) only way out on the top layer; the bottom layer round J16 holds nothing but USBBOOT's line.
     CC1 and CC2 to their 5.1 k resistors R26 and R27 on the top layer, north of the pad row and of the pegs.
-    USBBOOT from R141 to the button SW1 and between the button's two pads; J16.1 is not joined here."""
+    USBBOOT from R141 to the button SW1 and between the button's two pads, and to J16's pin 1: one via between Q12's
+    pin 1 and R141, then on the bottom layer west of U36's vias, north of the battery slot, under the receptacle
+    (0.27 mm from the pair's two vias there), and along the board's north edge, 1.5 mm north of J16's pads, into
+    pin 1 from the north (40 mm; a static strap, low while the button is held)."""
     return [
         # USB_D+
         ("trk", f"U36.1@{j}", [(-4.01, -10), (-4.6875, -10), (-5.55, -9.1375)], 0.2),
@@ -821,7 +832,9 @@ def usb_connector(j):
         ("trk", f"U36.1@{j}", [(-5.55, -8.005), (-6.4, -7.155), (-6.4, -1.7878), (-5.9172, -1.305), (-2.4828, -1.305), (-1.1828, -2.605), (0.55, -2.605), (0.75, -2.805), (0.85, -2.805)], 0.2, "L3"),
         ("trk", f"U36.1@{j}", [(0.85, -2.805), (0.75, -2.905), (0.75, -4.045)], 0.2),
         ("trk", f"U36.1@{j}", [(0.75, -4.045), (0.75, -4.855), (0.52, -5.085), (-0.02, -5.085), (-0.25, -4.855), (-0.25, -4.045)], 0.2),
-        ("via", f"U36.1@{j}", (-5.55, -8.005)), ("via", f"U36.1@{j}", (0.85, -2.805)),
+        ("trk", f"U36.1@{j}", [(0.85, -2.805), (0.95, -2.805), (1.15, -2.605), (1.6328, -2.605), (2.9328, -1.305), (5.9, -1.305), (6.1, -1.505), (6.4, -1.505)], 0.2, "L3"),
+        ("trk", f"U36.1@{j}", [(6.4, -1.505), (6.7828, -1.505), (7.4828, -0.805), (7.7828, -0.805), (8.3828, -1.405), (8.6828, -1.405), (8.8328, -1.255), (8.8328, -0.955), (8.2328, -0.355), (8.2328, -0.055), (8.6328, 0.345), (8.9328, 0.345), (9.5328, -0.255), (9.8328, -0.255), (9.9828, -0.105), (9.9828, 0.195), (9.3828, 0.795), (9.3828, 1.095), (10.5828, 2.295), (19.15, 2.295), (19.4, 2.045), (19.4, 1.595), (18.955, 1.15)], 0.2),
+        ("via", f"U36.1@{j}", (-5.55, -8.005)), ("via", f"U36.1@{j}", (0.85, -2.805)), ("via", f"U36.1@{j}", (6.4, -1.505)),
         # USB_D-
         ("trk", f"U36.3@{j}", [(-6.71, -11.205), (-7.45, -10.465), (-7.45, -9.1375)], 0.2),
         ("trk", f"U36.3@{j}", [(-7.45, -9.1375), (-7.45, -8.005)], 0.2),
@@ -829,7 +842,9 @@ def usb_connector(j):
         ("trk", f"U36.3@{j}", [(-7.45, -8.005), (-6.8, -7.355), (-6.8, -1.6222), (-6.0828, -0.905), (-2.3172, -0.905), (-1.0172, -2.205), (-0.55, -2.205), (-0.35, -2.005), (-0.25, -2.005)], 0.2, "L3"),
         ("trk", f"U36.3@{j}", [(-0.25, -2.005), (0.25, -2.505), (0.25, -4.045)], 0.2),
         ("trk", f"U36.3@{j}", [(-0.25, -2.005), (-0.75, -2.505), (-0.75, -4.045)], 0.2),
-        ("via", f"U36.3@{j}", (-7.45, -8.005)), ("via", f"U36.3@{j}", (-0.25, -2.005)),
+        ("trk", f"U36.3@{j}", [(-0.25, -2.005), (-0.15, -2.005), (0.05, -2.205), (1.4672, -2.205), (2.7672, -0.905), (5.9, -0.905), (6.1, -0.705), (6.4, -0.705)], 0.2, "L3"),
+        ("trk", f"U36.3@{j}", [(6.4, -0.705), (7.0172, -0.705), (10.4172, 2.695), (19.555, 2.695), (19.955, 2.295), (19.955, 0.15), (18.955, -0.85)], 0.2),
+        ("via", f"U36.3@{j}", (-7.45, -8.005)), ("via", f"U36.3@{j}", (-0.25, -2.005)), ("via", f"U36.3@{j}", (6.4, -0.705)),
         # Net-(J12-CC1)
         ("trk", f"{j}.A5", [(-1.25, -3.405), (-1.25, -2.305), (-1.85, -1.705), (-4.9, -1.705), (-5.455, -2.26), (-5.9, -2.26)], 0.2),
         # Net-(J12-CC2)
@@ -837,6 +852,8 @@ def usb_connector(j):
         # USBBOOT
         ("trk", f"SW1.A@{j}", [(-7.25, -12.795), (-8.95, -12.795), (-9.85, -13.695)], 0.2),
         ("trk", f"SW1.A@{j}", [(-9.9, -14.205), (-9.9, -17.755)], 0.2),
+        ("trk", f"SW1.A@{j}", [(20.955, 1.15), (20.955, 3.095), (20.555, 3.495), (8.3, 3.495), (3.1, -1.705), (1, -1.705), (-2.4, -5.105), (-4.7, -5.105), (-5.1, -5.505), (-5.1, -7.605), (-4.9, -7.805), (-4.9, -10.305), (-5.85, -11.255), (-5.85, -12.18), (-6.465, -12.795)], 0.2, "B"),
+        ("via", f"SW1.A@{j}", (-6.465, -12.795)),
     ]
 
 

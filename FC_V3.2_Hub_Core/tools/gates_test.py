@@ -14,6 +14,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   DRC           a track put 0.1 mm from a pad of another net
   late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard
   crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
+  pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
@@ -125,6 +126,31 @@ def crystal_copper(board, out, kind):
         t.SetLayer(pcbnew.In2_Cu)
         t.SetNet(net)
         b.Add(t)
+    b.Save(out)
+    return out
+
+
+def pair_stub(board, out):
+    """The board with a 1.1 mm USB_D+ track on L3 that leaves the middle of the line's longest L3 run square to it, on
+    the side away from USB_D-, and ends on free copper: a stub."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    mm_ = pcbnew.FromMM
+    on = [t for t in b.GetTracks() if t.GetClass() == "PCB_TRACK" and t.GetLayer() == pcbnew.In2_Cu]
+    line = max((t for t in on if t.GetNetname().split("/")[-1] == "USB_D+"), key=lambda t: t.GetLength())
+    a, e = line.GetStart(), line.GetEnd()
+    mid, ln = pcbnew.VECTOR2I((a.x + e.x) // 2, (a.y + e.y) // 2), line.GetLength()
+    for side in (1, -1):
+        end = pcbnew.VECTOR2I(int(mid.x - side * (e.y - a.y) / ln * mm_(1.1)), int(mid.y + side * (e.x - a.x) / ln * mm_(1.1)))
+        if not any(t.HitTest(end, mm_(0.6)) for t in b.GetTracks() if t is not line and (t.GetClass() == "PCB_VIA" or t.GetLayer() == pcbnew.In2_Cu)):
+            break
+    t = pcbnew.PCB_TRACK(b)
+    t.SetStart(mid)
+    t.SetEnd(end)
+    t.SetWidth(mm_(0.2))
+    t.SetLayer(pcbnew.In2_Cu)
+    t.SetNet(line.GetNet())
+    b.Add(t)
     b.Save(out)
     return out
 
@@ -260,6 +286,21 @@ def main():
     rc, out, err = run([py, os.path.join(sound, "crystal_keepout_check.py"), xt])
     case("crystal keep-out: an L3 track of a net with no late copper under Y3 fails",
          rc == 1 and "FAIL crystal keep-out SPI0_SCK at Y3:" in out and "on L3 under its courtyard" in out, out + err)
+
+    # the pair gate (buses.PAIRS): the routed board passes with its named stub waiver; a stub on free copper fails, and so
+    # do the J16 branch once its waiver is gone and a bound under the branch's length
+    br, waiver = "bus_report.py", 'stubs={"J16 USB": dict(pads=("J16.4", "J16.3"), bound=25.5, match=1.0, why=_J16_USB)}'
+    rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("pair: the routed board passes with the stub waiver J16 USB", rc == 0 and ", 0 failures" in out and "stub waiver J16 USB:" in out, out + err)
+    st = pair_stub(os.path.join(work, "routed.kicad_pcb"), copy_board(routed, os.path.join(work, "pair_stub.kicad_pcb")))
+    rc, out, err = run([py, os.path.join(sound, br), st, "--check"])
+    case("pair: a 1.1 mm stub off a line of the pair fails", rc == 1 and "USB_D+ has a track end at" in out and "a stub" in out, out + err)
+    d = tools(work, "pair_nowaiver", [("buses.py", waiver, "stubs={}")])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("pair: the J16 branch without its waiver fails", rc == 1 and out.count("a branch that buses.PAIRS does not name") == 2, out + err)
+    d = tools(work, "pair_bound", [("buses.py", waiver, waiver.replace("bound=25.5", "bound=25.0"))])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("pair: a branch longer than its waiver's bound fails", rc == 1 and out.count("over the bound 25.0 of its waiver") == 2, out + err)
 
     # MAZE_RUST=2
     rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")

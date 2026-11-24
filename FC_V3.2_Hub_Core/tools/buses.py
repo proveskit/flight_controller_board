@@ -75,18 +75,31 @@ LEFT_OPEN = {}
 # and is not redrawn. The rest of the rule stands: over solid L2 / L4 ground, no stub, the series resistors and the
 # ESD array in the line, both lines change layer together.
 # USB: MCU to R7 / R8, the escape via and one more per line (limit 3). USB_CONN: R7 / R8 through U36 to the
-# receptacle J12, 2 vias per line. open_pads: pads of the pair's nets that stay unjoined, with the reason; the pair
-# is whole without them, and fails once one of them is joined (the entry is then to be removed and the branch
-# measured).
-_J16_USB = ("J16's pins 3 and 4 are on USB_D+ / USB_D- in the schematic: joining them is a branch of about 25 mm off the pair at "
-            "U36, against the no-stub rule; left open until the owner decides (a tee, a jumper pair, or no USB at J16)")
+# receptacle J12, 2 vias per line pad to pad (to J16 as well: the tap via is passed on L3). open_pads: pads of the
+# pair's nets that stay unjoined, with the reason; the pair is whole without them, and fails once one of them is
+# joined (none on this board since the J16 branch was drawn).
+# stubs: a NAMED STUB WAIVER, name -> pads (one per line, in the order of nets), bound, match, why. The one branch
+# off each line that ends in the named pad is accepted: each at most bound long (its pad's edge back to the tee),
+# the two within match of each other, and the two tees within via_pair of each other (one tap). The gate prints the
+# measures and fails on a longer branch, a worse match, a second tap place and on a waiver whose pads no branch ends
+# in. Every other stub and tee on the pair still fails.
+# J16 USB (owner's decision relayed 2026-11-23 22:58Z): the debug header's pins 3 / 4 are on USB_D+ / USB_D-. The
+# branch leaves the pair at the two vias north of J12's pad row, where the L3 pair simply runs on west (one tee per
+# line, 1.36 mm apart; the vias at U36 give no pair: the branch lines would lie one on each side of the main pair),
+# 6.3 / 7.4 mm on L3 between both ground planes, two vias 0.8 mm apart, then on the top layer over L2 along the
+# north of J16; D+ carries two 1.3 mm length bumps because D- goes round pin 3 to pin 4. Measured: 25.28 mm D+ and
+# 25.29 mm D- from the tee to the pad's edge (bound 25.5), 0.01 mm apart (limit 1.0).
+_J16_USB = ("the branch to the debug header J16 (pins 3 / 4), tapped at the two vias north of J12's pad row. Accepted for full speed only "
+            "(DS13737 Rev 10 section 3.47 p88): the branch is about 350 ps there and back against a fastest edge of 4 ns (stage 6 review A4). "
+            "Condition of use, on the sheet at J12 and at J16: only one of J12 and J16 may carry a USB cable at a time")
 BRANCH_MAX = 2.2
 _SECOND = "the second pad of the line at the receptacle (the plug turned over): real copper that ends in a pad"
 _ESD = "the second pin of the line at the ESD array U36 (pins 1 / 6 and 3 / 4 are one line through the part): 0.55 mm from the via between the two pins, ends in a pad"
 PAIRS = {
     "USB": dict(nets=("USB_DM", "USB_DP"), gap=0.2, tol=0.03, alone=4.0, vias=3, via_pair=2.5),
-    "USB_CONN": dict(nets=("USB_D-", "USB_D+"), gap=0.2, tol=0.03, alone=4.0, vias=2, via_pair=2.5, open_pads={"J16.3": _J16_USB, "J16.4": _J16_USB},
-                     branches={"J12.A6": _SECOND, "J12.B7": _SECOND, "U36.6": _ESD, "U36.4": _ESD}, branch_max=BRANCH_MAX),
+    "USB_CONN": dict(nets=("USB_D-", "USB_D+"), gap=0.2, tol=0.03, alone=4.0, vias=2, via_pair=2.5,
+                     branches={"J12.A6": _SECOND, "J12.B7": _SECOND, "U36.6": _ESD, "U36.4": _ESD}, branch_max=BRANCH_MAX,
+                     stubs={"J16 USB": dict(pads=("J16.4", "J16.3"), bound=25.5, match=1.0, why=_J16_USB)}),
 }
 PAIR_OPEN = {}
 # A pair as the signal runs it, from the MCU's pad to the connector's pad, across the nets its series parts split it
