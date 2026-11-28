@@ -205,6 +205,21 @@ L5_CELL, L5_LIVE = 0.5, 0.02
 # Tap pads of a stage's own nets that keep a way out like the bare pads of other nets do (n_reserve_escapes), via spot
 # held on every layer: R139.1, the gate resistor of Q4 on VSOLAR, which VSOLAR's own trunk at Q4 closed in.
 N_HOLD = {"outputs": ("R139.1",)}
+# A bare pad whose way out is named, not searched: pad -> (dx, dy, r), the via spot's centre from the pad's centre and
+# the radius held round it on the pad's layer (the via's land and r - 0.3 mm of room for its centre), with the lane
+# from the pad. Every net stage holds it. Q11.1, the gate of the third solar inhibit FET (INH_EN3): the escape a
+# stage searched was the nearest spot on F.Cu, between the gate and the source pad, and the USB pair on L3 shut it
+# later; the two PACK- taps at Q11.2 then closed the pad in (stage 6 review B2). The L3 USB pair (x 171.6) and SDA1
+# on B.Cu take no via between x 171.1 and 172.95, F5_SDA on L3 none west of 170.6: the spot stands north-west of the
+# gate, on the side INH_EN3 leaves for, and the PACK- tap from Q11.2 to Q9.2 goes round it.
+N_SPOT = {"Q11.1": (-0.5, -0.9625, 0.45)}
+# Pads a locked stage keeps this far from, where the board's 0.2 mm is not enough: the same gate (layout call of
+# 2026-11-28: no PACK- copper within 0.3 mm of it; the tap ran 0.237 mm under it).
+N_PAD_KEEP = {"Q11.1": 0.3}
+# Taps a net stage draws before it routes: (net, width, layer index, first pad, the points that follow, each from that
+# pad's centre in mm). The stage finds the pads joined and searches the rest. Q11.2 to Q9.2 on F.Cu: north out of the
+# source pad and east above Q11.1's named spot; its last 1.4 mm on x 171.7 and its end in Q9.2 are the searched tap's.
+N_DRAWN = {"pack": [("PACK-", TAP_W, 0, "Q11.2", ((0.0, -1.4), (0.4, -1.8), (1.4, -1.8), (1.6, -2.0), (1.6, -3.4), (2.05, -3.85)))]}
 # R131.1, BM's filter resistor at the protector, takes one via in its pad: the B- tap laid before BM's closed the pad in
 # once its line moved 0.35 mm, and a held escape did not help (the PACK_LS run on B.Cu then boxed the held spot in).
 # Set before anything is routed, the via is the tap's way down and the rest goes round it.
@@ -616,6 +631,7 @@ for f in FPS:
             if p.IsOnLayer(L):
                 paint(li, c, rect_dist(cx, cy, hw, hh), (cx - hw, cy - hh, cx + hw, cy + hh),
                       extra=max(0.0, lc - 0.2, N_HIZ_CLR - 0.2 if STAGE in N_LOCKED and n.split("/")[-1] in N_HIZ and f.GetReference() in N_HIZ_PARTS else 0.0,
+                                N_PAD_KEEP.get(f"{f.GetReference()}.{p.GetNumber()}", 0.2) - 0.2 if STAGE in N_LOCKED else 0.0,
                                 N_GUARD_CLR - 0.2 if N_SIG and n.split("/")[-1] in N_GUARD_NETS else 0.0),
                       enc=ESC_AREA is not None and f.GetReference() == FAN)
         if n:

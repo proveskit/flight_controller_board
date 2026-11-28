@@ -303,16 +303,9 @@ ESCAPE_NAMED = {
 # wall, what walls it and what would free it). The escape gate prints each as a WALLED-EARLIER line, does not fail the
 # build for it, and fails when the pad's via spot falls under the bound, when any pad not listed here is walled in, or
 # when a listed pad is no longer walled on a board that holds its stage (the list stays true).
+# (Q11.1, INH_EN3, stood here until the PACK- taps at Q11.2 were laid again round a named via spot north-west of the
+# gate: maze_route.N_SPOT, N_DRAWN, N_PAD_KEEP. It passes the escape gate as an ordinary pad.)
 WALLED_EARLIER = {
-    "Q11.1": ("INH_EN3", 0.047, "late",
-              "WALLED, not routable as the copper stands (stage 6 review B2, measured; the earlier entry's 'shown routable' was false). "
-              "Q11's gate pad stands in a closed F.Cu pocket of 1.47 mm2. Its only via site is 0.0473 mm2 (under the 0.05 needed), and the "
-              "part of it where a via land clears the pad itself is 0.0017 mm2, a point. Walls: on F.Cu the PACK- stub at y 130.69 and the "
-              "VSOLAR jog (172.30, 129.31)-(172.99, 130.00), both 0.25 mm tracks; on L3 the USB pair, x 171.1..172.7. Walled before the "
-              "I2C buses: the same on a109488, and the I2C copper did not change it (open before the feeds stage, walled before drops). "
-              "What frees it (computed estimate, not laid): a 0.17 mm shift of the VSOLAR jog or of the PACK- stub; the south-east exit "
-              "is 0.437 mm wide against the 0.60 needed. Or a via in Q11's gate pad. Needs earlier power copper laid again: owner / "
-              "coordinator call, not blocking for the I2C buses"),
 }
 
 # Switch control and fault lines (stage 6 step 5), drawn (recipes_sw.py, laid by route_recipes.py --sw after the I2C

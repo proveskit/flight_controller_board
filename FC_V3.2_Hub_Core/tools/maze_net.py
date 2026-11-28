@@ -1975,6 +1975,21 @@ def n_link_rows():
                     n_commit(c, segs, [], [])
 
 
+def n_drawn():
+    """The stage's drawn taps (N_DRAWN), laid before any search; a point where the track may not stand stops the stage."""
+    for n_, w, li, start, pts in N_DRAWN.get(STAGE, ()):
+        c = next(ncode(k) for k in pads_by_net if k.split("/")[-1] == n_)
+        p = next(p_ for r_, p_ in pads_by_net[name_of[c]] if f"{r_}.{p_.GetNumber()}" == start)
+        x0, y0 = mm(p.GetPosition().x), mm(p.GetPosition().y)
+        line = [(x0, y0)] + [(round(x0 + dx, 4), round(y0 + dy, 4)) for dx, dy in pts]
+        ok = n_okmap(c, w)
+        segs = [(li, a, e, w) for a, e in zip(line, line[1:])]
+        bad = [(a, e) for _, a, e, _ in segs for q in range(41) if not ok(li, K(a[0] + (e[0] - a[0]) * q / 40, a[1] + (e[1] - a[1]) * q / 40))]
+        if bad:
+            sys.exit(f"drawn tap {n_} from {start}: no room at {bad[0]}")
+        n_commit(c, segs, [], [])
+
+
 escapes = [0, [], 0]
 
 
@@ -2021,6 +2036,13 @@ def n_reserve_escapes():
     for other, _, ref, num, p, c, li in sorted(todo, key=lambda t_: t_[:4]):
         n = name_of[c]
         own = not other
+        if other and f"{ref}.{num}" in N_SPOT:      # the named spot: the lane and the room round the via's centre, on the pad's layer
+            dx_, dy_, r_ = N_SPOT[f"{ref}.{num}"]
+            px_, py_ = mm(p.GetPosition().x), mm(p.GetPosition().y)
+            paint_track(li, c, (px_, py_), (px_ + dx_, py_ + dy_), 0.2)
+            paint(li, c, disc_dist(px_ + dx_, py_ + dy_, r_), (px_ + dx_ - r_, py_ + dy_ - r_, px_ + dx_ + r_, py_ + dy_ + r_))
+            escapes[0] += 1
+            continue
         idx = next(i for i, it in enumerate(items[c]) if it[0] == "pad" and it[2] is p)
         ok = n_okmap(c, 0.2)
         got = False
@@ -2082,4 +2104,5 @@ if STAGE in STAGE_NETS:
     n_drops_under_pours()
     n_pours()
     n_link_rows()
+    n_drawn()
     n_reserve_escapes()

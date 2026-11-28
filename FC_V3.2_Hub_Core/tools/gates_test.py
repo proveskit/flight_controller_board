@@ -395,8 +395,8 @@ def main():
     gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
     os.makedirs(os.path.join(work, "esc"), exist_ok=True)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: the routed board has no walled pad but the one listed as walled by earlier copper",
-         rc == 0 and " 0 walled in and not listed, 1 walled in by earlier copper and listed" in out and "    WALLED-EARLIER: Q11.1 [INH_EN3]" in out, out + err)
+    case("escape: the routed board has no walled pad, listed or not",
+         rc == 0 and " 0 walled in and not listed, 0 walled in by earlier copper and listed" in out and "WALLED-EARLIER:" not in out, out + err)
     wp = walled_pad(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "walled.kicad_pcb"))
     rc, out, err = run(gate + [wp, os.path.join(work, "esc")])
     case("escape: a line that walls FACE2_ENABLE in fails", rc == 1 and "FAIL escape: R176.1, U40.2 [FACE2_ENABLE]" in out, out + err)
@@ -404,24 +404,28 @@ def main():
     case("escape: no python with shapely fails the gate", rc == 1 and "the gate did not run" in out, out + err)
     # stage 6 review B: the stricter escape flood (F5), the named entries, the via keep-clear rules (F7, F8)
     rb = os.path.join(work, "routed.kicad_pcb")
-    q11 = '    "Q11.1": ("INH_EN3", 0.047, '
-    d = tools(work, "esc_unnamed", [("buses.py", q11, '    "Q11.0": ("INH_EN3", 0.047, ')])
+    j426 = '    "J42.6": ("F2_SDA", 0.036, '
+    d = tools(work, "esc_unnamed", [("buses.py", j426, '    "J42.0": ("F2_SDA", 0.036, ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
     case("escape: a pad whose largest via spot is under 0.05 mm2 fails without its named entry, and the entry that names no walled pad fails",
-         rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out and "largest via spot 0.047" in out and "the WALLED_EARLIER entry Q11.0 is not needed" in out, out + err)
-    d = tools(work, "esc_bound", [("buses.py", q11, '    "Q11.1": ("INH_EN3", 0.049, ')])
+         rc == 1 and "FAIL escape: J42.6 [F2_SDA]" in out and "largest via spot 0.036" in out and "the ESCAPE_NAMED entry J42.0 is not needed" in out, out + err)
+    d = tools(work, "esc_bound", [("buses.py", j426, '    "J42.6": ("F2_SDA", 0.037, ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
-    case("escape: a pad listed as walled by earlier copper fails once its via spot is under the entry's bound",
-         rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out and "worse than the bound 0.049 of its entry" in out, out + err)
+    case("escape: a listed pad fails once its via spot is under the entry's bound",
+         rc == 1 and "FAIL escape: J42.6 [F2_SDA]" in out and "worse than the bound 0.037 of its entry" in out, out + err)
+    d = tools(work, "esc_q11", [("buses.py", "WALLED_EARLIER = {\n", 'WALLED_EARLIER = {\n    "Q11.1": ("INH_EN3", 0.047, "late", "put back"),\n')])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
+    case("escape: Q11.1 listed again as walled by earlier copper fails, the pad has its via spot",
+         rc == 1 and "the WALLED_EARLIER entry Q11.1 is not needed" in out and "FAIL escape: Q11.1" not in out, out + err)
     # B2-6: an entry is expected only on a board that holds its stage; a board whose stages are not known is held to every entry
     pb = os.path.join(work, "pre.kicad_pcb")
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs"])
     case("escape: a board without the stages of the named entries passes with none of them needed", rc == 0 and "not needed" not in out and out.count(", 0 failures") == 2, out + err)
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c"])
     case("escape: the same board said to hold every stage fails for each entry that is not needed",
-         rc == 1 and all("entry %s is not needed" % k in out for k in ("J42.5", "J42.6", "Q11.1", "('finger', 'GND', 102.3, 146.3)")), out + err)
+         rc == 1 and all("entry %s is not needed" % k in out for k in ("J42.5", "J42.6", "('finger', 'GND', 102.3, 146.3)")), out + err)
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "?"])
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 4, out + err)
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 3, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
