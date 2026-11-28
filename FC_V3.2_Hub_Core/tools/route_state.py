@@ -23,7 +23,7 @@ import board_key
 HERE = os.path.dirname(os.path.abspath(__file__))
 # every stage that lays copper after the locked tile stages: the net stages, the late recipe pass, the signal stages
 # and the hand-sketched copper laid after them
-NET_STAGES = ("pack", "outputs", "feeds", "late", "drops", "mcubus", "sketch")
+NET_STAGES = ("pack", "outputs", "feeds", "late", "drops", "mcubus", "i2c", "sketch")
 EXTS = ("kicad_pcb", "kicad_pro", "kicad_dru")
 
 

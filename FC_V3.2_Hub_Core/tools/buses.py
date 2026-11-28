@@ -159,3 +159,54 @@ CRYSTAL_WAIVER = {
     ("BM", "C89", "L3"): (1.25, "the same BM trunk under the LSE load capacitor"),
     ("BM", "C92", "L3"): (1.31, "the same BM trunk under the LSE load capacitor"),
 }
+# I2C buses (stage 6 step 4), drawn (recipes_i2c.py, laid by route_recipes.py --i2c after the mcubus stage: first the
+# mux U3's fan-out, FAN, in the mux's frame, then the plan, I2C). Rules for this run, a layout call relayed by the
+# project's coordinator session on 2026-11-28 (not the owner's own words; a later hand sketch of his wins), measured by
+# bus_report.py --check:
+# - 0.2 mm lines at 0.2 mm, a hard limit (0.15 only inside the mcu_escape rule area under U18);
+# - SCL and SDA of a bus need NOT run as a pair (the side-by-side length is printed, not gated);
+# - at most I2C_VIAS vias on the copper path between pads of any two parts of a net, drawn vias counted, and no waiver
+#   above it (I2C_VIA_WAIVER must stay empty);
+# - not beside a fast or switching line (I2C_FAST: names that hold one of the first tuple, or are one of the second:
+#   SPI0 SCK, the OSPI lines, switch nodes, VSOLAR, the FIRE lines) closer than I2C_FAST_GAP for more than I2C_FAST_MAX
+#   mm, gated on every I2C net, SDA included;
+# - no I2C copper in the lanes kept for the FIRE lines, the inhibit lines and FC_RESET (I2C_RESERVED: layer or "via",
+#   box in board mm; a via inside any box fails; crossing/PLAN_SUMMARY.md), which are not routed yet;
+# - solid L2 / L4 ground beneath: plane_slot_check.py (no track over a merged-antipad slot);
+# - bus capacitance estimate under I2C_PF_MAX (I2C_PF_MM per mm of routed length, about the figure of a 0.2 mm line
+#   on L3 between both ground planes, plus I2C_PF_PIN per device pin: an estimate, not a field solve); the rise time
+#   printed is 0.8473 x I2C_PULLUP x C (30 % to 70 %), against 300 ns (400 kHz) and 1000 ns (100 kHz).
+# No mux channel swap and no pull-up change in this run.
+I2C_VIAS = 6
+I2C_PAIR_GAP = (0.2, 0.4)
+I2C_FAST = (("FIRE", "ENABLE_Heater", "Heater Output", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "OSPI"), ("SW1", "SW2", "3v3SW", "5vSW"))
+I2C_FAST_GAP = 0.31
+I2C_FAST_MAX = 5.0
+I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX = 0.13, 10, 400
+I2C_PULLUP = 4700.0
+I2C_RESERVED = (
+    ("L3", (140.0, 141.0, 156.0, 144.8), "FIRE_DEPLOY1_A / 1_B / 2_B + ILM_ARM: L3 lanes y 141.2 to 144.6"),
+    ("L3", (153.3, 141.0, 155.6, 152.0), "the door at x 153.4 to 155.5"),
+    ("via", (145.5, 141.8, 153.0, 147.5), "the north pocket's via sites"),
+    ("L3", (112.0, 184.5, 188.0, 185.5), "INH_EN1 / INH_EN2: L3 y 184.7 to 185.3"),
+    ("F", (154.3, 100.4, 171.0, 101.3), "FC_RESET's one F.Cu lane north of USB D- (J16.2 to TP2, review A5)"),
+    ("F", (154.3, 100.4, 155.3, 105.3), "FC_RESET's way from J16.2 west of J16.1 up to that lane"),
+)
+I2C = {
+    "I2C1": dict(nets=("SCL1", "SDA1")),
+    "I2C0": dict(nets=("SCL0", "SDA0")),
+    "BATT": dict(nets=("BATT_SCL", "BATT_SDA")),
+    "F0": dict(nets=("F0_SCL", "F0_SDA")),
+    "F1": dict(nets=("F1_SCL", "F1_SDA")),
+    "F2": dict(nets=("F2_SCL", "F2_SDA")),
+    "F3": dict(nets=("F3_SCL", "F3_SDA")),
+    "F4": dict(nets=("F4_SCL", "F4_SDA")),
+    "F5": dict(nets=("F5_SCL", "F5_SDA")),
+    "TOP": dict(nets=("SCL_Top", "SDA_Top")),
+    "MUX": dict(nets=("~{MUX_RESET}",)),
+}
+# I2C nets that are not whole: net -> why. Listed, not failed; an entry for a net that is whole fails.
+_FAN_ONLY = "only the mux U3's fan-out is laid; the buses are planned together and laid after it"
+I2C_OPEN = {n: _FAN_ONLY for v in I2C.values() for n in v["nets"]}
+# No I2C net may hold more vias between two parts than I2C_VIAS in this run: an entry here fails the gate.
+I2C_VIA_WAIVER = {}

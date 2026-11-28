@@ -21,6 +21,13 @@ its limit or the bound of its buses.PAIR_WAIVER entry.
 holds more vias on a pad-to-pad path than its bus allows (or than buses.VIA_WAIVER allows that net: each waiver is
 printed with its reason, and one that is no longer needed fails too), or a clock runs beside another bus's net for
 more than CLOCK_PARALLEL_MAX. route.sh runs it once the mcubus stage has run.
+I2C buses (buses.I2C): per net the most vias on the copper path between pads of any two parts, the length it runs
+side by side with the other line of its bus (printed only: the lines need not pair in this run), the length it runs
+beside a fast or switching line (buses.I2C_FAST) closer than I2C_FAST_GAP, and an estimate of the net's capacitance
+(routed length times I2C_PF_MM plus I2C_PF_PIN per device pin; resistors and connectors are not device pins) and of
+its rise time with the fitted pull-up. --check fails on a net that is not whole (buses.I2C_OPEN excepted), over
+I2C_VIAS vias (no waiver: an I2C_VIA_WAIVER entry fails), beside a fast line for more than I2C_FAST_MAX, closer to its
+partner than the gap's lower bound, inside a lane kept for later nets (I2C_RESERVED), or over I2C_PF_MAX.
 """
 import math
 import os
@@ -30,6 +37,7 @@ import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
+from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
 mm, MM = pcbnew.ToMM, pcbnew.FromMM
@@ -75,10 +83,11 @@ def over(L, q, net=None):
     return [n for n, ps in fills.get(L, ()) if (net is None or n == net) and ps.Contains(v)]
 
 
-def path_vias(n):
+def path_vias(n, every=False):
     """Vias on the copper path from the net's pad on buses.FAN (its first pad if it has none there) to each other pad
     it reaches: (most, "pad count, pad count"). Pieces touch as they do on the board: a track end on a track of its layer, in a via's
-    land or in a pad of its layer, a via in a pad. Pads the copper does not reach yet are left out."""
+    land or in a pad of its layer, a via in a pad. Pads the copper does not reach yet are left out.
+    every=True: the most over every pair of pads of two parts, and the pair that holds it: (most, "pad to pad")."""
     ps = sorted(pads.get(n, ()), key=lambda p: (p.GetParentFootprint().GetReference() != FAN, p.GetParentFootprint().GetReference(), p.GetNumber()))
     sg, vs = segs.get(n, []), vias.get(n, [])
     nodes = [("pad", p) for p in ps] + [("via", v) for v in vs] + [("seg", s_) for s_ in sg]
@@ -104,20 +113,33 @@ def path_vias(n):
                 hit = False
             if hit:
                 link(i, j)
-    cost, todo = {0: 0}, [0]
-    while todo:      # the copper of a net is a tree or close to one: relax until nothing changes
-        i = todo.pop()
-        for j in adj[i]:
-            c = cost[i] + (nodes[j][0] == "via")
-            if c < cost.get(j, 99):
-                cost[j] = c
-                todo.append(j)
+    def from_pad(root):
+        cost, todo = {root: 0}, [root]
+        while todo:      # the copper of a net is a tree or close to one: relax until nothing changes
+            i = todo.pop()
+            for j in adj[i]:
+                c = cost[i] + (nodes[j][0] == "via")
+                if c < cost.get(j, 99):
+                    cost[j] = c
+                    todo.append(j)
+        return cost
+
+    if every:
+        name = lambda p: f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}"
+        worst = (0, "no two parts joined")
+        for r in range(len(ps)):
+            cost = from_pad(r)
+            for i in range(r + 1, len(ps)):
+                if i in cost and ps[i].GetParentFootprint().GetReference() != ps[r].GetParentFootprint().GetReference() and cost[i] > worst[0]:
+                    worst = (cost[i], f"{name(ps[r])} to {name(ps[i])}")
+        return worst
+    cost = from_pad(0)
     far = [(cost[i], f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}") for i, (k, p) in enumerate(nodes) if k == "pad" and i in cost and i > 0]
     return max((c for c, _ in far), default=0), ", ".join(f"{r} {c}" for c, r in far) or "no other pad reached"
 
 
-def measure(n):
-    """One net: dict of its measures."""
+def measure(n, gap=PARALLEL_GAP):
+    """One net: dict of its measures. gap: copper closer than this counts as beside."""
     out = dict(net=n, length={k: 0.0 for k in LAYER.values()}, vias=len(vias.get(n, ())), beside={}, off_ground=0.0, l5=set(), l5_cross=0)
     out["path"], out["path_to"] = path_vias(n)
     ps = pads.get(n, [])
@@ -132,7 +154,7 @@ def measure(n):
             q = (a[0] + (e[0] - a[0]) * s / k, a[1] + (e[1] - a[1]) * s / k)
             near = set()
             for o in grid.get((L, int(q[0]), int(q[1])), ()):
-                if o[0] != n and pdist(q, o[1], o[2]) - o[3] - hw < PARALLEL_GAP - 1e-6:
+                if o[0] != n and pdist(q, o[1], o[2]) - o[3] - hw < gap - 1e-6:
                     lo = math.dist(o[1], o[2])
                     if ln > 1e-6 and lo > 1e-6 and abs(((e[0] - a[0]) * (o[2][0] - o[1][0]) + (e[1] - a[1]) * (o[2][1] - o[1][1])) / (ln * lo)) > 0.9:
                         near.add(o[0])
@@ -548,7 +570,79 @@ for name, c in PAIR_CHAINS.items():
             held((name, "alone", k), cm[k]["alone"], c["alone"], f"pair chain {name}, plug {plug}: {k} away from the other line as one place through the series part, mm")
             held((name, "vias", k), cm[k]["vias"], c["vias"], f"pair chain {name}, plug {plug}: {k} vias from the MCU's pad to the connector's pad")
 bad += [f"waiver {k} names no measure of a pair chain on this board" for k in sorted(set(PAIR_WAIVER) - waived)]
+# I2C buses (buses.I2C): per net the vias between any two parts, what it runs beside its partner (printed only) and
+# beside a fast or switching line, the lanes kept for later nets; per net an estimate of its capacitance and rise time
+fast = lambda o: any(k in o for k in I2C_FAST[0]) or o in I2C_FAST[1]
+i2c_names = {n for v in I2C.values() for n in v["nets"]}
+res_hits = {}
+
+
+def seg_in_box(p, q, x0, y0, x1, y1):
+    """True when the segment p-q has a point inside the box (clipped parameter range, not the bounding boxes)."""
+    t0, t1 = 0.0, 1.0
+    for d, lo, hi, o in ((q[0] - p[0], x0, x1, p[0]), (q[1] - p[1], y0, y1, p[1])):
+        if abs(d) < 1e-12:
+            if o < lo or o > hi:
+                return False
+            continue
+        a_, b_ = sorted(((lo - o) / d, (hi - o) / d))
+        t0, t1 = max(t0, a_), min(t1, b_)
+    return t0 <= t1
+
+
+for t in b.GetTracks():
+    n = t.GetNetname().split("/")[-1]
+    if n not in i2c_names:
+        continue
+    for lay, (x0, y0, x1, y1), what in I2C_RESERVED:
+        if t.Type() == pcbnew.PCB_VIA_T:
+            p = t.GetPosition()
+            hit = x0 <= mm(p.x) <= x1 and y0 <= mm(p.y) <= y1
+        else:
+            s, e = t.GetStart(), t.GetEnd()
+            hit = {"L3": pcbnew.In2_Cu, "F": pcbnew.F_Cu, "B": pcbnew.B_Cu}.get(lay) == t.GetLayer() and seg_in_box((mm(s.x), mm(s.y)), (mm(e.x), mm(e.y)), x0, y0, x1, y1)
+        if hit:
+            res_hits[(n, what)] = res_hits.get((n, what), 0) + 1
+for (n, what), k in sorted(res_hits.items()):
+    bad.append(f"{n} has {k} items in a lane kept for later nets ({what})")
+print(f"i2c reserved lanes: {len(I2C_RESERVED)} boxes, {sum(res_hits.values())} I2C items inside")
+for name, v in I2C.items():
+    nets = [n for n in v["nets"] if n in pads]
+    rows = {n: measure(n, I2C_FAST_GAP) for n in nets}
+    pm = pair_measure(nets[0], nets[1], I2C_PAIR_GAP[1], 0.0) if len(nets) == 2 else {}
+    length = sum(sum(r["length"].values()) for r in rows.values())
+    pins = {n: sum(1 for p in pads[n] if not p.GetParentFootprint().GetReference().startswith(("R", "J", "TP"))) for n in nets}
+    pf = {n: sum(rows[n]["length"].values()) * I2C_PF_MM + pins[n] * I2C_PF_PIN for n in nets}
+    print(f"i2c {name}: {len(nets)} nets, {length:.1f} mm, {sum(r['vias'] for r in rows.values())} vias (limit {I2C_VIAS} between any two parts, no waivers)")
+    for n in nets:
+        r = rows[n]
+        most, where = path_vias(n, every=True)
+        sw = {o: d for o, d in r["beside"].items() if fast(o)}
+        w = max(r["beside"].items(), key=lambda kv: kv[1], default=("none", 0.0))
+        ws = max(sw.items(), key=lambda kv: kv[1], default=("none", 0.0))
+        rise = 0.8473 * I2C_PULLUP * pf[n] * 1e-3
+        print(f"  {n}: {'whole' if r['whole'] else 'OPEN'}, {sum(r['length'].values()):.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0)
+              + f"), {most} vias at most between two parts ({where}; {r['vias']} on the net)"
+              + (f", beside its partner {pm[n]['coupled']:.1f} mm (printed only)" if pm else "")
+              + f", beside {w[0]} {w[1]:.1f} mm, beside a fast line {ws[1]:.1f} mm ({ws[0]}; limit {I2C_FAST_MAX:g} at under {I2C_FAST_GAP}), not over solid ground {r['off_ground']:.1f} mm, "
+              f"{pins[n]} device pins, {pf[n]:.0f} pF estimate, rise {rise:.0f} ns estimate with {I2C_PULLUP / 1000:g} k (300 ns: {'ok' if rise <= 300 else 'OVER'}, 1000 ns: {'ok' if rise <= 1000 else 'OVER'})"
+              + (f", L5 under B.Cu: {' '.join(sorted(r['l5'])) or 'none'}" if r["length"]["B"] > 0 else ""))
+        if not r["whole"] and n in I2C_OPEN:
+            print(f"    left open: {I2C_OPEN[n]}")
+        elif not r["whole"]:
+            bad.append(f"{n} is not whole")
+        elif n in I2C_OPEN:
+            bad.append(f"{n} is whole: its I2C_OPEN entry is not needed")
+        if most > I2C_VIAS:
+            bad.append(f"{n} holds {most} vias between two parts ({where}), over the {I2C_VIAS} it may")
+        if ws[1] > I2C_FAST_MAX:
+            bad.append(f"{n} runs beside the fast line {ws[0]} for {ws[1]:.1f} mm at under {I2C_FAST_GAP} mm, over {I2C_FAST_MAX:.0f} mm")
+        if pm and pm[n]["gap"] and pm[n]["gap"][0] < I2C_PAIR_GAP[0] - 0.005:
+            bad.append(f"{n} comes within {pm[n]['gap'][0]:.3f} mm of its partner, under {I2C_PAIR_GAP[0]}")
+        if pf[n] > I2C_PF_MAX:
+            bad.append(f"{n}: capacitance estimate {pf[n]:.0f} pF, over {I2C_PF_MAX}")
+bad += [f"I2C_VIA_WAIVER names {n_}: this run allows no waiver above {I2C_VIAS} vias" for n_ in sorted(I2C_VIA_WAIVER)]
 for l in bad:
     print("FAIL", l)
-print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(bad)} failures")
+print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(I2C)} I2C buses, {len(bad)} failures")
 sys.exit(1 if bad and check else 0)
