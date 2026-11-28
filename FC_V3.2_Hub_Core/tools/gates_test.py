@@ -16,6 +16,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
   i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper
+  escape        the first I2C lay's BATT_SCL line round face 2's e-fuse block, which walls FACE2_ENABLE in; no python with shapely
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
@@ -125,6 +126,26 @@ def crystal_copper(board, out, kind):
         t.SetEnd(pcbnew.VECTOR2I(x + mm_(0.4), y))
         t.SetWidth(mm_(0.2))
         t.SetLayer(pcbnew.In2_Cu)
+        t.SetNet(net)
+        b.Add(t)
+    b.Save(out)
+    return out
+
+
+def walled_pad(board, out):
+    """The board with the F.Cu line of BATT_SCL that the first I2C lay (732d126) held east of face 2's e-fuse block: from
+    the net's line south of the block up to R89. It closes R176.1 / U40.2 (FACE2_ENABLE) in between that line and the
+    B.Cu pour under the block, which leaves no via spot. Same net as the copper it joins, on copper that was legal."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    net = next(p.GetNet() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] == "BATT_SCL")
+    pts = [(128.25, 182.85), (129.8, 181.3), (129.8, 176.05), (128.2, 174.45)]
+    for a, e in zip(pts, pts[1:]):
+        t = pcbnew.PCB_TRACK(b)
+        t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(e[0]), pcbnew.FromMM(e[1])))
+        t.SetWidth(pcbnew.FromMM(0.2))
+        t.SetLayer(pcbnew.F_Cu)
         t.SetNet(net)
         b.Add(t)
     b.Save(out)
@@ -304,6 +325,15 @@ def main():
     case("pair: a branch longer than its waiver's bound fails", rc == 1 and out.count("over the bound 25.0 of its waiver") == 2, out + err)
 
     # the I2C gate (buses.I2C): a lower via limit, any via waiver, and a kept lane over laid I2C copper each fail
+    gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
+    os.makedirs(os.path.join(work, "esc"), exist_ok=True)
+    rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    case("escape: the routed board has no walled pad", rc == 0 and " 0 walled in" in out, out + err)
+    wp = walled_pad(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "walled.kicad_pcb"))
+    rc, out, err = run(gate + [wp, os.path.join(work, "esc")])
+    case("escape: a line that walls FACE2_ENABLE in fails", rc == 1 and "FAIL escape: R176.1, U40.2 [FACE2_ENABLE]" in out, out + err)
+    rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")], HUBCORE_SHAPELY_PY=os.path.join(work, "no_python"))
+    case("escape: no python with shapely fails the gate", rc == 1 and "the gate did not run" in out, out + err)
     d = tools(work, "i2c_vias", [("buses.py", "I2C_VIAS = 6", "I2C_VIAS = 1")])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("i2c: a net over the via limit between two parts fails", rc == 1 and "vias between two parts" in out and "over the 1 it may" in out, out + err)

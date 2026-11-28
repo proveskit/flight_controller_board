@@ -1,0 +1,21 @@
+#!/bin/sh
+# escape_gate.sh <routed board.kicad_pcb> <log folder>: the escape flood as a gate (escape_dump.py + escape_check.py).
+# No pad of a net with an open connection may be walled in by other nets' copper. escape_check.py needs shapely, which
+# KiCad's python does not carry: HUBCORE_SHAPELY_PY names a python that has it (default: the stage 5 review's venv).
+# A missing interpreter or a missing shapely FAILS the gate; it is never skipped.
+T=$(cd "$(dirname "$0")" && pwd)
+PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/Current/bin/python3
+SPY=${HUBCORE_SHAPELY_PY:-$HOME/hub-core-evidence/routing/stage5/review2/venv/bin/python3}
+B=$1; L=$2
+if ! [ -x "$SPY" ] || ! "$SPY" -c "import shapely" 2>/dev/null; then
+    echo "FAIL escape check: no python with shapely at $SPY (set HUBCORE_SHAPELY_PY); the gate did not run"
+    exit 1
+fi
+if ! $PY $T/escape_dump.py $B $L/hubcore_escape_board.json > $L/hubcore_escape.log 2>/dev/null; then
+    echo "FAIL escape check: escape_dump.py could not read $B"
+    exit 1
+fi
+"$SPY" $T/escape_check.py $L/hubcore_escape_board.json $L/hubcore_escape.json >> $L/hubcore_escape.log 2>&1; rc=$?
+rm -f $L/hubcore_escape_board.json
+grep -E "^FAIL|^escape check" $L/hubcore_escape.log || { echo "FAIL escape check: escape_check.py printed no result (see $L/hubcore_escape.log)"; rc=1; }
+exit $rc

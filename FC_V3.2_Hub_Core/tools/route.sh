@@ -163,6 +163,9 @@ grep -E "^FAIL|^access check" $L/hubcore_access_routed.log
 # no copper of another net inside the crystals' and their load capacitors' keep-out, whoever laid it (buses.CRYSTAL_WAIVER)
 $PY $T/crystal_keepout_check.py $B 2>/dev/null > $L/hubcore_crystal.log || rc=1
 grep -E "^FAIL|^crystal keep-out" $L/hubcore_crystal.log | cut -c1-200
+# no pad of a net that still has an open connection is walled in by the copper laid so far (the escape flood of the
+# stage 5 review as a gate: escape_gate.sh; the first I2C lay closed five pads in and nothing saw it)
+sh $T/escape_gate.sh $B $L || rc=1
 # DRC of the board as it stands, on a copy (kicad-cli writes beside the board it reads): no error of any type beyond
 # the waived count, no clearance, hole clearance, short or crossing at any severity (drc_gate.py)
 rm -rf $L/hubcore_drc; mkdir -p $L/hubcore_drc
