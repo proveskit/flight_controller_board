@@ -15,6 +15,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard
   crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
+  i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
@@ -301,6 +302,17 @@ def main():
     d = tools(work, "pair_bound", [("buses.py", waiver, waiver.replace("bound=25.5", "bound=25.0"))])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("pair: a branch longer than its waiver's bound fails", rc == 1 and out.count("over the bound 25.0 of its waiver") == 2, out + err)
+
+    # the I2C gate (buses.I2C): a lower via limit, any via waiver, and a kept lane over laid I2C copper each fail
+    d = tools(work, "i2c_vias", [("buses.py", "I2C_VIAS = 6", "I2C_VIAS = 1")])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("i2c: a net over the via limit between two parts fails", rc == 1 and "vias between two parts" in out and "over the 1 it may" in out, out + err)
+    d = tools(work, "i2c_waiver", [("buses.py", "I2C_VIA_WAIVER = {}", 'I2C_VIA_WAIVER = {"SCL0": (7, "test")}')])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("i2c: a via waiver fails (this run allows none)", rc == 1 and "I2C_VIA_WAIVER names SCL0" in out, out + err)
+    d = tools(work, "i2c_lane", [("buses.py", '("via", (145.5, 141.8, 153.0, 147.5)', '("via", (121.0, 167.0, 126.0, 176.0)')])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("i2c: I2C copper in a lane kept for later nets fails", rc == 1 and "in a lane kept for later nets" in out, out + err)
 
     # MAZE_RUST=2
     rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")

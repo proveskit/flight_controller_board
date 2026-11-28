@@ -206,7 +206,10 @@ I2C = {
     "MUX": dict(nets=("~{MUX_RESET}",)),
 }
 # I2C nets that are not whole: net -> why. Listed, not failed; an entry for a net that is whole fails.
-_FAN_ONLY = "only the mux U3's fan-out is laid; the buses are planned together and laid after it"
-I2C_OPEN = {n: _FAN_ONLY for v in I2C.values() for n in v["nets"]}
+_J42_FRONT = ("the front finger of J42 (pin 5 F2_SCL, pin 6 F2_SDA) is left off: the two fingers stand in a pocket on F.Cu (the F.Cu track on x 103.2 "
+              "with its via at (103.18, 145.48) to the east, ground fingers and their vias north and south) with no legal via site, since a via "
+              "there would stand under 1.29 mm from that via (plane web) or in the finger. The bus is whole from the mux to the BACK finger of "
+              "the same pin, the pull-up included. Joining the front finger needs earlier copper moved (the F2_PWR via), which this run may not do")
+I2C_OPEN = {"F2_SCL": _J42_FRONT, "F2_SDA": _J42_FRONT}
 # No I2C net may hold more vias between two parts than I2C_VIAS in this run: an entry here fails the gate.
 I2C_VIA_WAIVER = {}
