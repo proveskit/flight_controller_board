@@ -71,6 +71,7 @@ pub fn load(dir: &str) -> (Router, Vec<String>) {
                     "lc_b" => r.p.lc[2] = f(2),
                     "max_pops" => r.p.max_pops = u(2) as u64,
                     "hw" => r.p.hw = f(2),
+                    "vbound" => r.p.vbound = u(2) != 0,
                     "pen0" => r.rules.pen0 = f(2),
                     "grow" => r.rules.grow = f(2),
                     "h_inc" => r.rules.h_inc = f(2),

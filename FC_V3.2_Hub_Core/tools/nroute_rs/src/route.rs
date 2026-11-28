@@ -276,6 +276,25 @@ impl Router {
         self.g.stamp(net.bit, &path);
     }
 
+    /// The cells of the piece's laid lines that a path may tee onto (as `goals` offers them).
+    fn tee_cells(&self, n: usize, node: usize) -> Vec<(u8, i32, i32)> {
+        let net = &self.nets[n];
+        let root = net.find(node);
+        let mut out = Vec::new();
+        for ld in net.laid.iter().filter(|ld| net.find(ld.a) == root) {
+            for (l, pl) in &ld.path.segs {
+                for w in pl.windows(2) {
+                    let (sx, sy) = ((w[1].0 - w[0].0).signum(), (w[1].1 - w[0].1).signum());
+                    let len = (w[1].0 - w[0].0).abs().max((w[1].1 - w[0].1).abs());
+                    for q in 9..=(len - 9) {
+                        out.push((*l, w[0].0 + q * sx, w[0].1 + q * sy));
+                    }
+                }
+            }
+        }
+        out
+    }
+
     fn starts_of(&self, n: usize, node: usize) -> Vec<(Start, usize, u8)> {
         let net = &self.nets[n];
         let root = net.find(node);
@@ -353,8 +372,21 @@ impl Router {
         }
     }
 
-    /// A pair leg: the centre line between the two ends' merge discs, then each line's way to its pads at both ends.
+    /// A pair leg, searched from its first end and, when that finds no way, from its other end: the end where the pair
+    /// has little room is threaded best while the search is still small (run x1: from the mux, F3 came within 0.6 mm
+    /// of the finger pocket after 4 M states and never got in; run p8: from the tighter end only, two I2C0 legs failed
+    /// that the first order lays).
     fn route_pair(&mut self, o: usize, na: usize, a1: &str, b1: &str, nb: usize, a2: &str, b2: &str, margin: i32) -> LegOut {
+        let first = self.route_pair_dir(o, na, a1, b1, nb, a2, b2, margin);
+        if first.ok || first.why.starts_with("pad") || first.why.starts_with("one line") {
+            return first;
+        }
+        let back = self.route_pair_dir(o, na, b1, a1, nb, b2, a2, margin);
+        if back.ok { back } else { first }
+    }
+
+    /// A pair leg: the centre line between the two ends' merge discs, then each line's way to its pads at both ends.
+    fn route_pair_dir(&mut self, o: usize, na: usize, a1: &str, b1: &str, nb: usize, a2: &str, b2: &str, margin: i32) -> LegOut {
         let mut out = LegOut::default();
         let nn = [na, nb];
         let pads = [[a1, b1], [a2, b2]];
@@ -403,7 +435,11 @@ impl Router {
         for q in 0..2 {
             let mut row = Vec::new();
             for e in 0..2 {
-                let st: Vec<Start> = self.starts_of(nn[q], node[q][e]).into_iter().map(|s| Start { v: 0, ..s.0 }).filter(|s| (s.i - xy[q][e].0).abs() <= am && (s.j - xy[q][e].1).abs() <= am).collect();
+                let mut st: Vec<Start> = self.starts_of(nn[q], node[q][e]).into_iter().map(|s| Start { v: 0, ..s.0 }).collect();
+                // the end's piece may hold lines laid already (a bus that reached this part before): the way out may
+                // tee onto them as onto any line (the cells `goals` offers), so the reach floods from them too
+                st.extend(self.tee_cells(nn[q], node[q][e]).into_iter().map(|(l, i, j)| Start { l, i, j, d: 8, v: 0, cost: 0.0 }));
+                st.retain(|s| (s.i - xy[q][e].0).abs() <= am && (s.j - xy[q][e].1).abs() <= am);
                 let w = self.win_of(&[xy[q][e]], am + 10);
                 let req = Req { bit: self.nets[nn[q]].bit, bit_b: 0, obj: self.obj_mask(o), starts: &st, goal: Goal::Flood { max: flood_max }, win: w, hbox: w, maxv: 2 };
                 let f = search(&self.g, &self.p, &req).unwrap();
