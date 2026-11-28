@@ -1,0 +1,15 @@
+[package]
+name = "nroute_rs"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "nroute"
+path = "src/lib.rs"
+
+[[bin]]
+name = "nroute"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 3
