@@ -4,7 +4,7 @@ use crate::route::{Leg, Object, Router, Rules};
 use crate::search::Params;
 
 fn router(nx: i32, ny: i32, nets: usize, maxv: u8) -> Router {
-    let mut r = Router { g: Grid::new(nx, ny), p: Params::default(), rules: Rules::default(), nets: vec![], objs: vec![], log: vec![], pops: 0, secs: 0.0 };
+    let mut r = Router { g: Grid::new(nx, ny), p: Params::default(), rules: Rules::default(), nets: vec![], objs: vec![], log: vec![], pops: 0, secs: 0.0, verbose: false, t0: std::time::Instant::now() };
     for k in 0..nets {
         r.nets.push(new_net(&format!("N{}", k), 1 << k, maxv));
     }
@@ -45,9 +45,8 @@ fn pair_stays_side_by_side() {
     }
     pad(&mut r, 2, "A", 40, 100, 1);
     pad(&mut r, 2, "B", 360, 100, 1);
-    r.objs.push(Object { name: "pair".into(), nets: vec![0, 1], legs: vec![Leg::Pair { na: 0, a1: "A".into(), b1: "B".into(), nb: 1, a2: "A".into(), b2: "B".into(), margin: 200 }], out: vec![], fixed: false });
-    r.objs.push(Object { name: "one".into(), nets: vec![2], legs: vec![Leg::Single { net: 2, a: "A".into(), b: "B".into(), margin: 200 }], out: vec![], fixed: false });
-    r.rules.alone_max = 100.0;
+    r.objs.push(Object { name: "pair".into(), nets: vec![0, 1], legs: vec![Leg::Pair { na: 0, a1: "A".into(), b1: "B".into(), nb: 1, a2: "A".into(), b2: "B".into(), margin: 200 }], out: vec![], fixed: false, via_cost: 0.0 });
+    r.objs.push(Object { name: "one".into(), nets: vec![2], legs: vec![Leg::Single { net: 2, a: "A".into(), b: "B".into(), margin: 200 }], out: vec![], fixed: false, via_cost: 0.0 });
     r.negotiate(&[0, 1]);
     let (p, s) = (&r.objs[0].out[0], &r.objs[1].out[0]);
     assert!(p.ok && s.ok, "{} / {}", p.why, s.why);
@@ -83,7 +82,7 @@ fn five_via_board(maxv: u8, class5: usize) -> Router {
     }
     pad(&mut r, 0, "A", 25, 20, 1);
     pad(&mut r, 0, "B", 250, 20, 2);
-    r.objs.push(Object { name: "n".into(), nets: vec![0], legs: vec![Leg::Single { net: 0, a: "A".into(), b: "B".into(), margin: 50 }], out: vec![], fixed: false });
+    r.objs.push(Object { name: "n".into(), nets: vec![0], legs: vec![Leg::Single { net: 0, a: "A".into(), b: "B".into(), margin: 50 }], out: vec![], fixed: false, via_cost: 0.0 });
     r
 }
 
@@ -124,7 +123,7 @@ fn crossing_lines_negotiate_apart_and_repeat() {
         pad(&mut r, 1, "A", 100, 20, 2);
         pad(&mut r, 1, "B", 100, 180, 2);
         for n in 0..2 {
-            r.objs.push(Object { name: format!("o{}", n), nets: vec![n], legs: vec![Leg::Single { net: n, a: "A".into(), b: "B".into(), margin: 60 }], out: vec![], fixed: false });
+            r.objs.push(Object { name: format!("o{}", n), nets: vec![n], legs: vec![Leg::Single { net: n, a: "A".into(), b: "B".into(), margin: 60 }], out: vec![], fixed: false, via_cost: 0.0 });
         }
         r.negotiate(&[0, 1]);
         r
@@ -151,7 +150,7 @@ fn pair_changes_layer_together() {
         pad(&mut r, n, "A", 40, 100 + dj, 1);
         pad(&mut r, n, "B", 360, 100 + dj, 1);
     }
-    r.objs.push(Object { name: "pair".into(), nets: vec![0, 1], legs: vec![Leg::Pair { na: 0, a1: "A".into(), b1: "B".into(), nb: 1, a2: "A".into(), b2: "B".into(), margin: 80 }], out: vec![], fixed: false });
+    r.objs.push(Object { name: "pair".into(), nets: vec![0, 1], legs: vec![Leg::Pair { na: 0, a1: "A".into(), b1: "B".into(), nb: 1, a2: "A".into(), b2: "B".into(), margin: 80 }], out: vec![], fixed: false, via_cost: 0.0 });
     r.negotiate(&[0]);
     let p = &r.objs[0].out[0];
     assert!(p.ok, "{}", p.why);

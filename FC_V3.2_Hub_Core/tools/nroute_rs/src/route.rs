@@ -1,6 +1,6 @@
 //! Objects, the piece graph per net (via counts between parts) and the negotiation loop.
 use crate::grid::{Grid, NetPath, DX, DY};
-use crate::search::{pair_paths, search, single_path, Found, Goal, Params, Req, St, Start};
+use crate::search::{pair_paths, search, single_path, Found, Goal, Params, Reach, Req, St, Start};
 use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
@@ -108,6 +108,7 @@ pub struct Object {
     pub legs: Vec<Leg>,
     pub out: Vec<LegOut>,
     pub fixed: bool,
+    pub via_cost: f32,
 }
 
 #[derive(Clone, Debug)]
@@ -121,11 +122,12 @@ pub struct Rules {
     pub end_w: f32,
     pub via5_per_group: usize,
     pub via5: u8,
+    pub drop_vias: u8,
 }
 
 impl Default for Rules {
     fn default() -> Self {
-        Rules { pen0: 0.5, grow: 1.5, h_inc: 0.3, max_pass: 20, alone_max: 5.0, merge_r: 50, end_w: 1.5, via5_per_group: 2, via5: 5 }
+        Rules { pen0: 0.5, grow: 1.5, h_inc: 0.3, max_pass: 20, alone_max: 5.0, merge_r: 50, end_w: 2.0, via5_per_group: 2, via5: 5, drop_vias: 1 }
     }
 }
 
@@ -138,6 +140,8 @@ pub struct Router {
     pub log: Vec<String>,
     pub pops: u64,
     pub secs: f32,
+    pub verbose: bool,
+    pub t0: std::time::Instant,
 }
 
 struct GoalMaps {
@@ -308,7 +312,20 @@ impl Router {
         let win = self.win_of(&pts, margin);
         let starts: Vec<Start> = st.iter().map(|s| s.0).collect();
         let maxv = self.nets[n].maxv;
-        match self.find_single(o, n, &starts, nb, win, maxv) {
+        // a drop (one part joining a piece of several) is first tried with `drop_vias` vias of its own: what it saves
+        // is the budget of the parts that join after it
+        let parts = |s: &Self, node: usize| (0..s.nets[n].has_pad.len()).filter(|&k| s.nets[n].has_pad[k] && s.nets[n].find(k) == s.nets[n].find(node)).count();
+        let mut found = None;
+        if parts(self, na) == 1 && parts(self, nb) >= 2 {
+            let v0 = starts.iter().map(|s| s.v).min().unwrap_or(0);
+            if v0 + self.rules.drop_vias < maxv {
+                found = self.find_single(o, n, &starts, nb, win, v0 + self.rules.drop_vias);
+            }
+        }
+        if found.is_none() {
+            found = self.find_single(o, n, &starts, nb, win, maxv);
+        }
+        match found {
             Some(f) => {
                 let s0 = f.states[0];
                 let (node, es) = st.iter().find(|s| s.0.i == s0.i && s.0.j == s0.j && s.0.l == s0.l).map(|s| (s.1, s.2)).unwrap();
@@ -319,7 +336,7 @@ impl Router {
                 out.paths.push((n, path.clone()));
                 self.commit(n, path, node, es, *f.states.last().unwrap());
             }
-            None => out.why = format!("no way within {} vias", maxv),
+            None => out.why = format!("no way within {} vias: {}", maxv, crate::search::last_why()),
         }
         out
     }
@@ -374,6 +391,27 @@ impl Router {
         let ecc = |s: &Self, e: usize| (0..2).map(|q| s.nets[nn[q]].ecc(node[q][e])).max().unwrap();
         let maxv = self.nets[na].maxv.min(self.nets[nb].maxv);
         let fixed = ecc(self, 0) + ecc(self, 1);
+        if fixed > maxv {
+            out.why = format!("no pair way within {} vias", maxv);
+            return out;
+        }
+        // reach[q][e]: from where line q can go on to its pads of end e, at what cost and with how many vias
+        let am = (self.rules.alone_max / 0.05) as i32;
+        let flood_max = self.rules.alone_max * self.p.lc.iter().cloned().fold(f32::INFINITY, f32::min);
+        let ew = self.rules.end_w;
+        let mut reach: Vec<Vec<Reach>> = Vec::new();
+        for q in 0..2 {
+            let mut row = Vec::new();
+            for e in 0..2 {
+                let st: Vec<Start> = self.starts_of(nn[q], node[q][e]).into_iter().map(|s| Start { v: 0, ..s.0 }).filter(|s| (s.i - xy[q][e].0).abs() <= am && (s.j - xy[q][e].1).abs() <= am).collect();
+                let w = self.win_of(&[xy[q][e]], am + 10);
+                let req = Req { bit: self.nets[nn[q]].bit, bit_b: 0, obj: self.obj_mask(o), starts: &st, goal: Goal::Flood { max: flood_max }, win: w, hbox: w, maxv: 2 };
+                let f = search(&self.g, &self.p, &req).unwrap();
+                self.pops += f.pops;
+                row.push(f.reach.unwrap());
+            }
+            reach.push(row);
+        }
         struct Line {
             n: usize,
             whole: NetPath,
@@ -381,46 +419,50 @@ impl Router {
             endb: St,
         }
         let mut best: Option<(f32, LegOut, Vec<Line>)> = None;
-        // a layer the pads of an end are not on costs that end a via per line
-        let lm = |s: &Self, e: usize| -> u8 {
-            (0..2).map(|q| {
-                let net = &s.nets[nn[q]];
-                let root = net.find(node[q][e]);
-                net.anchors.iter().filter(|a| net.find(a.node) == root).fold(0u8, |m, a| m | a.lmask)
-            }).fold(7u8, |m, x| m & x)
-        };
-        let (lma, lmb) = (lm(self, 0), lm(self, 1));
-        let bias = |m: u8, vc: f32| -> [f32; 3] { [0, 1, 2].map(|l| if m & (1 << l) != 0 { 0.0 } else { 2.0 * vc + 6.0 }) };
-        let (ba, bb) = (bias(lma, self.p.via_cost), bias(lmb, self.p.via_cost));
-        // tries: the whole budget on every layer; then without the end layer a way out failed on; then a via kept back
+        let mut pair_why = String::new();
+        // tries: every layer; then without the end layer a way out failed on
         let mut tries: Vec<(u8, u8, u8)> = vec![(0, 7, 7)];
         let mut x = 0;
-        while x < tries.len() && x < 6 {
+        while x < tries.len() && x < 3 {
             let (reserve, sl, gl) = tries[x];
             x += 1;
-            if fixed + reserve > maxv {
-                continue;
-            }
             let mut fail: (u8, u8) = (0, 0);
             for side in 0..2usize {
                 // side 0: line a on the left of the direction of travel
                 let (bl, br) = (self.nets[nn[side]].bit, self.nets[nn[1 - side]].bit);
+                let (ra, rb) = (&reach[side][0], &reach[1 - side][0]);
                 let mut starts = Vec::new();
-                for dj in -r..=r {
-                    for di in -r..=r {
-                        if di * di + dj * dj <= r * r {
-                            for l in 0..3u8 {
-                                if sl & (1 << l) != 0 {
-                                    starts.push(Start { l, i: ma.0 + di, j: ma.1 + dj, d: 8, v: 0, cost: ba[l as usize] + self.rules.end_w * ((di * di + dj * dj) as f32).sqrt() * 0.05 });
+                for j in (ma.1 - am)..=(ma.1 + am) {
+                    for i in (ma.0 - am)..=(ma.0 + am) {
+                        for l in 0..3usize {
+                            if sl & (1 << l) == 0 {
+                                continue;
+                            }
+                            for k in 0..8usize {
+                                let of = crate::search::off(k);
+                                // the pair leaves heading k: its lines' ends are the cells beside the centre
+                                if let (Some((ca, va)), Some((cb, vb))) = (ra.at(l, i + of.0, j + of.1), rb.at(l, i - of.0, j - of.1)) {
+                                    starts.push(Start { l: l as u8, i, j, d: k as u8, v: va.max(vb), cost: ew * (ca + cb) });
                                 }
                             }
                         }
                     }
                 }
-                let req = Req { bit: bl, bit_b: br, obj: self.obj_mask(o), starts: &starts, goal: Goal::Disc { ci: mb.0, cj: mb.1, r, w: self.rules.end_w, lmask: gl, lbias: bb }, win, hbox: win, maxv: maxv - fixed - reserve };
+                if std::env::var("NROUTE_DEBUG").is_ok() {
+                    let cnt = |r: &Reach| -> Vec<usize> { (0..3).map(|l| { let n = r.cost.len() / 3; r.cost[l * n..(l + 1) * n].iter().filter(|c| c.is_finite()).count() }).collect() };
+                    eprintln!("pair {} {} side {}: mids {:?} {:?} starts {} reach a {:?} {:?} b {:?} {:?} maxv {} fixed {}", a1, a2, side, ma, mb, starts.len(), cnt(&reach[0][0]), cnt(&reach[1][0]), cnt(&reach[0][1]), cnt(&reach[1][1]), maxv, fixed);
+                }
+                if starts.is_empty() {
+                    pair_why = "no cell from which both lines reach their pads of the first end within alone_max".into();
+                    continue;
+                }
+                let req = Req { bit: bl, bit_b: br, obj: self.obj_mask(o), starts: &starts, goal: Goal::Ends { ra: &reach[side][1], rb: &reach[1 - side][1], lmask: gl, w: ew }, win, hbox: win, maxv: maxv - fixed - reserve };
                 let f = match search(&self.g, &self.p, &req) {
                     Some(f) => f,
-                    None => continue,
+                    None => {
+                        pair_why = format!("the pair's centre line: {}", crate::search::last_why());
+                        continue;
+                    }
                 };
                 self.pops += f.pops;
                 let pp = pair_paths(&f.states);
@@ -455,6 +497,7 @@ impl Router {
                         Some(x) => x,
                         None => {
                             fail.1 |= 1 << ln;
+                            pair_why = format!("the way out of {} at the far end: {}", self.nets[n].name, crate::search::last_why());
                             break;
                         }
                     };
@@ -470,6 +513,7 @@ impl Router {
                         Some(x) => x,
                         None => {
                             fail.0 |= 1 << l0;
+                            pair_why = format!("the way out of {} at the near end: {}", self.nets[n].name, crate::search::last_why());
                             break;
                         }
                     };
@@ -478,6 +522,7 @@ impl Router {
                     temp.push(pa.clone());
                     lo.alone[q] = pa.len_mm().max(pb.len_mm());
                     if lo.alone[q] > self.rules.alone_max {
+                        pair_why = format!("{} would run {:.1} mm alone at an end (limit {})", self.nets[n].name, lo.alone[q], self.rules.alone_max);
                         if pa.len_mm() > self.rules.alone_max {
                             fail.0 |= 1 << l0;
                         } else {
@@ -504,8 +549,8 @@ impl Router {
             if best.is_some() {
                 break;
             }
-            for t in [(reserve, sl & !fail.0, gl & !fail.1), (reserve + 1, 7, 7)] {
-                if t.1 != 0 && t.2 != 0 && t.0 <= 2 && !tries.contains(&t) && fail != (0, 0) {
+            for t in [(reserve, sl & !fail.0, gl & !fail.1)] {
+                if t.1 != 0 && t.2 != 0 && !tries.contains(&t) && fail != (0, 0) {
                     tries.push(t);
                 }
             }
@@ -521,7 +566,7 @@ impl Router {
                 lo
             }
             None => {
-                out.why = format!("no pair way within {} vias", maxv);
+                out.why = format!("no pair way within {} vias: {}", maxv, pair_why);
                 out
             }
         }
@@ -539,10 +584,17 @@ impl Router {
     }
 
     fn route_leg(&mut self, o: usize, leg: &Leg) -> LegOut {
-        match leg {
+        // a group may price its vias itself (a bus of many parts keeps them for the parts still to join)
+        let keep = self.p.via_cost;
+        if self.objs[o].via_cost > 0.0 {
+            self.p.via_cost = self.objs[o].via_cost;
+        }
+        let r = match leg {
             Leg::Single { net, a, b, margin } => self.route_single(o, *net, a, b, *margin),
             Leg::Pair { na, a1, b1, nb, a2, b2, margin } => self.route_pair(o, *na, a1, b1, *nb, a2, b2, *margin),
-        }
+        };
+        self.p.via_cost = keep;
+        r
     }
 
     /// Lay every leg of the object in order. A leg with no way inside the via limit is tried once more in the
@@ -572,6 +624,9 @@ impl Router {
                         }
                     }
                 }
+            }
+            if self.verbose {
+                eprintln!("  {} leg {}: {} vias {:?} len {:.1} / {:.1} side {:.1} alone {:.1} / {:.1} {} [{} pops, {:.1} s]", self.objs[o].name, self.objs[o].out.len(), if r.ok { "ok" } else { "OPEN" }, r.vias, r.len[0], r.len[1], r.side, r.alone[0], r.alone[1], r.why, self.pops, self.t0.elapsed().as_secs_f32());
             }
             self.objs[o].out.push(r);
         }
@@ -635,6 +690,9 @@ impl Router {
             let open: usize = only.iter().map(|&o| self.open(o)).sum();
             self.log.push(format!("pass {} pen {:.2}: {} objects in conflict, {} legs open, {} pops", pass, self.p.pen, nbad, open, self.pops));
             self.secs = t0.elapsed().as_secs_f32();
+            if self.verbose {
+                eprintln!("{} [{:.1} s]", self.log.last().unwrap(), self.secs);
+            }
             if next.is_empty() {
                 break;
             }

@@ -15,6 +15,7 @@ fn main() {
     if let Some(prev) = opt("--prev") {
         io::keep(&mut r, &fs::read_to_string(prev).expect("--prev"), &only);
     }
+    r.verbose = true;
     r.negotiate(&only);
     fs::write(format!("{}/result.txt", dir), io::result(&r, &settings)).unwrap();
     let path = format!("{}/near_miss.json", dir);

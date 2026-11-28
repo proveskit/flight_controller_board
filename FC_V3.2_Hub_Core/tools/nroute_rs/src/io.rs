@@ -49,7 +49,7 @@ pub fn load(dir: &str) -> (Router, Vec<String>) {
     }
     g.sv = raw(&format!("{}/sv.bin", dir), n);
     g.viac = raw(&format!("{}/viac.bin", dir), n);
-    let mut r = Router { g, p: Params::default(), rules: Rules::default(), nets: vec![], objs: vec![], log: vec![], pops: 0, secs: 0.0 };
+    let mut r = Router { g, p: Params::default(), rules: Rules::default(), nets: vec![], objs: vec![], log: vec![], pops: 0, secs: 0.0, verbose: false, t0: std::time::Instant::now() };
     let mut settings = Vec::new();
     for line in lines {
         let t: Vec<&str> = line.split_whitespace().collect();
@@ -70,6 +70,7 @@ pub fn load(dir: &str) -> (Router, Vec<String>) {
                     "lc_l3" => r.p.lc[1] = f(2),
                     "lc_b" => r.p.lc[2] = f(2),
                     "max_pops" => r.p.max_pops = u(2) as u64,
+                    "hw" => r.p.hw = f(2),
                     "pen0" => r.rules.pen0 = f(2),
                     "grow" => r.rules.grow = f(2),
                     "h_inc" => r.rules.h_inc = f(2),
@@ -79,6 +80,7 @@ pub fn load(dir: &str) -> (Router, Vec<String>) {
                     "end_w" => r.rules.end_w = f(2),
                     "via5_per_group" => r.rules.via5_per_group = u(2),
                     "via5" => r.rules.via5 = u(2) as u8,
+                    "drop_vias" => r.rules.drop_vias = u(2) as u8,
                     k => panic!("job.txt: unknown setting {}", k),
                 }
             }
@@ -92,7 +94,8 @@ pub fn load(dir: &str) -> (Router, Vec<String>) {
             }
             "pad" => r.nets[u(1)].pad(t[3], u(2), u(4) as i32, u(5) as i32),
             "anchor" => r.nets[u(1)].base_anchor(u(2), u(3) as u8, u(4) as i32, u(5) as i32, u(6) as u8),
-            "obj" => r.objs.push(Object { name: t[1].into(), nets: vec![], legs: vec![], out: vec![], fixed: false }),
+            "obj" => r.objs.push(Object { name: t[1].into(), nets: vec![], legs: vec![], out: vec![], fixed: false, via_cost: 0.0 }),
+            "objvia" => r.objs.last_mut().unwrap().via_cost = f(1),
             "single" => {
                 let o = r.objs.last_mut().unwrap();
                 if !o.nets.contains(&u(1)) {

@@ -14,11 +14,13 @@ pub struct Params {
     pub pen: f32,
     pub hard: bool,
     pub max_pops: u64,
+    /// Weight of the distance left in the search order: over 1 it finds a way sooner and may miss the cheapest.
+    pub hw: f32,
 }
 
 impl Default for Params {
     fn default() -> Self {
-        Params { turn: 0.3, minrun: 6, fat_minrun: 10, via_cost: 7.0, lc: [1.12, 1.0, 1.3], pen: 0.5, hard: false, max_pops: 40_000_000 }
+        Params { turn: 0.3, minrun: 6, fat_minrun: 10, via_cost: 7.0, lc: [1.12, 1.0, 1.3], pen: 0.5, hard: false, max_pops: 40_000_000, hw: 1.0 }
     }
 }
 
@@ -35,8 +37,11 @@ pub struct Start {
 pub enum Goal<'a> {
     /// Window-dense: gdir bit d = an arrival in direction d ends the search (bit 8: no direction), gv = most vias used.
     Cells { gdir: &'a [u16], gv: &'a [u8] },
-    /// Pair: the centre line may end anywhere within r cells of (ci, cj), at w per mm of distance left.
-    Disc { ci: i32, cj: i32, r: i32, w: f32, lmask: u8, lbias: [f32; 3] },
+    /// Pair: the centre line may end wherever both lines have a way on to their pads: its cost and vias come from the
+    /// two reach maps (left line, right line), and the vias count against vmax.
+    Ends { ra: &'a Reach, rb: &'a Reach, lmask: u8, w: f32 },
+    /// No goal: every state cheaper than the bound is settled (the reach map of an end).
+    Flood { max: f32 },
 }
 
 pub struct Req<'a> {
@@ -59,7 +64,30 @@ pub struct St {
     pub v: u8,
 }
 
+/// What it costs, and how many vias, to go on from a cell to the pads of one end: dense over a window.
+pub struct Reach {
+    pub win: (i32, i32, i32, i32),
+    pub cost: Vec<f32>,
+    pub v: Vec<u8>,
+}
+impl Reach {
+    #[inline]
+    pub fn at(&self, l: usize, i: i32, j: i32) -> Option<(f32, u8)> {
+        if i < self.win.0 || j < self.win.1 || i > self.win.2 || j > self.win.3 {
+            return None;
+        }
+        let w = self.win.2 - self.win.0 + 1;
+        let k = (l as i32 * w * (self.win.3 - self.win.1 + 1) + (j - self.win.1) * w + (i - self.win.0)) as usize;
+        if self.cost[k].is_finite() {
+            Some((self.cost[k], self.v[k]))
+        } else {
+            None
+        }
+    }
+}
+
 pub struct Found {
+    pub reach: Option<Reach>,
     pub cost: f32,
     pub states: Vec<St>,
     pub pops: u64,
@@ -141,7 +169,7 @@ const K_JUMP: u16 = 2;
 const K_VIA: u16 = 3;
 const K_MACRO: u16 = 4;
 
-/// Costs and parents per state in 64 x 64 cell tiles, allocated when first touched.
+/// Costs and parents per state in 32 x 32 cell tiles, allocated when first touched.
 struct Store {
     tw: i32,
     nv: usize,
@@ -153,24 +181,27 @@ struct Store {
 }
 impl Store {
     fn new(win: (i32, i32, i32, i32), nv: usize) -> Store {
-        let (tw, th) = ((win.2 - win.0) / 64 + 1, (win.3 - win.1) / 64 + 1);
+        let (tw, th) = ((win.2 - win.0) / 32 + 1, (win.3 - win.1) / 32 + 1);
         Store { tw, nv, slot: vec![0; (3 * tw * th) as usize], g: Vec::new(), par: Vec::new(), i0: win.0, j0: win.1 }
     }
     #[inline]
     fn at(&mut self, s: St) -> (usize, usize) {
         let (x, y) = (s.i - self.i0, s.j - self.j0);
-        let t = (s.l as i32 * (self.slot.len() as i32 / 3) + (y >> 6) * self.tw + (x >> 6)) as usize;
+        let t = (s.l as i32 * (self.slot.len() as i32 / 3) + (y >> 5) * self.tw + (x >> 5)) as usize;
         if self.slot[t] == 0 {
-            let n = 4096 * 9 * self.nv;
+            let n = 1024 * 9 * self.nv;
             self.g.push(vec![f32::INFINITY; n]);
             self.par.push(vec![0u16; n]);
             self.slot[t] = self.g.len() as u32;
         }
-        ((self.slot[t] - 1) as usize, ((((y & 63) * 64 + (x & 63)) as usize) * 9 + s.d as usize) * self.nv + s.v as usize)
+        ((self.slot[t] - 1) as usize, ((((y & 31) * 32 + (x & 31)) as usize) * 9 + s.d as usize) * self.nv + s.v as usize)
     }
 }
 
 struct Ctx<'a> {
+    /// Per layer and window cell: the cost left to a goal in the relaxed problem (single steps, any turn, no via limit).
+    hmap: Vec<f32>,
+    hcap: f32,
     g: &'a Grid,
     p: &'a Params,
     r: &'a Req<'a>,
@@ -241,29 +272,148 @@ impl<'a> Ctx<'a> {
         let b = self.cell(l, i - o.0, j - o.1, self.r.bit_b)?;
         Some(sl * (a.0 + b.0) + a.1 + b.1)
     }
-    fn h(&self, i: i32, j: i32, hmin: f32) -> f32 {
-        match &self.r.goal {
-            Goal::Cells { .. } => {
-                let b = self.r.hbox;
-                let dx = if i < b.0 { b.0 - i } else if i > b.2 { i - b.2 } else { 0 };
-                let dy = if j < b.1 { b.1 - j } else if j > b.3 { j - b.3 } else { 0 };
-                (dx.max(dy) as f32 + 0.41421356 * dx.min(dy) as f32) * hmin
-            }
-            Goal::Disc { ci, cj, r, .. } => {
-                let (dx, dy) = ((i - ci).abs(), (j - cj).abs());
-                ((dx.max(dy) as f32 + 0.41421356 * dx.min(dy) as f32) - 1.09 * *r as f32).max(0.0) * hmin * 2.0
-            }
+    #[inline]
+    fn wk(&self, l: usize, i: i32, j: i32) -> usize {
+        (l as i32 * self.ww * self.wh + (j - self.r.win.1) * self.ww + (i - self.r.win.0)) as usize
+    }
+    #[inline]
+    fn h(&self, l: usize, i: i32, j: i32) -> f32 {
+        if self.hmap.is_empty() {
+            return 0.0;
+        }
+        let v = self.hmap[self.wk(l, i, j)].min(self.hcap);
+        if self.r.bit_b != 0 {
+            2.0 * (v - 0.4).max(0.0) * self.p.hw
+        } else {
+            v * self.p.hw
         }
     }
+    fn is_goal_src(&self, l: usize, i: i32, j: i32) -> bool {
+        match &self.r.goal {
+            Goal::Cells { .. } => self.gdir(l, i, j).0 != 0,
+            Goal::Ends { ra, lmask, .. } => lmask & (1 << l) != 0 && ra.at(l, i, j).is_some(),
+            Goal::Flood { .. } => false,
+        }
+    }
+    /// The relaxed distance map, backward from the goal cells: Dijkstra over (layer, cell) with this search's own cell
+    /// and via prices. It stops a little past the first start it settles; what it did not reach keeps that bound.
+    /// False when no start is reached at all.
+    fn relaxed(&mut self) -> bool {
+        let n = (3 * self.ww * self.wh) as usize;
+        let mut d = vec![f32::INFINITY; n];
+        let mut heap: BinaryHeap<(std::cmp::Reverse<u64>, u32)> = BinaryHeap::new();
+        let key = |v: f32| std::cmp::Reverse((v as f64 * 1e4) as u64);
+        let w = self.r.win;
+        let mut is_start = vec![false; n];
+        let mut sb = (i32::MAX, i32::MAX, i32::MIN, i32::MIN);
+        for s in self.r.starts {
+            if self.inwin(s.i, s.j) {
+                let k = self.wk(s.l as usize, s.i, s.j);
+                is_start[k] = true;
+                sb = (sb.0.min(s.i), sb.1.min(s.j), sb.2.max(s.i), sb.3.max(s.j));
+            }
+        }
+        // the sweep is aimed at the starts: a cell is settled in the order of its distance plus what is left to them
+        let lcmin = 0.05 * self.p.lc.iter().cloned().fold(f32::INFINITY, f32::min);
+        let hs = |i: i32, j: i32| -> f32 {
+            let dx = if i < sb.0 { sb.0 - i } else if i > sb.2 { i - sb.2 } else { 0 };
+            let dy = if j < sb.1 { sb.1 - j } else if j > sb.3 { j - sb.3 } else { 0 };
+            (dx.max(dy) as f32 + 0.41421356 * dx.min(dy) as f32) * lcmin
+        };
+        for l in 0..3usize {
+            for j in w.1..=w.3 {
+                for i in w.0..=w.2 {
+                    if self.is_goal_src(l, i, j) {
+                        let k = self.wk(l, i, j);
+                        d[k] = 0.0;
+                        heap.push((key(hs(i, j)), k as u32));
+                    }
+                }
+            }
+        }
+        let mut bound = f32::INFINITY;
+        let per = (self.ww * self.wh) as usize;
+        while let Some((std::cmp::Reverse(kd), k)) = heap.pop() {
+            let k = k as usize;
+            let dv = d[k];
+            let (l, rest) = (k / per, (k % per) as i32);
+            let (i, j) = (rest % self.ww + w.0, rest / self.ww + w.1);
+            if kd > key(dv + hs(i, j)).0 {
+                continue;
+            }
+            if dv + hs(i, j) > bound {
+                break;
+            }
+            if is_start[k] && bound.is_infinite() {
+                bound = dv * 1.15 + 2.0;
+            }
+            // the price of entering this cell, paid by whoever steps onto it
+            let (m, pn) = match self.cell(l, i, j, self.r.bit) {
+                Some(x) => x,
+                None => {
+                    if dv > 0.0 {
+                        continue;
+                    }
+                    (self.p.lc[l], 0.0)
+                }
+            };
+            for q in 0..8 {
+                let (a, e) = (i - DX[q], j - DY[q]);
+                if !self.inwin(a, e) {
+                    continue;
+                }
+                let nd = dv + 0.05 * if q % 2 == 1 { 1.41421356 } else { 1.0 } * m + pn;
+                let ku = self.wk(l, a, e);
+                if nd < d[ku] {
+                    d[ku] = nd;
+                    heap.push((key(nd + hs(a, e)), ku as u32));
+                }
+            }
+            if let Some(vc) = self.via(i, j, self.r.bit) {
+                for l2 in 0..3 {
+                    if l2 != l {
+                        let ku = self.wk(l2, i, j);
+                        if dv + vc < d[ku] {
+                            d[ku] = dv + vc;
+                            heap.push((key(dv + vc + hs(i, j)), ku as u32));
+                        }
+                    }
+                }
+            }
+        }
+        self.hcap = bound;
+        self.hmap = d;
+        bound.is_finite()
+    }
+}
+
+thread_local! {
+    /// Why the last search on this thread found no way.
+    pub static WHY: std::cell::RefCell<String> = std::cell::RefCell::new(String::new());
+}
+
+fn why(s: String) {
+    if std::env::var("NROUTE_DEBUG").is_ok() {
+        eprintln!("    no way: {}", s);
+    }
+    WHY.with(|w| *w.borrow_mut() = s);
+}
+
+pub fn last_why() -> String {
+    WHY.with(|w| w.borrow().clone())
 }
 
 pub fn search(g: &Grid, p: &Params, r: &Req) -> Option<Found> {
     let fat = r.bit_b != 0;
-    let c = Ctx { g, p, r, ww: r.win.2 - r.win.0 + 1, wh: r.win.3 - r.win.1 + 1 };
+    let (ww, wh) = (r.win.2 - r.win.0 + 1, r.win.3 - r.win.1 + 1);
+    let mut c = Ctx { hmap: Vec::new(), hcap: 0.0, g, p, r, ww, wh };
+    if !matches!(r.goal, Goal::Flood { .. }) && !c.relaxed() {
+        why("walled: no start reaches the goal even without the turn rule and the via limit".into());
+        return None;
+    }
     assert!(c.ww <= 4096 && c.wh <= 4096 && r.maxv < 16);
     let nv = r.maxv as usize + 1;
     let mut st = Store::new(r.win, nv);
-    let hmin = 0.05 * p.lc.iter().cloned().fold(f32::INFINITY, f32::min);
     let mut heap: BinaryHeap<Item> = BinaryHeap::new();
     let mut cnt = 0u64;
     let (i0, j0) = (r.win.0, r.win.1);
@@ -277,20 +427,23 @@ pub fn search(g: &Grid, p: &Params, r: &Req) -> Option<Found> {
         if s.cost < st.g[t][o] {
             st.g[t][o] = s.cost;
             st.par[t][o] = K_START;
-            heap.push(Item { f: s.cost + c.h(s.i, s.j, hmin), cnt, s: pack(s_, i0, j0), g: s.cost });
+            heap.push(Item { f: s.cost + c.h(s.l as usize, s.i, s.j), cnt, s: pack(s_, i0, j0), g: s.cost });
             cnt += 1;
         }
     }
     let mut pops = 0u64;
     let mut best: Option<(f32, St)> = None;
+    let mut closest = (f32::INFINITY, St { l: 0, i: 0, j: 0, d: 0, v: 0 });
     macro_rules! relax {
         ($ns:expr, $cost:expr, $code:expr) => {{
             let ns: St = $ns;
             let (t, o) = st.at(ns);
-            if $cost < st.g[t][o] {
+            // a state reached as cheaply with fewer vias makes this one useless
+            let lo = o - ns.v as usize;
+            if $cost < st.g[t][o] && !(lo..o).any(|q| st.g[t][q] <= $cost) {
                 st.g[t][o] = $cost;
                 st.par[t][o] = $code;
-                heap.push(Item { f: $cost + c.h(ns.i, ns.j, hmin), cnt, s: pack(ns, i0, j0), g: $cost });
+                heap.push(Item { f: $cost + c.h(ns.l as usize, ns.i, ns.j), cnt, s: pack(ns, i0, j0), g: $cost });
                 cnt += 1;
             }
         }};
@@ -302,10 +455,11 @@ pub fn search(g: &Grid, p: &Params, r: &Req) -> Option<Found> {
             }
         }
         let s = unpack(it.s, i0, j0);
-        let (t, o) = st.at(s);
-        if it.g > st.g[t][o] {
+        let (t, o_ix) = st.at(s);
+        if it.g > st.g[t][o_ix] {
             continue;
         }
+        let o = o_ix;
         let (l, d) = (s.l as usize, s.d as usize);
         match &r.goal {
             Goal::Cells { .. } => {
@@ -315,17 +469,29 @@ pub fn search(g: &Grid, p: &Params, r: &Req) -> Option<Found> {
                     break;
                 }
             }
-            Goal::Disc { ci, cj, r: rr, w, lmask, lbias } => {
-                let d2 = (s.i - ci) * (s.i - ci) + (s.j - cj) * (s.j - cj);
-                if d < 8 && d2 <= rr * rr && lmask & (1 << l) != 0 {
-                    let fin = it.g + w * (d2 as f32).sqrt() * 0.05 + lbias[l];
-                    if best.map_or(true, |b| fin < b.0) {
-                        best = Some((fin, s));
+            Goal::Ends { ra, rb, lmask, w } => {
+                if d < 8 && lmask & (1 << l) != 0 {
+                    let o = off(d);
+                    if let (Some((ca, va)), Some((cb, vb))) = (ra.at(l, s.i + o.0, s.j + o.1), rb.at(l, s.i - o.0, s.j - o.1)) {
+                        let fin = it.g + w * (ca + cb);
+                        if s.v + va.max(vb) <= r.maxv && st.par[t][o_ix] != K_START && best.map_or(true, |b| fin < b.0) {
+                            best = Some((fin, s));
+                        }
                     }
+                }
+            }
+            Goal::Flood { max } => {
+                // the bound is on the way's length: a via's price does not shorten it
+                if it.g - s.v as f32 * p.via_cost > *max {
+                    continue;
                 }
             }
         }
         pops += 1;
+        let hh = it.f - it.g;
+        if hh < closest.0 {
+            closest = (hh, s);
+        }
         if pops > p.max_pops {
             break;
         }
@@ -435,6 +601,47 @@ pub fn search(g: &Grid, p: &Params, r: &Req) -> Option<Found> {
             }
         }
     }
+    if let Goal::Flood { .. } = r.goal {
+        // the cheapest state per cell and layer
+        let n = (3 * c.ww * c.wh) as usize;
+        let mut reach = Reach { win: r.win, cost: vec![f32::INFINITY; n], v: vec![0; n] };
+        let per = (st.slot.len() / 3) as i32;
+        for (t, &sl) in st.slot.iter().enumerate() {
+            if sl == 0 {
+                continue;
+            }
+            let (l, rest) = (t as i32 / per, t as i32 % per);
+            let (ty, tx) = (rest / st.tw, rest % st.tw);
+            let g = &st.g[(sl - 1) as usize];
+            for cy in 0..32 {
+                for cx in 0..32 {
+                    let (x, y) = (tx * 32 + cx, ty * 32 + cy);
+                    if x >= c.ww || y >= c.wh {
+                        continue;
+                    }
+                    let b0 = ((cy * 32 + cx) as usize) * 9 * nv;
+                    let k = (l * c.ww * c.wh + y * c.ww + x) as usize;
+                    for q in 0..9 * nv {
+                        if g[b0 + q] < reach.cost[k] {
+                            reach.cost[k] = g[b0 + q];
+                            reach.v[k] = (q % nv) as u8;
+                        }
+                    }
+                }
+            }
+        }
+        return Some(Found { reach: Some(reach), cost: 0.0, states: vec![], pops });
+    }
+    if best.is_none() {
+        let at = format!("layer {} ({:.2}, {:.2}) with {} vias used", closest.1.l, 99.0 + closest.1.i as f32 * 0.05, 96.0 + closest.1.j as f32 * 0.05, closest.1.v);
+        why(if pops > p.max_pops {
+            format!("search effort ran out ({} states); closest at {}, {:.1} left", p.max_pops, at, closest.0)
+        } else if closest.0 < 0.5 {
+            format!("the goal copper is reached, but only with more vias than the limit leaves there; at {}", at)
+        } else {
+            format!("every way inside the window and the via limit ends short of the goal; closest at {}, {:.1} left", at, closest.0)
+        });
+    }
     let (cost, end) = best?;
     let mut states = vec![end];
     let mut s = end;
@@ -460,7 +667,7 @@ pub fn search(g: &Grid, p: &Params, r: &Req) -> Option<Found> {
         states.push(s);
     }
     states.reverse();
-    Some(Found { cost, states, pops })
+    Some(Found { reach: None, cost, states, pops })
 }
 
 /// A single net's states as copper.

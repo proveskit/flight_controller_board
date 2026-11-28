@@ -22,12 +22,14 @@ Scope tonight: the I2C + west crossing group (10 buses + MUX_RESET, 69 links). C
   `ecc(point)` = most vias from the point to any pad of its piece.
 - **Search state** = (layer, i, j, dir 0..7 or 8 = free, vias used). The via budget is a state dimension: a via
   move exists only while `v + 1 <= maxv`; a goal cell accepts only `v <= maxv - ecc(goal)`. Start `v = ecc(start)`.
-  So "4 vias between two parts" cannot be traded for cost. Storage: lazily allocated 64x64 tiles.
+  So "4 vias between two parts" cannot be traded for cost. Storage: lazily allocated 32x32 tiles.
 - **Pair as one object**: the state is the pair's centre line; a move checks both track cells at +/-0.2 mm (4 cells,
   (3,3) on diagonals) plus the outer corner. A layer change is one macro move: both lines splay to two vias 1.4 mm
   apart and close again on the new layer (straight through the vias). The two tracks are generated from the centre
-  line, never searched apart, so side-by-side holds by construction between the merge points. Each end joins its
-  pads by two single-net breakouts no longer than `alone_max`; their vias come out of the same budget.
+  line, never searched apart, so side-by-side holds by construction between the two ends. An end is priced and
+  bounded by **reach maps**: per line, a flood from its pads no longer than `alone_max` gives the cost and vias of the
+  way out from every cell; the pair may start and end only where both lines have one, and those vias come out of the
+  same budget. The two ways out are then searched for real; a failure retries without that end's layer.
 - Moves are 8-neighbour steps; a turn is 45 degrees and costs a jump of `minrun` cells: H / V / 45 only, no acute.
 
 ## Negotiation loop (PathFinder)
@@ -41,17 +43,21 @@ Scope tonight: the I2C + west crossing group (10 buses + MUX_RESET, 69 links). C
    order and re-routed with foreign claims as hard blocks. A leg with no way stays OPEN. The result never holds a
    conflict and never a waiver the table did not pre-approve.
 5. Deterministic: fixed object and leg order, heap ordered by (f, push counter), no threads, no randomness, f32
-   costs computed in one fixed order. Every setting is echoed into the result.
+   costs computed in one fixed order. Every setting is echoed into the result; wall-clock time is not in it.
+6. Search order: the distance left is the exact distance of the relaxed problem (single steps, any turn, no via
+   limit), swept backward from the goal cells per search with the same prices. A state reached as cheaply with
+   fewer vias prunes the one with more. One search settles at most `max_pops` states; running out counts as no way.
+7. Via thrift on buses of many parts (preferences, not limits): a drop (one part joining a bus of several) is first
+   tried with `drop_vias` vias of its own, and a group of more than `multidrop_parts` parts prices a via higher.
 
 ## Outputs
-- `result.txt` (Rust): tracks and vias per net, per-leg status / vias / length / pair side-by-side and alone mm.
-- `plan.json` (same shape as s6n's, so s6n `check.py` is the independent exact check) -> recipe file laid by
-  `route_recipes.py --sketch --sketch-recipe` (the existing generator path, locked copper, 0.15 mm cut in the MCU area).
-- `report.json` / decision table: one row per leg (closed / open / pre-approved class), soft moves, settings.
+- `result.txt` (Rust): tracks and vias per net; per leg its status, vias, length, side-by-side and alone mm, and why
+  it found no way. `nroute_emit.py`: `plan.json` (s6n's shape, so s6n `check.py` is the independent exact check),
+  `report.json` (the decision table: one row per leg, soft moves, settings) and the recipe that
+  `route_recipes.py --sketch --sketch-recipe` lays as locked copper (0.15 mm cut in the MCU area).
 - `near_miss.json`: for each OPEN leg up to 3 options, measured: +1 via, +2 vias, unpaired; vias, length, what moves.
 - Re-run named objects: `--only NAME,...` loads the previous result, keeps every other object as fixed claims.
 
 ## Inputs reused, not re-derived
-s6n `dump.py` / `grid.py` / `slots.py` (static maps, validated by a real DRC run), `defs.ALL` (the 69 links),
-`RES_*` / `KEEP_PADS` reservations, `check.py`, `emit.py`. The s6n FAN recipe is NOT used: the mux fan-out is the
-router's job here, because that recipe was cut from an unpaired 6-via plan.
+s6n `dump.py` / `grid.py` / `slots.py` (static maps, validated by a real DRC run), `defs.ALL` (the 69 links), the
+`RES_*` / `KEEP_PADS` reservations, `check.py`. The s6n FAN recipe is NOT used: the mux fan-out is the router's job.
