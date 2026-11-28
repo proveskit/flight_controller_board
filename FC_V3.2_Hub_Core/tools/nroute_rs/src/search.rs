@@ -21,13 +21,11 @@ pub struct Params {
     /// Price every free cell by its layer's length cost only (no history, claims or switching nearby): the reach
     /// floods bound a way by its length, and a price would shrink them where the board is busy.
     pub plain: bool,
-    /// Price of a cell beside the net's own copper (see `cell`).
-    pub own_near: f32,
 }
 
 impl Default for Params {
     fn default() -> Self {
-        Params { turn: 0.3, minrun: 6, fat_minrun: 10, via_cost: 7.0, lc: [1.12, 1.0, 1.3], pen: 0.5, hard: false, max_pops: 40_000_000, hw: 1.0, vbound: true, plain: false, own_near: 0.0 }
+        Params { turn: 0.3, minrun: 6, fat_minrun: 10, via_cost: 7.0, lc: [1.12, 1.0, 1.3], pen: 0.5, hard: false, max_pops: 40_000_000, hw: 1.0, vbound: true, plain: false }
     }
 }
 
@@ -261,11 +259,7 @@ impl<'a> Ctx<'a> {
         if self.p.plain {
             return Some((self.p.lc[l], 0.0));
         }
-        // beside its own net's copper (inside that copper's clearance disc, not on its centre line): electrically one
-        // net, but a second line run there doubles the copper and leaves ends a grid step apart (f1: 23 joints the
-        // angle gate refuses). A tee crosses a few such cells; a run alongside pays for every one.
-        let near_own = if o & bit != 0 && self.g.own[l][k] & bit == 0 { self.p.own_near } else { 0.0 };
-        Some((self.p.lc[l] * self.g.mult[l][k] * (1.0 + self.g.hist[l][k]), self.p.pen * f as f32 + near_own))
+        Some((self.p.lc[l] * self.g.mult[l][k] * (1.0 + self.g.hist[l][k]), self.p.pen * f as f32))
     }
     #[inline]
     fn via(&self, i: i32, j: i32, bit: u32) -> Option<f32> {
