@@ -540,6 +540,16 @@ impl Router {
                     let bit = self.nets[n].bit;
                     let (l0, p0) = (p.segs[0].0, p.segs[0].1[0]);
                     let (ln, pn) = (p.segs.last().unwrap().0, *p.segs.last().unwrap().1.last().unwrap());
+                    // a way out leaves the line's end along the line's own end segment (not the centre's heading:
+                    // after a turn the two differ, and the joint bent by 90 degrees, run f1)
+                    let heading = |a: (i32, i32), b: (i32, i32), dflt: u8| -> u8 {
+                        let (sx, sy) = ((b.0 - a.0).signum(), (b.1 - a.1).signum());
+                        (0..8).find(|&k| DX[k] == sx && DY[k] == sy).map_or(dflt, |k| k as u8)
+                    };
+                    let first = &p.segs[0].1;
+                    let last = &p.segs.last().unwrap().1;
+                    let h_in = if first.len() > 1 { heading(first[0], first[1], h0) } else { h0 };
+                    let h_out = if last.len() > 1 { heading(last[last.len() - 2], last[last.len() - 1], hn) } else { hn };
                     let ea = self.nets[n].ecc(node[q][0]);
                     let bw = |s: &Self, c: (i32, i32), e: usize| {
                         let mut pts = s.piece_pts(n, node[q][e]);
@@ -549,7 +559,7 @@ impl Router {
                     };
                     let nmax = self.nets[n].maxv;
                     let wb = bw(self, pn, 1);
-                    let fb = match self.find_single(o, n, &[Start { l: ln, i: pn.0, j: pn.1, d: hn, v: ea + vp, cost: 0.0 }], node[q][1], wb, nmax) {
+                    let fb = match self.find_single(o, n, &[Start { l: ln, i: pn.0, j: pn.1, d: h_out, v: ea + vp, cost: 0.0 }], node[q][1], wb, nmax) {
                         Some(x) => x,
                         None => {
                             fail.1 |= 1 << ln;
@@ -565,7 +575,7 @@ impl Router {
                     let gb = self.goals(n, node[q][1], (endb.i, endb.j, endb.i, endb.j), nmax);
                     let eb_real = nmax - gb.gv[endb.l as usize];
                     let wa = bw(self, p0, 0);
-                    let fa = match self.find_single(o, n, &[Start { l: l0, i: p0.0, j: p0.1, d: (h0 + 4) % 8, v: eb_real + pb.vias.len() as u8 + vp, cost: 0.0 }], node[q][0], wa, nmax) {
+                    let fa = match self.find_single(o, n, &[Start { l: l0, i: p0.0, j: p0.1, d: (h_in + 4) % 8, v: eb_real + pb.vias.len() as u8 + vp, cost: 0.0 }], node[q][0], wa, nmax) {
                         Some(x) => x,
                         None => {
                             fail.0 |= 1 << l0;
