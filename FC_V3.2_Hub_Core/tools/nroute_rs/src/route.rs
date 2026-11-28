@@ -436,11 +436,14 @@ impl Router {
             let mut row = Vec::new();
             for e in 0..2 {
                 let mut st: Vec<Start> = self.starts_of(nn[q], node[q][e]).into_iter().map(|s| Start { v: 0, ..s.0 }).collect();
-                // the end's piece may hold lines laid already (a bus that reached this part before): the way out may
-                // tee onto them as onto any line (the cells `goals` offers), so the reach floods from them too
-                st.extend(self.tee_cells(nn[q], node[q][e]).into_iter().map(|(l, i, j)| Start { l, i, j, d: 8, v: 0, cost: 0.0 }));
                 st.retain(|s| (s.i - xy[q][e].0).abs() <= am && (s.j - xy[q][e].1).abs() <= am);
-                let w = self.win_of(&[xy[q][e]], am + 10);
+                // the end's piece may hold lines laid already (the bus this part joins): the pair may end beside them
+                // anywhere inside its window and tee on, as a drop joins a bus (the vias of the tee are checked when
+                // the way out is searched), so the reach floods from them too
+                st.extend(self.tee_cells(nn[q], node[q][e]).into_iter().filter(|c| c.1 >= win.0 && c.2 >= win.1 && c.1 <= win.2 && c.2 <= win.3).map(|(l, i, j)| Start { l, i, j, d: 8, v: 0, cost: 0.0 }));
+                let mut pts: Vec<(i32, i32)> = st.iter().map(|s| (s.i, s.j)).collect();
+                pts.push(xy[q][e]);
+                let w = self.win_of(&pts, am + 10);
                 let req = Req { bit: self.nets[nn[q]].bit, bit_b: 0, obj: self.obj_mask(o), starts: &st, goal: Goal::Flood { max: flood_max }, win: w, hbox: w, maxv: 2 };
                 let f = search(&self.g, &self.p, &req).unwrap();
                 self.pops += f.pops;
@@ -540,7 +543,7 @@ impl Router {
                         let mut pts = s.piece_pts(n, node[q][e]);
                         pts.retain(|x| (x.0 - c.0).abs() <= 2 * r + 40 && (x.1 - c.1).abs() <= 2 * r + 40);
                         pts.push(c);
-                        s.win_of(&pts, 60)
+                        s.win_of(&pts, am + 10)
                     };
                     let nmax = self.nets[n].maxv;
                     let wb = bw(self, pn, 1);
