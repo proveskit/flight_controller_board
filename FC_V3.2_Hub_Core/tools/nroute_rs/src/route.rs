@@ -507,15 +507,30 @@ impl Router {
                 // lay the pair for the trial, then the four ways out; the trial copper comes off again below
                 let lines = [(nn[side], pp[0].clone()), (nn[1 - side], pp[1].clone())];
                 let mut temp: Vec<NetPath> = Vec::new();
+                let mut done: Vec<Line> = Vec::new();
+                let mut cost = f.cost;
+                let mut lo = LegOut::default();
+                // the ways out are laid one line after the other: the first may take the second's way, so a failure
+                // is tried once more with the other line first
+                for order in 0..2usize {
+                if order == 1 {
+                    if done.len() == 2 {
+                        break;
+                    }
+                    let refs: Vec<&NetPath> = temp.iter().collect();
+                    self.g.clear(self.obj_mask(o), &refs);
+                    self.restamp(o);
+                }
+                temp.clear();
                 for (n, p) in &lines {
                     let bit = self.nets[*n].bit;
                     self.g.stamp(bit, p);
                     temp.push(p.clone());
                 }
-                let mut done: Vec<Line> = Vec::new();
-                let mut cost = f.cost;
-                let mut lo = LegOut { ok: true, side: pp[0].len_mm().min(pp[1].len_mm()), ..Default::default() };
-                for (n, p) in &lines {
+                done.clear();
+                cost = f.cost;
+                lo = LegOut { ok: true, side: pp[0].len_mm().min(pp[1].len_mm()), ..Default::default() };
+                for (n, p) in [&lines[order], &lines[1 - order]] {
                     let (n, q) = (*n, if *n == na { 0 } else { 1 });
                     let bit = self.nets[n].bit;
                     let (l0, p0) = (p.segs[0].0, p.segs[0].1[0]);
@@ -571,6 +586,7 @@ impl Router {
                     lo.vias[q] = whole.vias.len() as u8;
                     lo.len[q] = whole.len_mm();
                     done.push(Line { n, whole, enda: *fa.states.last().unwrap(), endb });
+                }
                 }
                 let refs: Vec<&NetPath> = temp.iter().collect();
                 self.g.clear(self.obj_mask(o), &refs);
