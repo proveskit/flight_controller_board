@@ -23,7 +23,7 @@ COSTS = dict(lc_f=1.12, lc_l3=1.0, lc_b=1.3, via_cost=7.0, turn=0.3, minrun=2, f
 # states one search may settle (a search that runs out counts as no way), the weight of the distance left, the vias
 # a drop (one part joining a bus of several) is first tried with (a preference: it is tried without it after), and
 # vbound: prune states that can no longer end within the via limit (a 0-1 sweep from the goal; exact, never loses a way).
-NEGOTIATION = dict(pen0=0.5, grow=1.5, h_inc=0.3, max_pass=12, max_pops=4000000, hw=1.1, drop_vias=1, vbound=1)
+NEGOTIATION = dict(pen0=0.5, grow=1.5, h_inc=0.3, max_pass=6, max_pops=4000000, hw=1.1, drop_vias=1, vbound=1)
 
 # Lock tiers (Q2). HARD never moves. SOFT may be re-laid at a cost and is listed in the run report; this version
 # keeps SOFT copper where it is (soft moves: 0) and only records the tier.

@@ -445,7 +445,9 @@ impl Router {
                 pts.push(xy[q][e]);
                 let w = self.win_of(&pts, am + 10);
                 let req = Req { bit: self.nets[nn[q]].bit, bit_b: 0, obj: self.obj_mask(o), starts: &st, goal: Goal::Flood { max: flood_max }, win: w, hbox: w, maxv: 2 };
-                let f = search(&self.g, &self.p, &req).unwrap();
+                let mut pp = self.p.clone();
+                pp.plain = true;
+                let f = search(&self.g, &pp, &req).unwrap();
                 self.pops += f.pops;
                 row.push(f.reach.unwrap());
             }
@@ -710,6 +712,22 @@ impl Router {
         bad
     }
 
+    /// Links the object holds closed: a pair leg counts two, a single one.
+    fn closed(&self, o: usize) -> usize {
+        self.objs[o].out.iter().zip(self.objs[o].legs.iter()).filter(|(l, _)| l.ok).map(|(_, g)| if matches!(g, Leg::Pair { .. }) { 2 } else { 1 }).sum()
+    }
+
+    /// The other objects whose claims an object's copper lies in.
+    fn clash_owners(&self, o: usize) -> Vec<usize> {
+        let mut bits = 0u32;
+        let obj = self.obj_mask(o);
+        for (l, k) in self.conflicts(o) {
+            bits |= if l == 3 { self.g.ov[k] | self.g.vd[k] } else { self.g.oc[l as usize][k] };
+        }
+        bits &= !obj;
+        (0..self.objs.len()).filter(|&x| x != o && self.obj_mask(x) & bits != 0).collect()
+    }
+
     fn open(&self, o: usize) -> usize {
         self.objs[o].out.iter().filter(|l| !l.ok).count()
     }
@@ -763,14 +781,45 @@ impl Router {
             self.p.pen *= self.rules.grow;
         }
         self.p.hard = true;
+        // legalise: an object still in conflict is laid again with foreign claims as blocks; when that costs it links,
+        // the objects it clashes with are laid again instead, and the cheaper of the two is kept. Either way the
+        // clash is gone (who was laid again holds no foreign claim), so the loop ends.
         loop {
             let bad: Vec<usize> = only.iter().cloned().filter(|&o| !self.conflicts(o).is_empty()).collect();
             let o = match bad.last() {
                 Some(o) => *o,
                 None => break,
             };
+            let mut others = self.clash_owners(o);
+            others.retain(|x| only.contains(x));
+            let before_o = self.closed(o);
+            let snap_o = self.snapshot(o);
             self.route_object(o);
-            self.log.push(format!("legalise {}: {} legs open", self.objs[o].name, self.open(o)));
+            let loss_a = before_o.saturating_sub(self.closed(o));
+            if loss_a == 0 || others.is_empty() {
+                self.log.push(format!("legalise {}: {} legs open", self.objs[o].name, self.open(o)));
+                continue;
+            }
+            let state_a = self.snapshot(o);
+            self.restore(o, snap_o);
+            let mut snaps = Vec::new();
+            let mut loss_b = 0;
+            for &x in &others {
+                let before = self.closed(x);
+                snaps.push((x, self.snapshot(x)));
+                self.route_object(x);
+                loss_b += before.saturating_sub(self.closed(x));
+            }
+            if loss_b < loss_a && self.conflicts(o).is_empty() {
+                let names: Vec<String> = others.iter().map(|&x| self.objs[x].name.clone()).collect();
+                self.log.push(format!("legalise {}: kept; laid again instead: {} ({} links lost against {})", self.objs[o].name, names.join(" "), loss_b, loss_a));
+            } else {
+                for (x, sn) in snaps.into_iter().rev() {
+                    self.restore(x, sn);
+                }
+                self.restore(o, state_a);
+                self.log.push(format!("legalise {}: {} legs open", self.objs[o].name, self.open(o)));
+            }
         }
         // one more try, as blocks, for what stayed open: the others' copper is final now. Kept only when it closes more.
         for &o in only {

@@ -50,6 +50,15 @@ Scope tonight: the I2C + west crossing group (10 buses + MUX_RESET, 69 links). C
 7. Via thrift on buses of many parts (preferences, not limits): a drop (one part joining a bus of several) is first
    tried with `drop_vias` vias of its own, and a group of more than `multidrop_parts` parts prices a via higher.
 
+## Search aids added on Opus (2026-11-28, each measured in trail.tsv)
+- Via bound: a 0-1 sweep from the goal gives the fewest vias any way still needs; a state that cannot end within
+  the limit is never searched (exact). The relaxed map of a pair steps only where both lines beside the step's
+  heading are free and changes layer where the via macro lands. Reach floods are priced by length only.
+- A pair end may tee onto any laid line of its piece inside the window (a drop joining its bus). A pair leg that
+  fails is searched again from its other end; its two ways out are retried with the other line first.
+- Rule table: buses as chains or drops, never three pairs into one part's two pins; legs ordered by the via
+  budget (forced finger hop, pair, pull-ups teeing on); minrun 2 so a line can jog onto 0.5 / 0.65 mm pins.
+
 ## Outputs
 - `result.txt` (Rust): tracks and vias per net; per leg its status, vias, length, side-by-side and alone mm, and why
   it found no way. `nroute_emit.py`: `plan.json` (s6n's shape, so s6n `check.py` is the independent exact check),

@@ -18,11 +18,14 @@ pub struct Params {
     pub hw: f32,
     /// Prune states that cannot end within the via limit (the via lower bound map).
     pub vbound: bool,
+    /// Price every free cell by its layer's length cost only (no history, claims or switching nearby): the reach
+    /// floods bound a way by its length, and a price would shrink them where the board is busy.
+    pub plain: bool,
 }
 
 impl Default for Params {
     fn default() -> Self {
-        Params { turn: 0.3, minrun: 6, fat_minrun: 10, via_cost: 7.0, lc: [1.12, 1.0, 1.3], pen: 0.5, hard: false, max_pops: 40_000_000, hw: 1.0, vbound: true }
+        Params { turn: 0.3, minrun: 6, fat_minrun: 10, via_cost: 7.0, lc: [1.12, 1.0, 1.3], pen: 0.5, hard: false, max_pops: 40_000_000, hw: 1.0, vbound: true, plain: false }
     }
 }
 
@@ -253,6 +256,9 @@ impl<'a> Ctx<'a> {
         if f > 0 && self.p.hard {
             return None;
         }
+        if self.p.plain {
+            return Some((self.p.lc[l], 0.0));
+        }
         Some((self.p.lc[l] * self.g.mult[l][k] * (1.0 + self.g.hist[l][k]), self.p.pen * f as f32))
     }
     #[inline]
@@ -267,6 +273,9 @@ impl<'a> Ctx<'a> {
         let f = ((self.g.ov[k] | self.g.vd[k]) & !self.r.obj).count_ones();
         if f > 0 && self.p.hard {
             return None;
+        }
+        if self.p.plain {
+            return Some(self.p.via_cost);
         }
         Some(self.p.via_cost * (1.0 + self.g.histv[k]) + self.g.viac[k] + self.p.pen * 6.0 * f as f32)
     }
