@@ -29,6 +29,16 @@ pub struct NetPath {
 }
 
 impl NetPath {
+    /// A joint on one layer that turns more than 45 degrees (H / V / 45 lines may only bend by 45 at a time).
+    pub fn sharp(&self) -> bool {
+        self.segs.iter().any(|(_, pl)| {
+            pl.windows(3).any(|w| {
+                let (a, b) = ((w[1].0 - w[0].0, w[1].1 - w[0].1), (w[2].0 - w[1].0, w[2].1 - w[1].1));
+                let n = ((a.0 * a.0 + a.1 * a.1) as f64).sqrt() * ((b.0 * b.0 + b.1 * b.1) as f64).sqrt();
+                n > 0.0 && ((a.0 * b.0 + a.1 * b.1) as f64) / n < 0.7
+            })
+        })
+    }
     pub fn reversed(&self) -> NetPath {
         let mut segs: Vec<_> = self.segs.iter().rev().cloned().collect();
         for s in &mut segs {

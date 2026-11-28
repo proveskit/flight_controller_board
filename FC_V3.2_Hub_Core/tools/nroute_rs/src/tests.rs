@@ -173,3 +173,15 @@ fn pair_changes_layer_together() {
     }
     assert!(p.paths.iter().all(|x| x.1.angles_ok()));
 }
+
+/// A line may bend by 45 degrees at a joint, never more (f1: a pair line left a pad 0.1 mm east, then turned south).
+#[test]
+fn sharp_joint_is_refused() {
+    use crate::grid::NetPath;
+    let right = NetPath { segs: vec![(0, vec![(1085, 1585), (1087, 1585), (1087, 1599)])], vias: vec![] };
+    let chamfered = NetPath { segs: vec![(0, vec![(1085, 1585), (1087, 1585), (1089, 1587), (1089, 1599)])], vias: vec![] };
+    let across_layers = NetPath { segs: vec![(0, vec![(0, 0), (5, 0)]), (2, vec![(5, 0), (5, 9)])], vias: vec![(5, 0)] };
+    assert!(right.sharp());
+    assert!(!chamfered.sharp());
+    assert!(!across_layers.sharp());
+}

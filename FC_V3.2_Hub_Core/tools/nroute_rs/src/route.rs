@@ -588,6 +588,13 @@ impl Router {
                     }
                     cost += fa.cost + fb.cost;
                     let whole = pa.reversed().join(p.clone()).join(pb);
+                    if whole.sharp() {
+                        // a line that bends by more than 45 degrees (where a way out meets the pair, or at the pair's
+                        // first turn) breaks the H / V / 45 rule: this try has no legal way
+                        pair_why = format!("{} would bend by more than 45 degrees", self.nets[n].name);
+                        fail.0 |= 1 << l0;
+                        break;
+                    }
                     lo.vias[q] = whole.vias.len() as u8;
                     lo.len[q] = whole.len_mm();
                     done.push(Line { n, whole, enda: *fa.states.last().unwrap(), endb });
@@ -750,6 +757,11 @@ impl Router {
                 let bad = self.conflicts(o);
                 if !bad.is_empty() {
                     nbad += 1;
+                    if std::env::var("NROUTE_DEBUG").is_ok() {
+                        let owners: Vec<String> = self.clash_owners(o).iter().map(|&x| self.objs[x].name.clone()).collect();
+                        let (l, k) = bad[0];
+                        eprintln!("  clash {} ({} cells) with {:?}, first at layer {} ({:.2}, {:.2})", self.objs[o].name, bad.len(), owners, l, 99.0 + (k as i32 % self.g.nx) as f32 * 0.05, 96.0 + (k as i32 / self.g.nx) as f32 * 0.05);
+                    }
                     for (l, k) in &bad {
                         if *l == 3 {
                             self.g.histv[*k] += self.rules.h_inc;
