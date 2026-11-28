@@ -15,8 +15,12 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard
   crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
-  i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper
-  escape        the first I2C lay's BATT_SCL line round face 2's e-fuse block, which walls FACE2_ENABLE in; no python with shapely
+  i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper; a via land 0.05 mm inside the inhibit lane
+                with its centre outside; a second break of a net listed open; USB as a fast line
+  escape        the first I2C lay's BATT_SCL line round face 2's e-fuse block, which walls FACE2_ENABLE in; no python with shapely; a pad with a
+                via spot under 0.05 mm2 without its named entry; a stale entry; a bound over the measure
+  via keep-clear  a via between the pads of TH1, 0.23 mm from a pad of the radio module, under its body, 0.2 mm from a finger of another net;
+                an earlier via closer than its named bound
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
@@ -148,6 +152,27 @@ def walled_pad(board, out):
         t.SetLayer(pcbnew.F_Cu)
         t.SetNet(net)
         b.Add(t)
+    b.Save(out)
+    return out
+
+
+def dump_with_via(dump, out, net, x, y):
+    """The board dump (escape_dump.py) with one more 0.6 / 0.3 mm via of the named net (short name) at (x, y) mm. The fault goes into
+    the dump and not the board: KiCad gives a via that touches no copper of its net the net of the plane it stands in when the board is read."""
+    import json
+    d = json.load(open(dump))
+    full = next(p["net"] for p in d["pads"] if p["net"].split("/")[-1] == net)
+    d["vias"].append(dict(net=full, x=x, y=y, d=0.6, drill=0.3, top="F.Cu", bot="B.Cu"))
+    json.dump(d, open(out, "w"))
+    return out
+
+
+def without_longest(board, out, net, layer):
+    """The board without the longest track of the named net on one layer (a second break of the net)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    ts = [t for t in b.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname().split("/")[-1] == net and b.GetLayerName(t.GetLayer()) == layer]
+    b.Remove(max(ts, key=lambda t: t.GetLength()))
     b.Save(out)
     return out
 
@@ -334,6 +359,45 @@ def main():
     case("escape: a line that walls FACE2_ENABLE in fails", rc == 1 and "FAIL escape: R176.1, U40.2 [FACE2_ENABLE]" in out, out + err)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")], HUBCORE_SHAPELY_PY=os.path.join(work, "no_python"))
     case("escape: no python with shapely fails the gate", rc == 1 and "the gate did not run" in out, out + err)
+    # stage 6 review B: the stricter escape flood (F5), the named entries, the via keep-clear rules (F7, F8)
+    rb = os.path.join(work, "routed.kicad_pcb")
+    q11 = '    "Q11.1": ("INH_EN3", 0.047, '
+    d = tools(work, "esc_unnamed", [("buses.py", q11, '    "Q11.0": ("INH_EN3", 0.047, ')])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
+    case("escape: a pad whose largest via spot is under 0.05 mm2 fails without its named entry, and the entry that names no walled pad fails",
+         rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out and "largest via spot 0.047" in out and "the ESCAPE_NAMED entry Q11.0 is not needed" in out, out + err)
+    d = tools(work, "esc_bound", [("buses.py", q11, '    "Q11.1": ("INH_EN3", 0.049, ')])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
+    case("escape: a named pad under its entry's bound fails", rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out, out + err)
+    spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
+    dump = os.path.join(work, "routed_dump.json")
+    run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
+    rc, out, err = run([spy, os.path.join(sound, "via_keepout_check.py"), dump])
+    case("via keep-clear: the routed board passes with its one named earlier via", rc == 0 and "1 named earlier vias, 0 failures" in out, out + err)
+    for name, net, x, y, want in (("between the pads of a two-pad part (TH1)", "F4_SDA", 114.4, 158.0, "FAIL via keep-clear (two-pad): F4_SDA via at (114.400, 158.000) stands between the pads of TH1"),
+                                  ("0.23 mm from a pad of the radio module", "SCL1", 120.3, 155.55, "FAIL via keep-clear (body): SCL1 via at (120.300, 155.550) stands 0.230 mm from pad U13.13"),
+                                  ("under the radio module's body", "SCL1", 120.3, 150.0, "FAIL via keep-clear (body): SCL1 via at (120.300, 150.000) stands under the body of U13"),
+                                  ("0.2 mm from a card-edge finger of another net", "F3_SCL", 146.7, 188.7, "FAIL via keep-clear (finger): F3_SCL via at (146.700, 188.700) stands 0.200 mm from finger J43.3 [GND]")):
+        fb = dump_with_via(dump, os.path.join(work, "viafault.json"), net, x, y)
+        rc, out, err = run([spy, os.path.join(sound, "via_keepout_check.py"), fb])
+        case("via keep-clear: a via %s fails" % name, rc == 1 and want in out and ", 1 failures" in out, out + err)
+    d = tools(work, "via_earlier", [("buses.py", '    ("finger", "GND", 102.3, 146.3): (0.21, ', '    ("finger", "GND", 102.3, 146.3): (0.22, ')])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
+    case("via keep-clear: an earlier via closer than its entry's bound fails", rc == 1 and "closer than its entry's bound 0.22" in out, out + err)
+    # F4: the kept lanes are tested on the copper. The inhibit box drawn 0.05 mm wider: the land of F3_SCL's via at (141.9, 184.2) then
+    # reaches 0.05 mm into it while its centre stays 0.25 mm outside (the centre-line test passed three such vias on dd505ac)
+    d = tools(work, "i2c_land", [("buses.py", '("L3", (112.0, 184.5, 188.0, 185.5)', '("L3", (112.0, 184.45, 188.0, 185.5)')])
+    rc, out, err = run([py, os.path.join(d, br), rb, "--check"])
+    case("i2c: a via land 0.05 mm inside the inhibit lane, centre outside its box, fails",
+         rc == 1 and "F3_SCL has 4 items whose copper reaches into a lane kept for later nets (INH_EN1 / INH_EN2" in out and "via 0.050 mm in" in out, out + err)
+    # F6: a second break of a net that I2C_OPEN lists (the reviewer's fault board O1)
+    fb = without_longest(rb, copy_board(routed, os.path.join(work, "openfault.kicad_pcb")), "F2_SCL", "B.Cu")
+    rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
+    case("i2c: a second break of F2_SCL fails though the net is listed open", rc == 1 and "F2_SCL is open at other pads than I2C_OPEN names" in out, out + err)
+    # F11: USB counts as a fast line (seen with the gap opened to 1.5 mm, where F5_SDA runs beside USB_DP)
+    d = tools(work, "i2c_fast", [("buses.py", "I2C_FAST_GAP = 0.31", "I2C_FAST_GAP = 1.5")])
+    rc, out, err = run([py, os.path.join(d, br), rb, "--check"])
+    case("i2c: an I2C net beside USB_DP fails once the gap reaches it", rc == 1 and "runs beside the fast line USB_DP" in out, out + err)
     d = tools(work, "i2c_vias", [("buses.py", "I2C_VIAS = 6", "I2C_VIAS = 1")])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("i2c: a net over the via limit between two parts fails", rc == 1 and "vias between two parts" in out and "over the 1 it may" in out, out + err)
@@ -342,7 +406,7 @@ def main():
     case("i2c: a via waiver fails (this run allows none)", rc == 1 and "I2C_VIA_WAIVER names SCL0" in out, out + err)
     d = tools(work, "i2c_lane", [("buses.py", '("via", (145.5, 141.8, 153.0, 147.5)', '("via", (121.0, 167.0, 126.0, 176.0)')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("i2c: I2C copper in a lane kept for later nets fails", rc == 1 and "in a lane kept for later nets" in out, out + err)
+    case("i2c: I2C copper in a lane kept for later nets fails", rc == 1 and "copper reaches into a lane kept for later nets (the north pocket's via sites)" in out, out + err)
 
     # MAZE_RUST=2
     rc, out, err = run([py, os.path.join(sound, "maze_route.py"), board, "feeds", "--dry"], MAZE_RUST="2")

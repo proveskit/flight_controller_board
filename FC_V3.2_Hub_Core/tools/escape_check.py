@@ -8,21 +8,32 @@ named plan:* refill, so they do not count) and 0.6 mm inside the edge. The clust
 the cluster the open region is followed, through its own vias and through-hole pads to the other layers. A new 0.6 mm
 via fits where it is 0.5 mm from foreign copper on all three layers and 0.8 mm inside the edge. Inside the mcu_escape
 rule area the numbers are 0.15 mm track / 0.15 clearance / 0.5 mm via.
-Walled in = no via spot in the reached region and the region does not get 4 mm from the cluster: the pad's open
-connection can no longer be routed without moving copper. One FAIL line per walled cluster, exit 1.
+Walled in = the reached region holds no via spot of at least MIN_SPOT mm2 in one piece AND does not touch another
+island of the same net (a way to it without a via): the pad's open connection can no longer be routed without moving
+copper. A long open corridor with no via spot is walled in, however long: the window grows (6, 12, 24 mm) while the region runs out of it (stage 6 review B, F5: the old rule passed any cluster
+whose region got 4 mm away, and counted a via spot of any size; ~{EFUSE_FLT} at U40.6 stood in a 12.8 mm2 corridor
+with no via spot and passed). GND is checked too, for its islands that hold a pad and no pour (the open card-edge
+ground fingers). A via spot also keeps buses.VIA_CLEAR (land to pad) from a card-edge finger of another net (F8).
+buses.ESCAPE_NAMED names pads that stand under MIN_SPOT in earlier, reviewed copper, each with the spot it may not
+fall under and the reason; an entry that is not needed fails. One FAIL line per walled cluster, exit 1.
 Stage 6: the first I2C lay (732d126) walled in five pads of other nets and no gate saw it.
 """
 import collections
 import json
+import os
 import sys
 
 from shapely.geometry import LineString, Point, Polygon, box
 from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from buses import CARD_EDGE, ESCAPE_NAMED, VIA_CLEAR  # noqa: E402
+
 RL = ["F.Cu", "L3_SIG", "B.Cu"]
 LAYERS = ["F.Cu", "L2_GND", "L3_SIG", "L4_GND", "L5_PWR", "B.Cu"]
-WINDOW, FAR = 6.0, 4.0      # mm looked at round a cluster; reach that counts as a way out
+WINDOWS = (6.0, 12.0, 24.0)      # mm looked at round a cluster: the next one when the region runs out of the window with no way out found
+MIN_SPOT = 0.05   # mm2 a via spot must have in one piece (a 0.22 mm square of freedom for the via's centre)
 
 
 def poly(ps):
@@ -114,6 +125,7 @@ def main():
             if l in items:
                 items[l].append((poly(f), z["net"]))
     trees = {l: STRtree([g for g, _ in items[l]]) for l in RL}
+    fingers = [(pad_geom(p, l), p["net"]) for p in d["pads"] if p["ref"] in CARD_EDGE for l in p["poly"]]
 
     def foreign(l, net, win):
         gs = [items[l][i][0] for i in trees[l].query(win) if items[l][i][1] != net]
@@ -121,53 +133,79 @@ def main():
 
     res = []
     for net in sorted(bynet):
-        if not net or net.split("/")[-1] == "GND":
+        if not net:
             continue
+        gnd = net.split("/")[-1] == "GND"
         e = bynet[net]
         cs = clusters(e["tracks"], e["vias"], e["pads"], e["zones"])
-        cs = [c for c in cs if any(k == "p" for k, _, _ in c)]
+        cs = [c for c in cs if any(k == "p" for k, _, _ in c) or gnd]
         if len(cs) < 2:
             continue
-        for c in cs:
-            own = {l: unary_union([g[l] for _, _, g in c if l in g] or [Polygon()]) for l in RL}
+        owns = [{l: unary_union([g[l] for _, _, g in c if l in g] or [Polygon()]) for l in RL} for c in cs]
+        for ci, c in enumerate(cs):
+            if gnd and (any(k == "z" for k, _, _ in c) or not any(k == "p" for k, _, _ in c)):
+                continue      # of GND only the islands with a pad and no pour: the open ground fingers
+            own = owns[ci]
             allown = unary_union(list(own.values()))
             through = any(k == "v" or (k == "p" and o["pth"]) for k, o, _ in c)
             inm = (not mcu.is_empty) and mcu.contains(allown.centroid)
             infl, vr = (0.225, 0.40) if inm else (0.3, 0.5)
-            win = box(*allown.bounds).buffer(WINDOW)
-            fo = {l: foreign(l, net, win) for l in RL}
-            free = {l: win.intersection(edge.buffer(-0.6)).difference(fo[l].buffer(infl)).union(own[l]) for l in RL}
-            vsite = win.intersection(edge.buffer(-0.8))
-            for l in RL:
-                vsite = vsite.difference(fo[l].buffer(vr))
-            got = {l: Polygon() for l in RL}
-            seen = set()
-            todo = [(l, own[l]) for l in RL if not own[l].is_empty]
-            while todo:
-                l, seed = todo.pop()
-                reg = unary_union([g for g in parts(free[l]) if g.intersects(seed)] or [Polygon()])
-                if reg.is_empty or reg.difference(got[l]).area < 1e-6:
-                    continue
-                got[l] = got[l].union(reg)
-                if through:
-                    for l2 in RL:
-                        if l2 != l and l2 not in seen:
-                            seen.add(l2)
-                            todo.append((l2, own[l2] if not own[l2].is_empty else allown))
-            tot = unary_union(list(got.values()))
-            vs = tot.intersection(vsite)
+            for window in WINDOWS:
+                win = box(*allown.bounds).buffer(window, join_style=2)
+                fo = {l: foreign(l, net, win) for l in RL}
+                free = {l: win.intersection(edge.buffer(-0.6)).difference(fo[l].buffer(infl)).union(own[l]) for l in RL}
+                vsite = win.intersection(edge.buffer(-0.8))
+                for l in RL:
+                    vsite = vsite.difference(fo[l].buffer(vr))
+                fg = [g for g, n in fingers if n != net and g.intersects(win)]      # a via's land keeps VIA_CLEAR from a finger of another net
+                if fg:
+                    vsite = vsite.difference(unary_union(fg).buffer(VIA_CLEAR + vr - 0.2))
+                got = {l: Polygon() for l in RL}
+                seen = set()
+                todo = [(l, own[l]) for l in RL if not own[l].is_empty]
+                while todo:
+                    l, seed = todo.pop()
+                    reg = unary_union([g for g in parts(free[l]) if g.intersects(seed)] or [Polygon()])
+                    if reg.is_empty or reg.difference(got[l]).area < 1e-6:
+                        continue
+                    got[l] = got[l].union(reg)
+                    if through:
+                        for l2 in RL:
+                            if l2 != l and l2 not in seen:
+                                seen.add(l2)
+                                todo.append((l2, own[l2] if not own[l2].is_empty else allown))
+                tot = unary_union(list(got.values()))
+                vs = tot.intersection(vsite)
+                spot = max((g.area for g in parts(vs)), default=0.0)
+                island = any(not got[l].is_empty and any(not o[l].is_empty and got[l].intersects(o[l]) for oi, o in enumerate(owns) if oi != ci) for l in RL)
+                if spot >= MIN_SPOT or island or tot.is_empty or tot.distance(win.exterior) > 1e-3:
+                    break      # a way out, or a region that ends inside the window
             ext = 0.0 if tot.is_empty else max((allown.distance(Point(q)) for g in parts(tot) for q in g.exterior.coords[::3]), default=0.0)
             res.append(dict(net=net.split("/")[-1], pads=sorted(o["ref"] + "." + o["pin"] for k, o, _ in c if k == "p"),
                             x=round(allown.centroid.x, 2), y=round(allown.centroid.y, 2), reach=round(tot.area - allown.area, 2),
-                            via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm))
+                            via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), island=island))
     if len(sys.argv) > 2:
         json.dump(res, open(sys.argv[2], "w"), indent=0)
-    bad = [r for r in res if r["via"] is None and r["ext"] < FAR]
+    bad, used = [], set()
+    for r in res:
+        if r["spot"] >= MIN_SPOT or r["island"]:
+            continue
+        w = next((ESCAPE_NAMED[k] for k in r["pads"] if k in ESCAPE_NAMED), None)
+        if w and w[0] == r["net"] and r["spot"] >= w[1] - 1e-4:
+            used.update(k for k in r["pads"] if k in ESCAPE_NAMED)
+            print("    named: %s [%s] largest via spot %.4f mm2, under %g (bound %g): %s" % (", ".join(r["pads"][:4]), r["net"], r["spot"], MIN_SPOT, w[1], w[2]))
+            continue
+        bad.append(r)
+    stale = sorted(set(ESCAPE_NAMED) - used)
+    for k in stale:
+        print("FAIL escape: the ESCAPE_NAMED entry %s is not needed (its pad has a via spot of %g mm2 or a way to another island, or is whole)" % (k, MIN_SPOT))
     for r in bad:
-        print("FAIL escape: %s [%s] at (%.2f, %.2f) is walled in: no via spot in reach, way out %.2f mm (under %.0f), reach %.2f mm2%s"
-              % (", ".join(r["pads"][:4]), r["net"], r["x"], r["y"], r["ext"], FAR, r["reach"], " (mcu area)" if r["mcu"] else ""))
-    print("escape check: %d pad clusters with an open connection (GND left out), %d walled in, %d failures" % (len(res), len(bad), len(bad)))
-    return 1 if bad else 0
+        print("FAIL escape: %s [%s] at (%.2f, %.2f) is walled in: %s, no way to another island of the net, reach %.2f mm2 to %.2f mm away%s"
+              % (", ".join(r["pads"][:4]), r["net"], r["x"], r["y"], "no via spot in reach" if r["spot"] == 0 else "largest via spot %.4f mm2 (under %g)" % (r["spot"], MIN_SPOT),
+                 r["reach"], r["ext"], " (mcu area)" if r["mcu"] else ""))
+    print("escape check: %d pad clusters with an open connection (%d of them open GND islands), %d walled in, %d failures"
+          % (len(res), sum(r["net"] == "GND" for r in res), len(bad), len(bad) + len(stale)))
+    return 1 if bad or stale else 0
 
 
 if __name__ == "__main__":

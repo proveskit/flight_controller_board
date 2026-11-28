@@ -1,5 +1,6 @@
 #!/bin/sh
-# escape_gate.sh <routed board.kicad_pcb> <log folder>: the escape flood as a gate (escape_dump.py + escape_check.py).
+# escape_gate.sh <routed board.kicad_pcb> <log folder>: the escape flood as a gate (escape_dump.py + escape_check.py), and
+# on the same board dump the via keep-clear rules (via_keepout_check.py).
 # No pad of a net with an open connection may be walled in by other nets' copper. escape_check.py needs shapely, which
 # KiCad's python does not carry: HUBCORE_SHAPELY_PY names a python that has it (default: the stage 5 review's venv).
 # A missing interpreter or a missing shapely FAILS the gate; it is never skipped.
@@ -16,6 +17,9 @@ if ! $PY $T/escape_dump.py $B $L/hubcore_escape_board.json > $L/hubcore_escape.l
     exit 1
 fi
 "$SPY" $T/escape_check.py $L/hubcore_escape_board.json $L/hubcore_escape.json >> $L/hubcore_escape.log 2>&1; rc=$?
+# the via keep-clear rules on the same dump (via_keepout_check.py: the radio module's body and pads, two-pad parts, card-edge fingers)
+"$SPY" $T/via_keepout_check.py $L/hubcore_escape_board.json > $L/hubcore_via_keepout.log 2>&1 || rc=1
+grep -E "^FAIL|^    named|^escape check" $L/hubcore_escape.log || { echo "FAIL escape check: escape_check.py printed no result (see $L/hubcore_escape.log)"; rc=1; }
+grep -E "^FAIL|^    earlier copper|^via keep-clear check" $L/hubcore_via_keepout.log || { echo "FAIL via keep-clear check: via_keepout_check.py printed no result (see $L/hubcore_via_keepout.log)"; rc=1; }
 rm -f $L/hubcore_escape_board.json
-grep -E "^FAIL|^escape check" $L/hubcore_escape.log || { echo "FAIL escape check: escape_check.py printed no result (see $L/hubcore_escape.log)"; rc=1; }
 exit $rc

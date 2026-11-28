@@ -2,7 +2,7 @@
 
 KiCad python: escape_dump.py <board.kicad_pcb> <out.json>
 The copy of the stage 5 review's dump.py that the escape gate reads: tracks, vias, pads with their shapes per layer,
-zone fills, footprints and the board edge, in mm.
+zone fills, footprints (with the body box drawn on the fab layer) and the board edge, in mm.
 """
 import json, sys
 import pcbnew
@@ -44,8 +44,14 @@ for f in b.GetFootprints():
     except Exception as ex:
         cy = None
     pos = f.GetPosition()
+    fab = None      # the body as drawn on the fab layer: the box round its shapes' centre lines (half the line width taken off)
+    for g in f.GraphicalItems():
+        if g.GetClass() == "PCB_SHAPE" and g.GetLayer() == (pcbnew.F_Fab if f.GetLayer() == pcbnew.F_Cu else pcbnew.B_Fab):
+            r, h = g.GetBoundingBox(), mm(g.GetWidth()) / 2
+            q = [mm(r.GetLeft()) + h, mm(r.GetTop()) + h, mm(r.GetRight()) - h, mm(r.GetBottom()) - h]
+            fab = q if fab is None else [min(fab[0], q[0]), min(fab[1], q[1]), max(fab[2], q[2]), max(fab[3], q[3])]
     d["fps"].append(dict(ref=f.GetReference(), val=f.GetValue(), fp=str(f.GetFPID().GetLibItemName()), x=mm(pos.x), y=mm(pos.y),
-                         rot=f.GetOrientationDegrees(), side=b.GetLayerName(f.GetLayer()), court=cy,
+                         rot=f.GetOrientationDegrees(), side=b.GetLayerName(f.GetLayer()), court=cy, fab=fab,
                          bbox=[mm(bb.GetLeft()), mm(bb.GetTop()), mm(bb.GetRight()), mm(bb.GetBottom())]))
     for p in f.Pads():
         c = p.GetPosition()

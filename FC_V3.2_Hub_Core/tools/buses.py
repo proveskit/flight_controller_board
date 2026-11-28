@@ -168,10 +168,12 @@ CRYSTAL_WAIVER = {
 # - at most I2C_VIAS vias on the copper path between pads of any two parts of a net, drawn vias counted, and no waiver
 #   above it (I2C_VIA_WAIVER must stay empty);
 # - not beside a fast or switching line (I2C_FAST: names that hold one of the first tuple, or are one of the second:
-#   SPI0 SCK, the OSPI lines, switch nodes, VSOLAR, the FIRE lines) closer than I2C_FAST_GAP for more than I2C_FAST_MAX
+#   SPI0 SCK and data, the OSPI lines, the SD card clock, the USB pair, switch nodes, VSOLAR, the FIRE lines; review B
+#   F11 added USB, SDMMC1_CK and the SPI0 data lines) closer than I2C_FAST_GAP for more than I2C_FAST_MAX
 #   mm, gated on every I2C net, SDA included;
 # - no I2C copper in the lanes kept for the FIRE lines, the inhibit lines and FC_RESET (I2C_RESERVED: layer or "via",
-#   box in board mm; a via inside any box fails; crossing/PLAN_SUMMARY.md), which are not routed yet;
+#   box in board mm = the lane grown by its 0.2 mm clearance; tested on the copper: a track's edge or a via's land
+#   reaching into a box fails, reserved_hits(); crossing/PLAN_SUMMARY.md), which are not routed yet;
 # - solid L2 / L4 ground beneath: plane_slot_check.py (no track over a merged-antipad slot);
 # - bus capacitance estimate under I2C_PF_MAX (I2C_PF_MM per mm of routed length, about the figure of a 0.2 mm line
 #   on L3 between both ground planes, plus I2C_PF_PIN per device pin: an estimate, not a field solve); the rise time
@@ -179,19 +181,66 @@ CRYSTAL_WAIVER = {
 # No mux channel swap and no pull-up change in this run.
 I2C_VIAS = 6
 I2C_PAIR_GAP = (0.2, 0.4)
-I2C_FAST = (("FIRE", "ENABLE_Heater", "Heater Output", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "OSPI"), ("SW1", "SW2", "3v3SW", "5vSW"))
+I2C_FAST = (("FIRE", "ENABLE_Heater", "Heater Output", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "SPI0_MOSI", "SPI0_MISO", "OSPI", "SDMMC1_CK",
+             "USB_DP", "USB_DM", "USB_D+", "USB_D-"), ("SW1", "SW2", "3v3SW", "5vSW"))
 I2C_FAST_GAP = 0.31
 I2C_FAST_MAX = 5.0
 I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX = 0.13, 10, 400
 I2C_PULLUP = 4700.0
 I2C_RESERVED = (
     ("L3", (140.0, 141.0, 156.0, 144.8), "FIRE_DEPLOY1_A / 1_B / 2_B + ILM_ARM: L3 lanes y 141.2 to 144.6"),
-    ("L3", (153.3, 141.0, 155.6, 152.0), "the door at x 153.4 to 155.5"),
+    ("L3", (153.2, 141.0, 155.7, 152.0), "the door at x 153.4 to 155.5"),
     ("via", (145.5, 141.8, 153.0, 147.5), "the north pocket's via sites"),
     ("L3", (112.0, 184.5, 188.0, 185.5), "INH_EN1 / INH_EN2: L3 y 184.7 to 185.3"),
     ("F", (154.3, 100.4, 171.0, 101.3), "FC_RESET's one F.Cu lane north of USB D- (J16.2 to TP2, review A5)"),
     ("F", (154.3, 100.4, 155.3, 105.3), "FC_RESET's way from J16.2 west of J16.1 up to that lane"),
 )
+
+
+def _seg_box_gap(p, q, x0, y0, x1, y1):
+    """Least distance from the segment p-q to the box, 0 when they meet."""
+    import math
+    t0, t1, inside = 0.0, 1.0, True
+    for d, lo, hi, o in ((q[0] - p[0], x0, x1, p[0]), (q[1] - p[1], y0, y1, p[1])):
+        if abs(d) < 1e-12:
+            inside = inside and lo <= o <= hi
+            continue
+        a_, b_ = sorted(((lo - o) / d, (hi - o) / d))
+        t0, t1 = max(t0, a_), min(t1, b_)
+    if inside and t0 <= t1:
+        return 0.0
+
+    def pt_seg(c, a, b):
+        vx, vy = b[0] - a[0], b[1] - a[1]
+        L = vx * vx + vy * vy
+        t = 0.0 if L < 1e-18 else max(0.0, min(1.0, ((c[0] - a[0]) * vx + (c[1] - a[1]) * vy) / L))
+        return math.hypot(c[0] - a[0] - t * vx, c[1] - a[1] - t * vy)
+    cs = ((x0, y0), (x1, y0), (x1, y1), (x0, y1))
+    pt_box = lambda c: math.hypot(max(x0 - c[0], 0.0, c[0] - x1), max(y0 - c[1], 0.0, c[1] - y1))
+    return min([pt_box(p), pt_box(q)] + [pt_seg(c, p, q) for c in cs])
+
+
+def reserved_hits(tracks, vias, reserved=None):
+    """The I2C copper inside a lane kept for later nets, by its copper and not its centre line (stage 6 review B, F4: three
+    via lands with their centres just outside the inhibit lane cut it from two lanes to one and the centre test passed).
+    A box of I2C_RESERVED is the lane with its 0.2 mm clearance already added: a track of the box's layer whose copper
+    (centre line grown by half its width) reaches into it is a hit; a via's land reaching into any box is a hit (a via
+    stands on every layer). tracks: (net, "F" / "L3" / "B", (x, y), (x, y), width); vias: (net, x, y, land diameter).
+    Returns [(net, what, "track" / "via", how far inside mm)]."""
+    out = []
+    for lay, (x0, y0, x1, y1), what in (I2C_RESERVED if reserved is None else reserved):
+        for n, l, p, q, w in tracks:
+            if l == lay:
+                g = _seg_box_gap(p, q, x0, y0, x1, y1)
+                if g < w / 2 - 1e-6:
+                    out.append((n, what, "track", w / 2 - g))
+        for n, x, y, d in vias:
+            g = _seg_box_gap((x, y), (x, y), x0, y0, x1, y1)
+            if g < d / 2 - 1e-6:
+                out.append((n, what, "via", d / 2 - g))
+    return out
+
+
 I2C = {
     "I2C1": dict(nets=("SCL1", "SDA1")),
     "I2C0": dict(nets=("SCL0", "SDA0")),
@@ -205,11 +254,37 @@ I2C = {
     "TOP": dict(nets=("SCL_Top", "SDA_Top")),
     "MUX": dict(nets=("~{MUX_RESET}",)),
 }
-# I2C nets that are not whole: net -> why. Listed, not failed; an entry for a net that is whole fails.
+# I2C nets that are not whole: net -> (the pads left open, why). Each named pad must stand alone and every other pad of
+# the net must be in one piece: any other break fails (stage 6 review B, F6: a second break of F2_SCL between the mux and
+# the back finger passed while the entry named only the net). An entry for a net that is whole fails. A pad is named
+# ref.pin@layer (F.Cu or B.Cu; * for a pad on both).
 _J42_FRONT = ("the front finger of J42 (pin 5 F2_SCL, pin 6 F2_SDA) is left off: the two fingers stand in a pocket on F.Cu (the F.Cu track on x 103.2 "
               "with its via at (103.18, 145.48) to the east, ground fingers and their vias north and south) with no legal via site, since a via "
               "there would stand under 1.29 mm from that via (plane web) or in the finger. The bus is whole from the mux to the BACK finger of "
               "the same pin, the pull-up included. Joining the front finger needs earlier copper moved (the F2_PWR via), which this run may not do")
-I2C_OPEN = {"F2_SCL": _J42_FRONT, "F2_SDA": _J42_FRONT}
+I2C_OPEN = {"F2_SCL": (("J42.5@F.Cu",), _J42_FRONT), "F2_SDA": (("J42.6@F.Cu",), _J42_FRONT)}
 # No I2C net may hold more vias between two parts than I2C_VIAS in this run: an entry here fails the gate.
 I2C_VIA_WAIVER = {}
+# Via keep-clear rules (via_keepout_check.py; stage 6 review B, F7 / F8; layout calls relayed by the project's coordinator
+# session on 2026-11-28): a via's land (its copper) keeps VIA_CLEAR mm from the pads of the parts named in VIA_BODY and
+# stays out from under their body, never stands between the two pads of a two-pad part closer than VIA_CLEAR to both,
+# and keeps VIA_CLEAR from a card-edge finger of another net.
+VIA_CLEAR = 0.3
+VIA_BODY = ("U13",)      # the radio module: castellation pads under and round the body, lands face the module
+CARD_EDGE = ("J40", "J41", "J42", "J43")
+# Vias of earlier, reviewed copper that break a rule: (rule, net, x, y) -> (the least distance it may have, why).
+VIA_EARLIER = {
+    ("finger", "GND", 102.3, 146.3): (0.21, "the ground via beside J42's finger 5 (F2_SCL), 0.215 mm from it: card-edge copper of stage 5, "
+                                            "there before the I2C buses and not moved by them"),
+}
+# Pads the escape flood (escape_check.py) finds under its least via spot in earlier, reviewed copper: pad -> (net, the
+# via spot in mm2 it may not fall under, why). Empty unless a pad is shown to be routable as it stands.
+ESCAPE_NAMED = {
+    "Q11.1": ("INH_EN3", 0.047, "earlier reviewed copper, unchanged by I2C: 0.0473 mm2 on a109488 and now. Shown routable (stage 6 review B fixes, "
+                                "q11.py): a 0.6 mm via at (171.00, 129.97) stands 0.587 mm from the nearest other copper on F.Cu, 0.600 on L3, 1.25 "
+                                "on B.Cu (0.5 needed), 2.3 mm hole to hole, and from it the net reaches 36 mm2 of L3 / B.Cu with a 0.66 mm2 via spot"),
+    "J42.5": ("F2_SCL", 0.0, "the named open item of buses.I2C_OPEN: J42's front finger 5 has no legal via site (owner asked whether the face board "
+                             "ties both rows); with a via kept 0.3 mm from the neighbouring fingers no spot is left at all"),
+    "J42.6": ("F2_SDA", 0.036, "the named open item of buses.I2C_OPEN: J42's front finger 6, largest via spot 0.0361 mm2 with a via kept 0.3 mm from "
+                               "the neighbouring fingers"),
+}

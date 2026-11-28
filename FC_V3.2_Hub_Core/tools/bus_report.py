@@ -37,7 +37,7 @@ import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
-from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED  # noqa: E402
+from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED, reserved_hits  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
 mm, MM = pcbnew.ToMM, pcbnew.FromMM
@@ -136,6 +136,21 @@ def path_vias(n, every=False):
     cost = from_pad(0)
     far = [(cost[i], f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}") for i, (k, p) in enumerate(nodes) if k == "pad" and i in cost and i > 0]
     return max((c for c, _ in far), default=0), ", ".join(f"{r} {c}" for c, r in far) or "no other pad reached"
+
+
+def pad_islands(n):
+    """The pads of one net in connected pieces: [set of ref.pin@layer]. Pads at one place on one layer set are one pad."""
+    def name(p):
+        ls = [l for l in (pcbnew.F_Cu, pcbnew.B_Cu) if p.IsOnLayer(l)]
+        return f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}@{'*' if len(ls) != 1 else b.GetLayerName(ls[0])}"
+    left, out = {p.m_Uuid.AsString(): p for p in pads.get(n, [])}, []
+    while left:
+        u, p = next(iter(left.items()))
+        grp = {u} | {o.m_Uuid.AsString() for o in conn.GetConnectedItems(p) if o.GetClass() == "PAD"}
+        out.append({name(left[g]) for g in grp if g in left})
+        for g in grp:
+            left.pop(g, None)
+    return out
 
 
 def measure(n, gap=PARALLEL_GAP):
@@ -575,37 +590,22 @@ bad += [f"waiver {k} names no measure of a pair chain on this board" for k in so
 fast = lambda o: any(k in o for k in I2C_FAST[0]) or o in I2C_FAST[1]
 i2c_names = {n for v in I2C.values() for n in v["nets"]}
 res_hits = {}
-
-
-def seg_in_box(p, q, x0, y0, x1, y1):
-    """True when the segment p-q has a point inside the box (clipped parameter range, not the bounding boxes)."""
-    t0, t1 = 0.0, 1.0
-    for d, lo, hi, o in ((q[0] - p[0], x0, x1, p[0]), (q[1] - p[1], y0, y1, p[1])):
-        if abs(d) < 1e-12:
-            if o < lo or o > hi:
-                return False
-            continue
-        a_, b_ = sorted(((lo - o) / d, (hi - o) / d))
-        t0, t1 = max(t0, a_), min(t1, b_)
-    return t0 <= t1
-
-
+_i2c_trk, _i2c_via = [], []
 for t in b.GetTracks():
     n = t.GetNetname().split("/")[-1]
     if n not in i2c_names:
         continue
-    for lay, (x0, y0, x1, y1), what in I2C_RESERVED:
-        if t.Type() == pcbnew.PCB_VIA_T:
-            p = t.GetPosition()
-            hit = x0 <= mm(p.x) <= x1 and y0 <= mm(p.y) <= y1
-        else:
-            s, e = t.GetStart(), t.GetEnd()
-            hit = {"L3": pcbnew.In2_Cu, "F": pcbnew.F_Cu, "B": pcbnew.B_Cu}.get(lay) == t.GetLayer() and seg_in_box((mm(s.x), mm(s.y)), (mm(e.x), mm(e.y)), x0, y0, x1, y1)
-        if hit:
-            res_hits[(n, what)] = res_hits.get((n, what), 0) + 1
-for (n, what), k in sorted(res_hits.items()):
-    bad.append(f"{n} has {k} items in a lane kept for later nets ({what})")
-print(f"i2c reserved lanes: {len(I2C_RESERVED)} boxes, {sum(res_hits.values())} I2C items inside")
+    if t.Type() == pcbnew.PCB_VIA_T:
+        p = t.GetPosition()
+        _i2c_via.append((n, mm(p.x), mm(p.y), mm(t.GetWidth(pcbnew.F_Cu))))
+    else:
+        s, e = t.GetStart(), t.GetEnd()
+        _i2c_trk.append((n, {pcbnew.In2_Cu: "L3", pcbnew.F_Cu: "F", pcbnew.B_Cu: "B"}.get(t.GetLayer()), (mm(s.x), mm(s.y)), (mm(e.x), mm(e.y)), mm(t.GetWidth())))
+for n, what, kind, deep in reserved_hits(_i2c_trk, _i2c_via):
+    res_hits.setdefault((n, what), []).append((kind, deep))
+for (n, what), hs in sorted(res_hits.items()):
+    bad.append(f"{n} has {len(hs)} items whose copper reaches into a lane kept for later nets ({what}): " + ", ".join(f"{k} {d_:.3f} mm in" for k, d_ in hs[:4]))
+print(f"i2c reserved lanes: {len(I2C_RESERVED)} boxes (copper tested, not centre lines), {sum(len(h) for h in res_hits.values())} I2C items inside")
 for name, v in I2C.items():
     nets = [n for n in v["nets"] if n in pads]
     rows = {n: measure(n, I2C_FAST_GAP) for n in nets}
@@ -628,7 +628,12 @@ for name, v in I2C.items():
               f"{pins[n]} device pins, {pf[n]:.0f} pF estimate, rise {rise:.0f} ns estimate with {I2C_PULLUP / 1000:g} k (300 ns: {'ok' if rise <= 300 else 'OVER'}, 1000 ns: {'ok' if rise <= 1000 else 'OVER'})"
               + (f", L5 under B.Cu: {' '.join(sorted(r['l5'])) or 'none'}" if r["length"]["B"] > 0 else ""))
         if not r["whole"] and n in I2C_OPEN:
-            print(f"    left open: {I2C_OPEN[n]}")
+            named, why = I2C_OPEN[n]
+            isl = sorted(pad_islands(n), key=len, reverse=True)
+            loose = sorted(p for i in isl[1:] for p in i)
+            print(f"    left open: {', '.join(loose)} ({len(isl)} pieces; named open: {', '.join(named)}): {why}")
+            if sorted(named) != loose or any(len(i) > 1 for i in isl[1:]):
+                bad.append(f"{n} is open at other pads than I2C_OPEN names: pieces " + " | ".join(", ".join(sorted(i)) for i in isl[1:]) + f"; named {', '.join(named)}")
         elif not r["whole"]:
             bad.append(f"{n} is not whole")
         elif n in I2C_OPEN:
