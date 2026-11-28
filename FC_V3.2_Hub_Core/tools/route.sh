@@ -7,8 +7,8 @@
 # the drawn I2C buses follow mcubus by themselves: route_recipes.py --i2c (the mux fan-out, then the plan), and then
 # the owner's hand-sketched I2C copper: route_recipes.py --sketch, a no-op without tools/recipes_sketch.py). Exits 1 when a
 # stage leaves a connection it should have made, a net stage lays a connection NARROW or THIN that narrow_gate.py does
-# not list as accepted, a MAZE_RUST=2 stage finds a search that differs, the board has a DRC error beyond the waived
-# ones (drc_gate.py), or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
+# not list as accepted, a MAZE_RUST=2 stage finds a search that differs, the board has a DRC error that its project file
+# does not exclude by rule (cradle_exclusions.py, drc_gate.py, exclusion_pairs.py), or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
 # The net stages (pack, outputs, feeds, drops, mcubus) search in Rust (tools/maze_rs) and every stage paints in Rust
 # (tools/paint_rs); build_maze_rs.sh builds both offline and this script calls it. Each stage log names the engines it
 # ran; MAZE_RUST=0 runs the Python search, which lays the same board about 2.5 times slower, MAZE_PAINT=0 the Python paint.
@@ -165,11 +165,27 @@ $PY $T/crystal_keepout_check.py $B 2>/dev/null > $L/hubcore_crystal.log || rc=1
 grep -E "^FAIL|^crystal keep-out" $L/hubcore_crystal.log | cut -c1-200
 # no pad of a net that still has an open connection is walled in by the copper laid so far (the escape flood of the
 # stage 5 review as a gate: escape_gate.sh; the first I2C lay closed five pads in and nothing saw it)
-sh $T/escape_gate.sh $B $L || rc=1
-# DRC of the board as it stands, on a copy (kicad-cli writes beside the board it reads): no error of any type beyond
-# the waived count, no clearance, hole clearance, short or crossing at any severity (drc_gate.py)
+sh $T/escape_gate.sh $B $L "$state" || rc=1
+# DRC of the board as it stands, after the last copper change, on a copy (kicad-cli writes beside the board it reads).
+# First the waiver: the project file's DRC exclusions are written by rule from a first report of this very board
+# (cradle_exclusions.py; an exclusion names its items by UUID, so it fits this build's board only), into the project
+# file that travels with the board. Then KiCad's own DRC with that project file: no error that is not excluded, no
+# clearance, hole clearance, short or crossing at any severity (drc_gate.py; unconnected items are the debt gates').
+# Last the pairing check on the pair in place: every exclusion names items of this board (exclusion_pairs.py).
+KDRC="/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all --all-track-errors --format json"
 rm -rf $L/hubcore_drc; mkdir -p $L/hubcore_drc
 for e in kicad_pcb kicad_pro kicad_dru; do cp ${B%.kicad_pcb}.$e $L/hubcore_drc/board.$e; done
-/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all --all-track-errors --format json -o $L/hubcore_drc/drc.json $L/hubcore_drc/board.kicad_pcb > $L/hubcore_drc/drc.log 2>&1
+$KDRC -o $L/hubcore_drc/drc_first.json $L/hubcore_drc/board.kicad_pcb > $L/hubcore_drc/drc_first.log 2>&1
+VALLEY=FC_V3.2_Hub_Core/tiles/valley_relief.txt      # the parts the placement set over a valley (rebuild_cardedge.sh)
+if [ -f $VALLEY ] && $PY $T/cradle_exclusions.py $B $L/hubcore_drc/drc_first.json $(cat $VALLEY) 2>/dev/null > $L/hubcore_cradle.log; then
+    cat $L/hubcore_cradle.log
+    # the record beside the board names the project file by its hash
+    case " $state " in *" ? "*) ;; *) python3 $T/route_state.py write $B $state;; esac
+else
+    echo "FAIL cradle exclusions: not written ($VALLEY missing: run rebuild_cardedge.sh; or no usable first DRC report, $L/hubcore_drc/drc_first.log)"; rc=1
+fi
+cp ${B%.kicad_pcb}.kicad_pro $L/hubcore_drc/board.kicad_pro
+$KDRC -o $L/hubcore_drc/drc.json $L/hubcore_drc/board.kicad_pcb > $L/hubcore_drc/drc.log 2>&1
 python3 $T/drc_gate.py $L/hubcore_drc/drc.json || rc=1
+python3 $T/exclusion_pairs.py $B || rc=1
 exit $rc

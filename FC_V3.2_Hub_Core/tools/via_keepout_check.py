@@ -12,7 +12,8 @@ each on the via's land as drawn (its copper, not its centre), numbers in buses.p
 3. Card-edge fingers (buses.CARD_EDGE): no land within VIA_CLEAR of a finger pad of another net. A via of the
    finger's own net is its connection (the generator's vias stand in the fingers).
 buses.VIA_EARLIER names vias of earlier, reviewed copper that break a rule, each with the bound it may not pass and
-the reason; an entry that is not needed fails. One FAIL line per via and rule, exit 1.
+the reason; an entry that is not needed fails on a board that holds the entry's stage (the stages the board holds are
+the second argument; without them, or with "?", every entry is expected). One FAIL line per via and rule, exit 1.
 """
 import collections
 import json
@@ -84,11 +85,12 @@ def main():
         w = VIA_EARLIER.get(key)
         if w and m >= w[0] - 1e-6:
             used.add(key)
-            print(f"    earlier copper: {sh(v['net'])} via at ({v['x']:.2f}, {v['y']:.2f}) {what} (bound {w[0]}): {w[1]}")
+            print(f"    earlier copper: {sh(v['net'])} via at ({v['x']:.2f}, {v['y']:.2f}) {what} (bound {w[0]}): {w[2]}")
             continue
         bad.append(f"via keep-clear ({rule}): {sh(v['net'])} via at ({v['x']:.3f}, {v['y']:.3f}) stands {what}"
                    + (f", closer than its entry's bound {w[0]}" if w else f" (limit {VIA_CLEAR})"))
-    bad += [f"via keep-clear: the VIA_EARLIER entry {k} is not needed" for k in sorted(set(VIA_EARLIER) - used)]
+    held = sys.argv[2].split() if len(sys.argv) > 2 and "?" not in sys.argv[2] else None      # None: stages not known, every entry is expected
+    bad += [f"via keep-clear: the VIA_EARLIER entry {k} is not needed" for k in sorted(set(VIA_EARLIER) - used) if held is None or VIA_EARLIER[k][1] in held]
     for l in bad:
         print("FAIL", l)
     print(f"via keep-clear check: {len(d['vias'])} vias, {len(VIA_BODY)} module bodies, {len(CARD_EDGE)} card-edge connectors, {len(used)} named earlier vias, {len(bad)} failures")

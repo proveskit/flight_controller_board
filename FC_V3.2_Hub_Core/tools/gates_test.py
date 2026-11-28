@@ -11,26 +11,29 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   stage cache   off without HUBCORE_STAGE_CACHE; no store when the board's hash is not the key's
   ABI           a field added to maze_rs_glue.Search, another ABI number, a field added to maze_route._Grid
   source hash   a .rs file added below src/
-  DRC           a track put 0.1 mm from a pad of another net
+  DRC           a track put 0.1 mm from a pad of another net; the board with another build's project file (pairing check and DRC); one
+                error that is not excluded; an excluded violation of a type the rule does not write
   late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard
   crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
   i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper; a via land 0.05 mm inside the inhibit lane
                 with its centre outside; a second break of a net listed open; USB as a fast line
   escape        the first I2C lay's BATT_SCL line round face 2's e-fuse block, which walls FACE2_ENABLE in; no python with shapely; a pad with a
-                via spot under 0.05 mm2 without its named entry; a stale entry; a bound over the measure
+                via spot under 0.05 mm2 without its entry; a stale entry; a bound over the measure; a board without the entries' stages
   via keep-clear  a via between the pads of TH1, 0.23 mm from a pad of the radio module, under its body, 0.2 mm from a finger of another net;
                 an earlier via closer than its named bound
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
 """
 import collections
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 KICAD_CLI = "/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli"
@@ -202,6 +205,19 @@ def pair_stub(board, out):
     return out
 
 
+def foreign_exclusions(board, keep=0):
+    """The project file beside the board with the item UUIDs of its DRC exclusions, all but the first `keep`, made another build's."""
+    pro = board[:-len("kicad_pcb")] + "kicad_pro"
+    with open(pro) as f:
+        cfg = json.load(f)
+    excl = cfg["board"]["design_settings"]["drc_exclusions"]
+    for e in excl[keep:]:
+        k = e[0].split("|")
+        e[0] = "|".join(k[:3] + [str(uuid.uuid4()), str(uuid.uuid4())])
+    with open(pro, "w") as f:
+        json.dump(cfg, f, indent=2)
+
+
 def drc(board, tools_dir):
     subprocess.run([KICAD_CLI, "pcb", "drc", "--severity-all", "--all-track-errors", "--format", "json", "-o", board + ".drc.json", board],
                    capture_output=True)
@@ -299,7 +315,33 @@ def main():
     case("DRC: the routed board passes", rc == 0, out + err)
     pad = near_pad_track(os.path.join(work, "routed.kicad_pcb"), copy_board(routed, os.path.join(work, "near.kicad_pcb")))
     rc, out, err = drc(os.path.join(work, "near.kicad_pcb"), sound)
-    case("DRC: a track 0.1 mm from %s fails" % pad, rc == 1 and "clearance" in out.split("beyond the waived")[0], out + err)
+    case("DRC: a track 0.1 mm from %s fails" % pad, rc == 1 and "clearance" in out.split("; excluded by the project file")[0], out + err)
+    # stage 6 review B2: the waiver is the project file's exclusions, written by rule, and the pair of board and project file
+    rc, out, err = run(["python3", os.path.join(sound, "exclusion_pairs.py"), os.path.join(work, "routed.kicad_pcb")])
+    n_excl = int(re.search(r"exclusion pairing: (\d+) of", out + " exclusion pairing: 0 of").group(1))
+    case("DRC pair: every exclusion of the routed board's project file names items of the board", rc == 0 and n_excl > 0 and ", 0 failures" in out, out + err)
+    other = copy_board(routed, os.path.join(work, "otherpro.kicad_pcb"))
+    foreign_exclusions(other)
+    rc, out, err = run(["python3", os.path.join(sound, "exclusion_pairs.py"), other])
+    case("DRC pair: a project file whose exclusions name the UUIDs of another build fails the pairing check",
+         rc == 1 and "exclusion pairing: 0 of %d" % n_excl in out and "%d failures" % n_excl in out, out + err)
+    rc, out, err = drc(other, sound)
+    case("DRC: the board with another build's project file fails, every waived pad an error that is not excluded",
+         rc == 1 and "FAIL, %d not excluded" % n_excl in out and "errors not excluded: pth_inside_courtyard %d;" % n_excl in out, out + err)
+    one = copy_board(routed, os.path.join(work, "oneless.kicad_pcb"))
+    foreign_exclusions(one, keep=n_excl - 1)
+    rc, out, err = drc(one, sound)
+    case("DRC: one error that is not excluded fails (no allowance by count)", rc == 1 and "errors not excluded: pth_inside_courtyard 1;" in out, out + err)
+    report = '{"violations": [{"type": "silk_overlap", "severity": "error", "excluded": true}, {"type": "pth_inside_courtyard", "severity": "error", "excluded": true}], "unconnected_items": [{}]}'
+    with open(os.path.join(work, "excl.drc.json"), "w") as f:
+        f.write(report)
+    rc, out, err = run(["python3", os.path.join(sound, "drc_gate.py"), os.path.join(work, "excl.drc.json")])
+    case("DRC: an excluded violation of a type the rule does not write fails; unconnected items do not",
+         rc == 1 and "FAIL, 1 not excluded" in out and "silk_overlap (excluded" in out and "unconnected items 1" in out, out + err)
+    rc, out, err = run([py, os.path.join(sound, "cradle_exclusions.py"), other, os.path.join(work, "otherpro.kicad_pcb.drc.json")])
+    rc2, out2, err2 = drc(other, sound)
+    case("DRC: cradle_exclusions.py on that board and its report writes the pair again, and the board passes",
+         rc == 0 and rc2 == 0 and "pth_inside_courtyard %d;" % n_excl in out2 and "cradle exclusions: %d written by rule" % n_excl in out, out + out2 + err2)
 
     # late moves (tiles.LATE_MOVE): the routed board passes; a target inside a courtyard fails once the part is moved there,
     # and a table the board does not follow fails as it stands
@@ -353,7 +395,8 @@ def main():
     gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
     os.makedirs(os.path.join(work, "esc"), exist_ok=True)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: the routed board has no walled pad", rc == 0 and " 0 walled in" in out, out + err)
+    case("escape: the routed board has no walled pad but the one listed as walled by earlier copper",
+         rc == 0 and " 0 walled in and not listed, 1 walled in by earlier copper and listed" in out and "    WALLED-EARLIER: Q11.1 [INH_EN3]" in out, out + err)
     wp = walled_pad(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "walled.kicad_pcb"))
     rc, out, err = run(gate + [wp, os.path.join(work, "esc")])
     case("escape: a line that walls FACE2_ENABLE in fails", rc == 1 and "FAIL escape: R176.1, U40.2 [FACE2_ENABLE]" in out, out + err)
@@ -365,10 +408,20 @@ def main():
     d = tools(work, "esc_unnamed", [("buses.py", q11, '    "Q11.0": ("INH_EN3", 0.047, ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
     case("escape: a pad whose largest via spot is under 0.05 mm2 fails without its named entry, and the entry that names no walled pad fails",
-         rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out and "largest via spot 0.047" in out and "the ESCAPE_NAMED entry Q11.0 is not needed" in out, out + err)
+         rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out and "largest via spot 0.047" in out and "the WALLED_EARLIER entry Q11.0 is not needed" in out, out + err)
     d = tools(work, "esc_bound", [("buses.py", q11, '    "Q11.1": ("INH_EN3", 0.049, ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
-    case("escape: a named pad under its entry's bound fails", rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out, out + err)
+    case("escape: a pad listed as walled by earlier copper fails once its via spot is under the entry's bound",
+         rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out and "worse than the bound 0.049 of its entry" in out, out + err)
+    # B2-6: an entry is expected only on a board that holds its stage; a board whose stages are not known is held to every entry
+    pb = os.path.join(work, "pre.kicad_pcb")
+    rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs"])
+    case("escape: a board without the stages of the named entries passes with none of them needed", rc == 0 and "not needed" not in out and out.count(", 0 failures") == 2, out + err)
+    rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c"])
+    case("escape: the same board said to hold every stage fails for each entry that is not needed",
+         rc == 1 and all("entry %s is not needed" % k in out for k in ("J42.5", "J42.6", "Q11.1", "('finger', 'GND', 102.3, 146.3)")), out + err)
+    rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "?"])
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 4, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
@@ -418,15 +471,13 @@ def main():
     # variants
     sys.path.insert(0, sound)
     import variants_score
-    w = variants_score.drc_gate.WAIVED["pth_inside_courtyard"]
     row = dict(rc="0", missing=[], failed=0, narrow=0, thin=0)
-    rows = [dict(row, variant="default", drc=collections.Counter(pth_inside_courtyard=w, clearance=2)),
-            dict(row, variant="via=2.4", drc=collections.Counter(pth_inside_courtyard=w, clearance=2))]
+    rows = [dict(row, variant="default", drc=collections.Counter(clearance=2)), dict(row, variant="via=2.4", drc=collections.Counter(clearance=2))]
     variants_score.judge(rows)
     case("variants: a variant with default's clearance errors fails, and so does default", all(r["why"] for r in rows), str([r["why"] for r in rows]))
-    rows = [dict(row, variant="default", drc=collections.Counter(pth_inside_courtyard=w)), dict(row, variant="via=2.4", drc=collections.Counter(pth_inside_courtyard=w + 1))]
+    rows = [dict(row, variant="default", drc=collections.Counter()), dict(row, variant="via=2.4", drc=collections.Counter(pth_inside_courtyard=1))]
     variants_score.judge(rows)
-    case("variants: the waived count passes, one more of the waived type fails", [bool(r["why"]) for r in rows] == [False, True])
+    case("variants: no error that is not excluded passes, one courtyard error that is not excluded fails", [bool(r["why"]) for r in rows] == [False, True])
 
     if "--keep" in sys.argv:
         print("kept: " + work)

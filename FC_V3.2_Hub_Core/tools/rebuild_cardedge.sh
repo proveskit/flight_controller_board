@@ -38,8 +38,10 @@ python3 $T/stackup.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb
 $PY $T/layer_plan.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null || L5_BAD=1
 # waive only the allowed through-hole-over-cradle overlaps (thermal vias, J12 relief, valley reliefs)
 D=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K drc $D >/dev/null
-VALLEY=$(sed -n "s/^valley relief: //p" $L/hubcore_place.log)
-python3 $T/cradle_exclusions.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pro $D/drc.json $VALLEY
+# the list of valley parts travels with the board (tiles/valley_relief.txt): route.sh writes the exclusions again from
+# the same rule on the routed board, and the project file fits the board of its own build only
+sed -n "s/^valley relief: //p" $L/hubcore_place.log > FC_V3.2_Hub_Core/tiles/valley_relief.txt
+$PY $T/cradle_exclusions.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $D/drc.json $(cat FC_V3.2_Hub_Core/tiles/valley_relief.txt) 2>/dev/null
 # every hand-serviced part reachable (tiles.ACCESS); a failure fails the build
 $PY $T/access_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > $L/hubcore_access.log || { grep -E "^FAIL|^access check" $L/hubcore_access.log; exit 1; }
 grep "^access check" $L/hubcore_access.log

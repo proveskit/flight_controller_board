@@ -272,19 +272,34 @@ I2C_VIA_WAIVER = {}
 VIA_CLEAR = 0.3
 VIA_BODY = ("U13",)      # the radio module: castellation pads under and round the body, lands face the module
 CARD_EDGE = ("J40", "J41", "J42", "J43")
-# Vias of earlier, reviewed copper that break a rule: (rule, net, x, y) -> (the least distance it may have, why).
+# Vias of earlier, reviewed copper that break a rule: (rule, net, x, y) -> (the least distance it may have, the stage
+# that lays the via, why). An entry is expected only on a board that holds its stage (as ESCAPE_NAMED below).
 VIA_EARLIER = {
-    ("finger", "GND", 102.3, 146.3): (0.21, "the ground via beside J42's finger 5 (F2_SCL), 0.215 mm from it: card-edge copper of stage 5, "
+    ("finger", "GND", 102.3, 146.3): (0.21, "drops", "the ground via beside J42's finger 5 (F2_SCL), 0.215 mm from it: card-edge copper of stage 5, "
                                             "there before the I2C buses and not moved by them"),
 }
-# Pads the escape flood (escape_check.py) finds under its least via spot in earlier, reviewed copper: pad -> (net, the
-# via spot in mm2 it may not fall under, why). Empty unless a pad is shown to be routable as it stands.
+# Pads the escape flood (escape_check.py) finds under its least via spot, each a named open item with a way forward:
+# pad -> (net, the via spot in mm2 it may not fall under, the stage whose copper makes the entry needed, why). An entry
+# is expected only on a board that holds its stage; there, one that is not needed fails the gate.
 ESCAPE_NAMED = {
-    "Q11.1": ("INH_EN3", 0.047, "earlier reviewed copper, unchanged by I2C: 0.0473 mm2 on a109488 and now. Shown routable (stage 6 review B fixes, "
-                                "q11.py): a 0.6 mm via at (171.00, 129.97) stands 0.587 mm from the nearest other copper on F.Cu, 0.600 on L3, 1.25 "
-                                "on B.Cu (0.5 needed), 2.3 mm hole to hole, and from it the net reaches 36 mm2 of L3 / B.Cu with a 0.66 mm2 via spot"),
-    "J42.5": ("F2_SCL", 0.0, "the named open item of buses.I2C_OPEN: J42's front finger 5 has no legal via site (owner asked whether the face board "
-                             "ties both rows); with a via kept 0.3 mm from the neighbouring fingers no spot is left at all"),
-    "J42.6": ("F2_SDA", 0.036, "the named open item of buses.I2C_OPEN: J42's front finger 6, largest via spot 0.0361 mm2 with a via kept 0.3 mm from "
-                               "the neighbouring fingers"),
+    "J42.5": ("F2_SCL", 0.0, "drops", "the named open item of buses.I2C_OPEN: J42's front finger 5 has no legal via site (owner asked whether the face "
+                                      "board ties both rows); with a via kept 0.3 mm from the neighbouring fingers no spot is left at all"),
+    "J42.6": ("F2_SDA", 0.036, "i2c", "the named open item of buses.I2C_OPEN: J42's front finger 6, largest via spot 0.0361 mm2 with a via kept 0.3 mm "
+                                      "from the neighbouring fingers"),
+}
+# Pads that ARE walled in by earlier, reviewed copper. Not a waiver and not shown routable: each is an open item that
+# needs earlier copper moved. pad -> (net, the via spot in mm2 it may not fall under, the stage whose copper closes the
+# wall, what walls it and what would free it). The escape gate prints each as a WALLED-EARLIER line, does not fail the
+# build for it, and fails when the pad's via spot falls under the bound, when any pad not listed here is walled in, or
+# when a listed pad is no longer walled on a board that holds its stage (the list stays true).
+WALLED_EARLIER = {
+    "Q11.1": ("INH_EN3", 0.047, "late",
+              "WALLED, not routable as the copper stands (stage 6 review B2, measured; the earlier entry's 'shown routable' was false). "
+              "Q11's gate pad stands in a closed F.Cu pocket of 1.47 mm2. Its only via site is 0.0473 mm2 (under the 0.05 needed), and the "
+              "part of it where a via land clears the pad itself is 0.0017 mm2, a point. Walls: on F.Cu the PACK- stub at y 130.69 and the "
+              "VSOLAR jog (172.30, 129.31)-(172.99, 130.00), both 0.25 mm tracks; on L3 the USB pair, x 171.1..172.7. Walled before the "
+              "I2C buses: the same on a109488, and the I2C copper did not change it (open before the feeds stage, walled before drops). "
+              "What frees it (computed estimate, not laid): a 0.17 mm shift of the VSOLAR jog or of the PACK- stub; the south-east exit "
+              "is 0.437 mm wide against the 0.60 needed. Or a via in Q11's gate pad. Needs earlier power copper laid again: owner / "
+              "coordinator call, not blocking for the I2C buses"),
 }

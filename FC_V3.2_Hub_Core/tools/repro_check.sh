@@ -2,7 +2,8 @@
 # repro_check.sh [n] [heritage.kicad_pcb]: the reproducibility gate. Builds the board from scratch n times (default 1:
 # rebuild_cardedge.sh, then every routing stage, STAGES below) and compares each result with the hash committed in tiles/board.hash
 # (board_hash.py: footprints, tracks, vias, zones and fill areas, not the file's UUIDs). Exits 1 when a build fails a
-# gate or gives another board. Every build routes every stage: the stage cache is off here, whatever the environment
+# gate, gives another board, or leaves a project file whose DRC exclusions do not name items of its board. Each build
+# writes the board AND the .kicad_pro (new UUIDs each time): the two travel as a pair, never restore one without the other. Every build routes every stage: the stage cache is off here, whatever the environment
 # says, so a second build is never the first one put back. After an intended change: run once, check the gates, then write the new hash with
 #   board_hash.py <board> | cut -d' ' -f1 > FC_V3.2_Hub_Core/tiles/board.hash
 # and run it again so two builds agree.
@@ -26,6 +27,9 @@ while [ $i -le ${1:-1} ]; do
     got=$($PY $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)
     echo "build $i: $got (committed $want)"
     [ "$got" = "$want" ] || rc=1
+    # the board and the project file this build left are a pair (route.sh checked it too; here it is on the line)
+    echo "build $i: $(python3 $T/exclusion_pairs.py $B | tail -1)"
+    python3 $T/exclusion_pairs.py $B > /dev/null || rc=1
     i=$((i + 1))
 done
 [ $rc = 0 ] && echo "reproducibility gate: ${1:-1} build(s) equal the committed board" || echo "reproducibility gate: FAILED"

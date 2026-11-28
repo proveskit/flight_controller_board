@@ -1,12 +1,12 @@
 """Table and choice of a variants.sh batch.
 
 Any python: variants_score.py <batch directory>
-One row per variant, best first: failed connections, NARROW, THIN, DRC errors beyond the waived, then vias, length ratio, detours
+One row per variant, best first: failed connections, NARROW, THIN, DRC errors not excluded, then vias, length ratio, detours
 (the net stages' logs, the DRC report and the routing_debt.py scorecard of the whole board). A variant passes when
   - route.sh exits 0: every stage 0 failed, no NARROW or THIN line that is not accepted, every copper gate
   - its net stage logs (pack, outputs, feeds, drops, mcubus) are there and hold no NARROW or THIN line that is not accepted (narrow_gate.py)
-  - its DRC report (kicad-cli pcb drc, run/drc.json) has no error beyond the waived ones (drc_gate.py): the same
-    allowance for every variant, default among them. No variant is held against what default happens to have.
+  - its DRC report (kicad-cli pcb drc, run/drc.json) has no error that is not excluded (drc_gate.py): the same
+    rule for every variant, default among them. No variant is held against what default happens to have.
 The reasons a variant fails are listed under the table. Names the best variant that passes, writes its name to
 <batch>/best.variant and the table to <batch>/results.tsv. Exit 1 when no variant passes. No best is named when
 default fails a gate (the batch has no sound board to hold the others against), and a batch that started from a kept
@@ -60,9 +60,9 @@ def score(out, label, name):
 
 
 def judge(rows):
-    """Set each row's DRC errors beyond the waived ones ({type: count}, None without a report) and why it fails ([] when it passes)."""
+    """Set each row's DRC errors that are not excluded ({type: count}, None without a report) and why it fails ([] when it passes)."""
     for r in rows:
-        r["new"] = None if r["drc"] is None else drc_gate.beyond(r["drc"])
+        r["new"] = None if r["drc"] is None else {t: n for t, n in sorted(r["drc"].items()) if n}
         why = []
         if r["rc"] != "0":
             why.append("route.sh exit %s" % r["rc"])
@@ -75,7 +75,7 @@ def judge(rows):
         if r["drc"] is None:
             why.append("no usable DRC report")
         elif r["new"]:
-            why.append("DRC errors beyond the waived: " + ", ".join("%d %s" % (n, t) for t, n in r["new"].items()))
+            why.append("DRC errors not excluded: " + ", ".join("%d %s" % (n, t) for t, n in r["new"].items()))
         r["why"] = why
 
 

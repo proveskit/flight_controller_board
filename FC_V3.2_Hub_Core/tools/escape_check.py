@@ -1,6 +1,6 @@
 """Fail the build when copper walls in a pad that still has an open connection (the escape flood).
 
-python with shapely: escape_check.py <board.json from escape_dump.py> [out.json]
+python with shapely: escape_check.py <board.json from escape_dump.py> [out.json] [the stages the board holds, one argument]
 The stage 5 review's escape2.py as a gate (route.sh runs it on the routed board). For every pad-bearing copper
 cluster of a net that is not whole (GND left out): on F.Cu, L3 and B.Cu the centre line of a 0.2 mm track may lie
 anywhere not within 0.3 mm (0.2 clearance + 0.1) of foreign copper (pads, tracks, vias, drawn pours; the plane pours
@@ -14,8 +14,12 @@ copper. A long open corridor with no via spot is walled in, however long: the wi
 whose region got 4 mm away, and counted a via spot of any size; ~{EFUSE_FLT} at U40.6 stood in a 12.8 mm2 corridor
 with no via spot and passed). GND is checked too, for its islands that hold a pad and no pour (the open card-edge
 ground fingers). A via spot also keeps buses.VIA_CLEAR (land to pad) from a card-edge finger of another net (F8).
-buses.ESCAPE_NAMED names pads that stand under MIN_SPOT in earlier, reviewed copper, each with the spot it may not
-fall under and the reason; an entry that is not needed fails. One FAIL line per walled cluster, exit 1.
+buses.ESCAPE_NAMED names pads that stand under MIN_SPOT as named open items, each with the spot it may not fall
+under and the reason. buses.WALLED_EARLIER lists the pads that earlier, reviewed copper has walled in: each is printed
+as a WALLED-EARLIER line (not a pass, and not a failure of this build) and fails when its spot falls under its bound.
+Each entry of both lists names the stage whose copper makes it needed: on a board that holds that stage (route.sh
+passes the stages on record; a board whose stages are not known is held to every entry) an entry that is not needed
+fails, so neither list goes stale. One FAIL line per walled cluster that no list covers, exit 1.
 Stage 6: the first I2C lay (732d126) walled in five pads of other nets and no gate saw it.
 """
 import collections
@@ -28,7 +32,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from buses import CARD_EDGE, ESCAPE_NAMED, VIA_CLEAR  # noqa: E402
+from buses import CARD_EDGE, ESCAPE_NAMED, VIA_CLEAR, WALLED_EARLIER  # noqa: E402
 
 RL = ["F.Cu", "L3_SIG", "B.Cu"]
 LAYERS = ["F.Cu", "L2_GND", "L3_SIG", "L4_GND", "L5_PWR", "B.Cu"]
@@ -186,25 +190,30 @@ def main():
                             via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), island=island))
     if len(sys.argv) > 2:
         json.dump(res, open(sys.argv[2], "w"), indent=0)
-    bad, used = [], set()
+    held = sys.argv[3].split() if len(sys.argv) > 3 and "?" not in sys.argv[3] else None      # None: stages not known, every entry is expected
+    lists = (("named", ESCAPE_NAMED), ("WALLED-EARLIER", WALLED_EARLIER))
+    bad, used, earlier = [], set(), 0
     for r in res:
         if r["spot"] >= MIN_SPOT or r["island"]:
             continue
-        w = next((ESCAPE_NAMED[k] for k in r["pads"] if k in ESCAPE_NAMED), None)
+        tag, k, w = next(((tag, k, d[k]) for tag, d in lists for k in r["pads"] if k in d), (None, None, None))
         if w and w[0] == r["net"] and r["spot"] >= w[1] - 1e-4:
-            used.update(k for k in r["pads"] if k in ESCAPE_NAMED)
-            print("    named: %s [%s] largest via spot %.4f mm2, under %g (bound %g): %s" % (", ".join(r["pads"][:4]), r["net"], r["spot"], MIN_SPOT, w[1], w[2]))
+            used.add(k)
+            earlier += tag == "WALLED-EARLIER"
+            print("    %s: %s [%s] largest via spot %.4f mm2, under %g (bound %g): %s" % (tag, ", ".join(r["pads"][:4]), r["net"], r["spot"], MIN_SPOT, w[1], w[3]))
             continue
+        r["bound"] = w[1] if w and w[0] == r["net"] else None
         bad.append(r)
-    stale = sorted(set(ESCAPE_NAMED) - used)
-    for k in stale:
-        print("FAIL escape: the ESCAPE_NAMED entry %s is not needed (its pad has a via spot of %g mm2 or a way to another island, or is whole)" % (k, MIN_SPOT))
+    stale = sorted((k, name) for name, d in (("ESCAPE_NAMED", ESCAPE_NAMED), ("WALLED_EARLIER", WALLED_EARLIER)) for k in d
+                   if k not in used and (held is None or d[k][2] in held) and not any(k in r["pads"] for r in bad))
+    for k, name in stale:
+        print("FAIL escape: the %s entry %s is not needed (its pad has a via spot of %g mm2 or a way to another island, or is whole)" % (name, k, MIN_SPOT))
     for r in bad:
-        print("FAIL escape: %s [%s] at (%.2f, %.2f) is walled in: %s, no way to another island of the net, reach %.2f mm2 to %.2f mm away%s"
+        print("FAIL escape: %s [%s] at (%.2f, %.2f) is walled in: %s, no way to another island of the net, reach %.2f mm2 to %.2f mm away%s%s"
               % (", ".join(r["pads"][:4]), r["net"], r["x"], r["y"], "no via spot in reach" if r["spot"] == 0 else "largest via spot %.4f mm2 (under %g)" % (r["spot"], MIN_SPOT),
-                 r["reach"], r["ext"], " (mcu area)" if r["mcu"] else ""))
-    print("escape check: %d pad clusters with an open connection (%d of them open GND islands), %d walled in, %d failures"
-          % (len(res), sum(r["net"] == "GND" for r in res), len(bad), len(bad) + len(stale)))
+                 r["reach"], r["ext"], " (mcu area)" if r["mcu"] else "", "" if r["bound"] is None else ": worse than the bound %g of its entry" % r["bound"]))
+    print("escape check: %d pad clusters with an open connection (%d of them open GND islands), %d walled in and not listed, %d walled in by earlier copper and listed (buses.WALLED_EARLIER), %d failures"
+          % (len(res), sum(r["net"] == "GND" for r in res), len(bad), earlier, len(bad) + len(stale)))
     return 1 if bad or stale else 0
 
 
