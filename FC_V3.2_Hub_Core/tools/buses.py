@@ -329,19 +329,34 @@ WALLED_EARLIER = {
 # ground via, so each line leaves by the MCU's fan-out vias, changes to the pocket by two vias, runs on L3 to the
 # void in the VBUSP L5 pour at (131..133, 128), and goes on to its driver on B.Cu. The I2C gate still keeps I2C
 # copper out of the reserved boxes.
+# Step 5b (stage 6 review C): the FIRE lines were planned again TOGETHER with PAYLOAD_BATT_ENABLE and ILM_PAYBATT, whose
+# short ways through the MCU's west door the first FIRE plan had taken (C-1); those two are laid with them (group
+# PAYBATT). The three vias in the pour's void stand at (130.55, 128.35), (131.75, 127.85) and (133.05, 127.95): the L5
+# leg north of them is 2.9 mm again (C-5); a FIRE line is planned dearer within 0.56 mm of another FIRE line, so
+# FIRE_DEPLOY1_B and 2_B keep 0.35 mm or more wherever they run side by side (C-6). PAYLOAD_PWR_ENABLE was tried with
+# them and has no way within 6 vias, with or without the FIRE lines (7 vias alone on the board without them).
 SW_VIAS = 6
 SW_NOISY = (("FIRE", "ENABLE", "INH_EN", "Heater Output", "DEPLOY", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "OSPI", "SCL"), ("SW1", "SW2", "3v3SW", "5vSW"))
 SW_NOISY_GAP = 0.31
 SW_NOISY_MAX = 5.0
 SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")),
+    "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
-# Nets of SW that are not whole: net -> why. Listed, not failed; an entry for a net that is whole fails.
+# Nets of SW that are not whole: net -> (the pads left open, why), as I2C_OPEN: each named pad must stand alone and every other
+# pad of the net must be in one piece, so any other break fails (stage 6 review C-3: with the entry naming only the net, a
+# second break of ILM_ARM between U45.7 and R169.1 passed). An entry for a net that is whole fails. A pad is named
+# ref.pin@layer.
 SW_OPEN = {
-    "ILM_ARM": ("left open in stage 6 step 5a: at the e-fuse U45 the line can only leave R169.1 / U45.7 through the one F.Cu lane north of "
-                "R169 (0.73 mm between the ARM_RAIL track on y 121.7, 0.8 mm wide, and the pads of R169; two lanes need 1.0 mm), and "
-                "that lane is also the only way out of U45.6 ~{EFUSE_FLT}, which is not routed yet: laid, ILM_ARM walls U45.6 in (escape "
-                "gate, measured on the trial boards of both variants: reach 0.36 mm2, no via spot). Needs a call: lay ~{EFUSE_FLT}'s "
-                "link at U45 together with ILM_ARM in the next step, move R169, or move the ARM_RAIL track 0.3 mm north"),
+    "ILM_ARM": (("U18.25@F.Cu",),
+                "the MCU's pin 25 is not joined to U45.7 / R169.1 (stage 6 steps 5a and 5b). Two things stand in the way. (1) At the "
+                "e-fuse U45 the line can only leave R169.1 / U45.7 through the one F.Cu lane north of R169 (0.73 mm between the "
+                "ARM_RAIL track on y 121.7, 0.8 mm wide, and the pads of R169; two lanes need 1.0 mm, no via fits), and that lane is "
+                "also the only way out of U45.6 ~{EFUSE_FLT}: laid, ILM_ARM walls U45.6 in. Planned together the two do not close "
+                "either (stage 6 review C-4; planner run d3 of step 5b). The coordinator's ruling of 2026-11-28 22:04Z allows moving "
+                "R169: 0.35 mm west gives both a way out on the planner's maps (not built). (2) From there to the MCU it has NO way "
+                "within the 6 vias that passes the L5 leg gate: the 5-via way printed in step 5a runs two vias through the VBUSP L5 "
+                "leg and cuts it to 2.3 mm (limit 2.8; review C-2), with those vias barred it needs 9 vias; the void in the VBUSP "
+                "pour at (130.5..133.1, 128) holds three vias at the plane web, and the three FIRE lines take them"),
 }

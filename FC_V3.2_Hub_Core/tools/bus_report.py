@@ -25,7 +25,7 @@ I2C buses (buses.I2C): per net the most vias on the copper path between pads of 
 side by side with the other line of its bus (printed only: the lines need not pair in this run), the length it runs
 beside a fast or switching line (buses.I2C_FAST) closer than I2C_FAST_GAP, and an estimate of the net's capacitance
 (routed length times I2C_PF_MM plus I2C_PF_PIN per device pin; resistors and connectors are not device pins) and of
-its rise time with the fitted pull-up. --check fails on a net that is not whole (buses.I2C_OPEN excepted), over
+its rise time with the fitted pull-up. --check fails on a net that is not whole (buses.I2C_OPEN and buses.SW_OPEN excepted, each by the pads it names: any other break fails), over
 I2C_VIAS vias (but for the named waivers of I2C_VIA_WAIVER, each gated by its bound and its pad pair), beside a fast line for more than I2C_FAST_MAX, closer to its
 partner than the gap's lower bound, inside a lane kept for later nets (I2C_RESERVED), or over I2C_PF_MAX.
 """
@@ -167,6 +167,16 @@ def pad_islands(n):
         for g in grp:
             left.pop(g, None)
     return out
+
+
+def open_pads(n, named, table):
+    """A net that is listed open (buses.I2C_OPEN, buses.SW_OPEN): (its loose pads, pieces, the failure or None). Every named pad
+    must stand alone and every other pad of the net must be in one piece, so a second break anywhere fails."""
+    isl = sorted(pad_islands(n), key=len, reverse=True)
+    loose = sorted(p for i in isl[1:] for p in i)
+    if sorted(named) != loose or any(len(i) > 1 for i in isl[1:]):
+        return loose, len(isl), f"{n} is open at other pads than {table} names: pieces " + " | ".join(", ".join(sorted(i)) for i in isl[1:]) + f"; named {', '.join(named)}"
+    return loose, len(isl), None
 
 
 def measure(n, gap=PARALLEL_GAP):
@@ -629,7 +639,7 @@ for name, v in I2C.items():
     length = sum(sum(r["length"].values()) for r in rows.values())
     pins = {n: sum(1 for p in pads[n] if not p.GetParentFootprint().GetReference().startswith(("R", "J", "TP"))) for n in nets}
     pf = {n: sum(rows[n]["length"].values()) * I2C_PF_MM + pins[n] * I2C_PF_PIN for n in nets}
-    print(f"i2c {name}: {len(nets)} nets, {length:.1f} mm, {sum(r['vias'] for r in rows.values())} vias (limit {I2C_VIAS} between any two parts; named waivers: {', '.join(sorted(I2C_VIA_WAIVER)) or 'none'})")
+    print(f"i2c {name}: {len(nets)} nets, {length:.1f} mm, {sum(r['vias'] for r in rows.values())} vias (limit {I2C_VIAS} between any two parts; named waivers on this bus: {', '.join(n_ for n_ in nets if n_ in I2C_VIA_WAIVER) or 'none'})")
     for n in nets:
         r = rows[n]
         most, where = path_vias(n, every=True)
@@ -645,11 +655,10 @@ for name, v in I2C.items():
               + (f", L5 under B.Cu: {' '.join(sorted(r['l5'])) or 'none'}" if r["length"]["B"] > 0 else ""))
         if not r["whole"] and n in I2C_OPEN:
             named, why = I2C_OPEN[n]
-            isl = sorted(pad_islands(n), key=len, reverse=True)
-            loose = sorted(p for i in isl[1:] for p in i)
-            print(f"    left open: {', '.join(loose)} ({len(isl)} pieces; named open: {', '.join(named)}): {why}")
-            if sorted(named) != loose or any(len(i) > 1 for i in isl[1:]):
-                bad.append(f"{n} is open at other pads than I2C_OPEN names: pieces " + " | ".join(", ".join(sorted(i)) for i in isl[1:]) + f"; named {', '.join(named)}")
+            loose, pieces, fail = open_pads(n, named, "I2C_OPEN")
+            print(f"    left open: {', '.join(loose)} ({pieces} pieces; named open: {', '.join(named)}): {why}")
+            if fail:
+                bad.append(fail)
         elif not r["whole"]:
             bad.append(f"{n} is not whole")
         elif n in I2C_OPEN:
@@ -695,7 +704,11 @@ for name, v in SW.items():
               + (f"; beside a switching line {nz[1]:.1f} mm ({nz[0]}; limit {SW_NOISY_MAX:g})" if "ILM" in n else "")
               + f", not over solid ground {r['off_ground']:.1f} mm" + (f", L5 under B.Cu: {' '.join(sorted(r['l5'])) or 'none'}" if r["length"]["B"] > 0 else ""))
         if not r["whole"] and n in SW_OPEN:
-            print(f"    left open: {SW_OPEN[n]}")
+            named, why = SW_OPEN[n]
+            loose, pieces, fail = open_pads(n, named, "SW_OPEN")
+            print(f"    left open: {', '.join(loose)} ({pieces} pieces; named open: {', '.join(named)}): {why}")
+            if fail:
+                bad.append(fail)
         elif not r["whole"]:
             bad.append(f"{n} is not whole")
         elif n in SW_OPEN:

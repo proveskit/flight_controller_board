@@ -470,9 +470,20 @@ def main():
         rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
         case("i2c: " + name, rc == 1 and want in out, out + err)
     # the switch control group FIRE (buses.SW): whole but for the named open net, within SW_VIAS
-    d = tools(work, "sw_open", [("buses.py", '    "ILM_ARM": ("left open in stage 6 step 5a', '    "ILM_ARM_": ("left open in stage 6 step 5a')])
+    d = tools(work, "sw_open", [("buses.py", '    "ILM_ARM": (("U18.25@F.Cu",),', '    "ILM_ARM_": (("U18.25@F.Cu",),')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a net of the FIRE group that is open and not named fails", rc == 1 and "FAIL ILM_ARM is not whole" in out, out + err)
+    # review C-3: SW_OPEN names pads. A second break of ILM_ARM (the reviewer's fault board O2: the track U45.7 to R169.1 taken out,
+    # the net's longest F.Cu track) fails though the net is listed; an entry that names another pad than the loose one fails
+    fb = without_longest(rb, copy_board(routed, os.path.join(work, "swopenfault.kicad_pcb")), "ILM_ARM", "F.Cu")
+    rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
+    case("sw: a second break of ILM_ARM (U45.7 to R169.1) fails though the net is listed open", rc == 1 and "ILM_ARM is open at other pads than SW_OPEN names" in out, out + err)
+    d = tools(work, "sw_open_pad", [("buses.py", '    "ILM_ARM": (("U18.25@F.Cu",),', '    "ILM_ARM": (("U45.7@F.Cu",),')])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: an SW_OPEN entry that names another pad than the loose one fails", rc == 1 and "ILM_ARM is open at other pads than SW_OPEN names" in out and "named U45.7@F.Cu" in out, out + err)
+    fb = without_longest(rb, copy_board(routed, os.path.join(work, "paybattfault.kicad_pcb")), "PAYLOAD_BATT_ENABLE", "B.Cu")
+    rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
+    case("sw: PAYLOAD_BATT_ENABLE with a line taken out fails as not whole (group PAYBATT)", rc == 1 and "FAIL PAYLOAD_BATT_ENABLE is not whole" in out, out + err)
     d = tools(work, "sw_vias", [("buses.py", "SW_VIAS = 6", "SW_VIAS = 5")])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a FIRE line over the via limit between two parts fails", rc == 1 and "FIRE_DEPLOY1_B holds 6 vias between two parts" in out and "over the 5 it may" in out, out + err)
