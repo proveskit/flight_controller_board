@@ -454,9 +454,27 @@ def main():
     d = tools(work, "i2c_vias", [("buses.py", "I2C_VIAS = 6", "I2C_VIAS = 1")])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("i2c: a net over the via limit between two parts fails", rc == 1 and "vias between two parts" in out and "over the 1 it may" in out, out + err)
-    d = tools(work, "i2c_waiver", [("buses.py", "I2C_VIA_WAIVER = {}", 'I2C_VIA_WAIVER = {"SCL0": (7, "test")}')])
+    # the one named via waiver (SDA0, 7 vias between R25.1 and U3.23; stage 6 step 5a) is gated by its bound and its pad pair
+    wv = '"SDA0": (7, ("R25.1", "U3.23"), _SDA0_7)'
+    for name, new, want in (
+            ("without its waiver SDA0 fails", "", "SDA0 holds 7 vias between two parts (R25.1 to U3.23), over the 6 it may"),
+            ("a waiver bound under the board fails", '"SDA0": (6, ("R25.1", "U3.23"), _SDA0_7)', "over the 6 its waiver allows"),
+            ("a waiver that names another pad pair fails", '"SDA0": (7, ("R25.1", "U16.6"), _SDA0_7)', "its waiver names R25.1 to U16.6"),
+            ("a waiver for a net within the limit fails", wv + ', "SCL0": (7, ("R6.1", "U3.22"), "test")', "its I2C_VIA_WAIVER entry is not needed"),
+            ("a waiver for a net that is no I2C net fails", wv + ', "RF_CE": (7, ("U13.1", "U18.1"), "test")', "I2C_VIA_WAIVER names RF_CE: no I2C net")):
+        d = tools(work, "i2c_waiver_%d" % len(RESULTS), [("buses.py", "I2C_VIA_WAIVER = {" + wv + "}", "I2C_VIA_WAIVER = {" + new + "}")])
+        rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+        case("i2c: " + name, rc == 1 and want in out, out + err)
+    # the switch control group FIRE (buses.SW): whole but for the named open net, within SW_VIAS
+    d = tools(work, "sw_open", [("buses.py", '    "ILM_ARM": ("left open in stage 6 step 5a', '    "ILM_ARM_": ("left open in stage 6 step 5a')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("i2c: a via waiver fails (this run allows none)", rc == 1 and "I2C_VIA_WAIVER names SCL0" in out, out + err)
+    case("sw: a net of the FIRE group that is open and not named fails", rc == 1 and "FAIL ILM_ARM is not whole" in out, out + err)
+    d = tools(work, "sw_vias", [("buses.py", "SW_VIAS = 6", "SW_VIAS = 5")])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a FIRE line over the via limit between two parts fails", rc == 1 and "FIRE_DEPLOY1_B holds 6 vias between two parts" in out and "over the 5 it may" in out, out + err)
+    fb = without_longest(rb, copy_board(routed, os.path.join(work, "swfault.kicad_pcb")), "FIRE_DEPLOY2_B", "L3_SIG")
+    rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
+    case("sw: a FIRE line with a line taken out fails as not whole", rc == 1 and "FAIL FIRE_DEPLOY2_B is not whole" in out, out + err)
     d = tools(work, "i2c_lane", [("buses.py", '("via", (145.5, 141.8, 153.0, 147.5)', '("via", (121.0, 167.0, 126.0, 176.0)')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("i2c: I2C copper in a lane kept for later nets fails", rc == 1 and "copper reaches into a lane kept for later nets (the north pocket's via sites)" in out, out + err)

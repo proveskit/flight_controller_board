@@ -10,6 +10,8 @@ that stage leaves it, so no earlier copper moves for it. It lays nothing and fai
 PLACED stands elsewhere; with no recipe file, or an empty one, it passes without touching the board.
 --i2c lays the I2C buses (recipes_i2c.py: a plan made on the routed board) in the same way, after the mcubus stage, and
 moves no part.
+--sw lays the switch control and fault lines (recipes_sw.py: the FIRE lines, the enables, ~{EFUSE_FLT} and the ILM
+lines, group by group, each a plan made on the routed board) in the same way, after the I2C pass, and moves no part.
 --late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
 table gives an orientation (a courtyard that then overlaps another part's is a drawing error).
 Each item is in the frame of the part its pad names, so it lands wherever the tile placer put and turned that part.
@@ -41,7 +43,8 @@ mm, MM = pcbnew.ToMM, pcbnew.FromMM
 LAYER = {"F": pcbnew.F_Cu, "L3": pcbnew.In2_Cu, "B": pcbnew.B_Cu, "L5": pcbnew.In4_Cu}
 VIA_D, VIA_DR = 0.6, 0.3
 I2C = "--i2c" in sys.argv
-LATE = "--late" in sys.argv or SKETCH or I2C      # a pass that adds to the board and removes nothing
+SW = "--sw" in sys.argv
+LATE = "--late" in sys.argv or SKETCH or I2C or SW      # a pass that adds to the board and removes nothing
 removed_t = [] if LATE else [t for t in b.GetTracks() if t.IsLocked()]      # kept referenced, like the zones below
 for t in removed_t:
     b.Remove(t)
@@ -60,7 +63,7 @@ def court(f):
 
 
 n_moved = 0
-for ref in (T.LATE_MOVE if LATE and not SKETCH and not I2C else {}):
+for ref in (T.LATE_MOVE if LATE and not SKETCH and not I2C and not SW else {}):
     u, at, turn = T.late_pose(ref)
     f, a = fps[ref], fps[u]
     x, y = rot(at[0], at[1], int(round(a.GetOrientationDegrees())) % 360)
@@ -114,6 +117,13 @@ if I2C:
         f = fps[ref]
         if abs(mm(f.GetPosition().x) - x) > 1e-3 or abs(mm(f.GetPosition().y) - y) > 1e-3 or abs((f.GetOrientationDegrees() - deg + 180) % 360 - 180) > 0.05:
             bad.append(f"{ref} stands at ({mm(f.GetPosition().x):.3f}, {mm(f.GetPosition().y):.3f}) turned {f.GetOrientationDegrees():.0f}: the I2C plan was made for ({x}, {y}) turned {deg:.0f}")
+if SW:
+    import recipes_sw  # noqa: E402
+    PASSES = [("switch control: " + name, items) for name, items in recipes_sw.GROUPS]
+    for ref, (x, y, deg) in sorted(recipes_sw.PLACED.items()):      # the plans were made for these places
+        f = fps[ref]
+        if abs(mm(f.GetPosition().x) - x) > 1e-3 or abs(mm(f.GetPosition().y) - y) > 1e-3 or abs((f.GetOrientationDegrees() - deg + 180) % 360 - 180) > 0.05:
+            bad.append(f"{ref} stands at ({mm(f.GetPosition().x):.3f}, {mm(f.GetPosition().y):.3f}) turned {f.GetOrientationDegrees():.0f}: the switch control plan was made for ({x}, {y}) turned {deg:.0f}")
 for tile_name, tile_copper in PASSES:
     t = dict(name=tile_name)
     for it in tile_copper:
@@ -195,9 +205,9 @@ for t in b.GetTracks():
                 bad.append(f"{t.GetNetname()} copper at ({mm(q.x):.2f}, {mm(q.y):.2f}) lands on {p.GetParentFootprint().GetReference()}.{p.GetNumber()} ({pn})")
 pcbnew.ZONE_FILLER(b).Fill([z for z in b.Zones() if not z.GetIsRuleArea()])
 b.Save(PCB)
-if LATE and not SKETCH and not I2C and T.LATE_MOVE:
+if LATE and not SKETCH and not I2C and not SW and T.LATE_MOVE:
     print(f"late moves: {n_moved} of {len(T.LATE_MOVE)} moved now ({', '.join(sorted(T.LATE_MOVE))})")
-print(f"reference copper{', sketch pass' if SKETCH else ', I2C pass' if I2C else ', late pass' if LATE else ''}: {n_trk} segments, {n_via} vias, {n_zone} zones, all locked; {len(bad)} drawing errors")
+print(f"reference copper{', sketch pass' if SKETCH else ', I2C pass' if I2C else ', switch control pass' if SW else ', late pass' if LATE else ''}: {n_trk} segments, {n_via} vias, {n_zone} zones, all locked; {len(bad)} drawing errors")
 for x in bad:
     print("FAIL", x)
 sys.exit(1 if bad else 0)

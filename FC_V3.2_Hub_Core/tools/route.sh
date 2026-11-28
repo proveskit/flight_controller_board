@@ -5,7 +5,8 @@
 # (tile stages, the locked net stages pack / outputs / feeds, then the bulk-signal stages of stage 6: drops = GND and
 # plane-net drops and the RTC backup link, mcubus = the buses at the MCU, from the escape vias of its drawn fan-out;
 # the drawn I2C buses follow mcubus by themselves: route_recipes.py --i2c (the mux fan-out, then the plan), and then
-# the owner's hand-sketched I2C copper: route_recipes.py --sketch, a no-op without tools/recipes_sketch.py). Exits 1 when a
+# the owner's hand-sketched I2C copper: route_recipes.py --sketch, a no-op without tools/recipes_sketch.py, and then the
+# switch control and fault lines: route_recipes.py --sw, recipes_sw.py, planned on the board with the I2C copper). Exits 1 when a
 # stage leaves a connection it should have made, a net stage lays a connection NARROW or THIN that narrow_gate.py does
 # not list as accepted, a MAZE_RUST=2 stage finds a search that differs, the board has a DRC error that its project file
 # does not exclude by rule (cradle_exclusions.py, drc_gate.py, exclusion_pairs.py), or a gate fails. The scorecard is written to hubcore_debt.json in the run's log folder.
@@ -33,7 +34,7 @@ sh $T/build_maze_rs.sh > $L/hubcore_build_rs.log 2>&1 || echo "build_maze_rs.sh 
 python3 $T/rs_lib.py check || exit 1
 python3 $T/narrow_gate.py --selftest > $L/hubcore_narrow_selftest.log || { cat $L/hubcore_narrow_selftest.log; exit 1; }
 state=$(python3 $T/route_state.py read $B) || state="?"
-net_copper() { case " $state " in *" ? "*|*" pack "*|*" outputs "*|*" feeds "*|*" late "*|*" drops "*|*" mcubus "*|*" i2c "*|*" sketch "*) return 0;; esac; return 1; }
+net_copper() { case " $state " in *" ? "*|*" pack "*|*" outputs "*|*" feeds "*|*" late "*|*" drops "*|*" mcubus "*|*" i2c "*|*" sketch "*|*" sw "*) return 0;; esac; return 1; }
 # entry gate of the bulk-signal stage: the high-current outputs, the battery entry and the solar nets are routed first
 # (1.9-2 A on F.Cu or 1.5 mm and wider, three or more vias at Q38), and VSOLAR has its lanes before signals take L3
 # and the pack and solar current loop is whole (stage 5 review B1)
@@ -42,7 +43,7 @@ BULK_NEEDS="$BULK_NEEDS,C11P,C12P,C13P,C14P,BM,VBATT_SENSE,PACK_LS,PROT_MID,INHI
 # the pack stage (pack and solar current loop) always goes before outputs, whose copper would stand in its links
 # and the buses drawn across those stages' trunks (tiles copper_late=) are laid before the first signal stage
 # and the I2C buses, drawn on the board as the mcubus stage leaves it (recipes_i2c.py), are laid right after that stage
-STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; if [ "$s" = drops ] || [ "$s" = mcubus ]; then [ -n "$late" ] || echo late; late=1; fi; echo $s; if [ "$s" = mcubus ]; then echo i2c; echo sketch; fi; done)
+STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; if [ "$s" = drops ] || [ "$s" = mcubus ]; then [ -n "$late" ] || echo late; late=1; fi; echo $s; if [ "$s" = mcubus ]; then echo i2c; echo sketch; echo sw; fi; done)
 for s in $STAGES; do
     if [ "$s" = late ]; then
         $PY $T/route_recipes.py $B --late 2>/dev/null > $L/hubcore_recipes_late.log || rc=1
@@ -71,6 +72,15 @@ for s in $STAGES; do
             case " $state " in *" ? "*|*" sketch "*) ;; *) state="$state sketch"; python3 $T/route_state.py write $B $state;; esac
         fi
         grep -q "^reference copper, sketch pass: .*; 0 drawing errors$" $L/hubcore_recipes_sketch.log || { echo "FAIL sketch reference copper ($L/hubcore_recipes_sketch.log)"; rc=1; }
+        continue
+    fi
+    if [ "$s" = sw ]; then
+        # the switch control and fault lines (recipes_sw.py), planned on the board as the I2C pass leaves it: laid
+        # after it and after the sketch pass, group by group, so no earlier copper moves for them
+        $PY $T/route_recipes.py $B --sw 2>/dev/null > $L/hubcore_recipes_sw.log || rc=1
+        cat $L/hubcore_recipes_sw.log
+        case " $state " in *" ? "*|*" sw "*) ;; *) state="$state sw"; python3 $T/route_state.py write $B $state;; esac
+        grep -q "^reference copper, switch control pass: .*; 0 drawing errors$" $L/hubcore_recipes_sw.log || { echo "FAIL switch control reference copper ($L/hubcore_recipes_sw.log)"; rc=1; }
         continue
     fi
     if [ "$s" = bulk ] || [ "$s" = drops ] || [ "$s" = mcubus ]; then

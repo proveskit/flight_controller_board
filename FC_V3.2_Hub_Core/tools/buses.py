@@ -165,8 +165,9 @@ CRYSTAL_WAIVER = {
 # bus_report.py --check:
 # - 0.2 mm lines at 0.2 mm, a hard limit (0.15 only inside the mcu_escape rule area under U18);
 # - SCL and SDA of a bus need NOT run as a pair (the side-by-side length is printed, not gated);
-# - at most I2C_VIAS vias on the copper path between pads of any two parts of a net, drawn vias counted, and no waiver
-#   above it (I2C_VIA_WAIVER must stay empty);
+# - at most I2C_VIAS vias on the copper path between pads of any two parts of a net, drawn vias counted; the one named
+#   waiver above it is I2C_VIA_WAIVER (net -> bound, the two pads, reason): the gate fails when the net holds more than
+#   its bound, when the worst pair is another pair than the one named, and when the entry is not needed;
 # - not beside a fast or switching line (I2C_FAST: names that hold one of the first tuple, or are one of the second:
 #   SPI0 SCK and data, the OSPI lines, the SD card clock, the USB pair, switch nodes, VSOLAR, the FIRE lines; review B
 #   F11 added USB, SDMMC1_CK and the SPI0 data lines) closer than I2C_FAST_GAP for more than I2C_FAST_MAX
@@ -263,8 +264,18 @@ _J42_FRONT = ("the front finger of J42 (pin 5 F2_SCL, pin 6 F2_SDA) is left off:
               "there would stand under 1.29 mm from that via (plane web) or in the finger. The bus is whole from the mux to the BACK finger of "
               "the same pin, the pull-up included. Joining the front finger needs earlier copper moved (the F2_PWR via), which this run may not do")
 I2C_OPEN = {"F2_SCL": (("J42.5@F.Cu",), _J42_FRONT), "F2_SDA": (("J42.6@F.Cu",), _J42_FRONT)}
-# No I2C net may hold more vias between two parts than I2C_VIAS in this run: an entry here fails the gate.
-I2C_VIA_WAIVER = {}
+# The named waivers above I2C_VIAS: net -> (the most vias it may hold between two parts, the two pads of that worst pair,
+# why). Gated in bus_report.py: more vias than the bound fails, a worst pair other than the one named fails, an entry
+# for a net that is within I2C_VIAS fails, an entry for a net that is no I2C net fails.
+_SDA0_7 = ("SDA0 holds 7 vias between the mux U3.23 and the pull-up R25.1 (limit 6). Layout call of the project's coordinator session, "
+           "2026-11-28 19:28Z, recorded as such (not the owner's own words): 7 vias on SDA0, a 100 kHz I2C net, is electrically harmless "
+           "and is accepted because it opens the L3 pocket kept for the FIRE lines (stage 6 review B2-3: SDA0's L3 trunk and RF_CE "
+           "closed its west apex). SDA0's 53.7 mm L3 trunk (136.4, 155.9)-(150.75, 136.6) is gone; the net goes 35.9 mm round the "
+           "east of the radio module instead (B.Cu, L3, then F.Cu west of U49 to its via at (156.65, 143.75)), 2 vias more and 1 less. "
+           "Scorecard of stage 6 step 5a (routing/stage6/fire/SCORECARD.tsv): with the trunk moved the three FIRE lines close with 5 / 6 / 5 "
+           "vias and 228 mm; with the I2C copper as reviewed none closes within 6 vias once the VBUSP leg is kept (2 of 3 with the leg "
+           "cut to 2.1 mm). Needs the short re-review of the I2C change before it lands on main")
+I2C_VIA_WAIVER = {"SDA0": (7, ("R25.1", "U3.23"), _SDA0_7)}
 # Via keep-clear rules (via_keepout_check.py; stage 6 review B, F7 / F8; layout calls relayed by the project's coordinator
 # session on 2026-11-28): a via's land (its copper) keeps VIA_CLEAR mm from the pads of the parts named in VIA_BODY and
 # stays out from under their body, never stands between the two pads of a two-pad part closer than VIA_CLEAR to both,
@@ -302,4 +313,42 @@ WALLED_EARLIER = {
               "What frees it (computed estimate, not laid): a 0.17 mm shift of the VSOLAR jog or of the PACK- stub; the south-east exit "
               "is 0.437 mm wide against the 0.60 needed. Or a via in Q11's gate pad. Needs earlier power copper laid again: owner / "
               "coordinator call, not blocking for the I2C buses"),
+}
+
+# Switch control and fault lines (stage 6 step 5), drawn (recipes_sw.py, laid by route_recipes.py --sw after the I2C
+# pass, group by group). Rules, measured by bus_report.py --check:
+# - 0.2 mm lines at 0.2 mm, a hard limit in the plan (0.15 only inside the mcu_escape rule area under U18);
+# - every net whole (SW_OPEN names the ones that are not, with the reason; an entry for a whole net fails);
+# - at most SW_VIAS vias on the copper path between pads of any two parts of a net, drawn vias and the MCU's escape
+#   vias counted (4 or fewer is preferred and printed, not gated). A net in SW_CHAIN is a shared line over many parts
+#   (the open-drain fault line over the e-fuses, a slow wired-AND): there the limit holds for every link of the chain,
+#   that is for each edge of the tree that joins all its parts with the fewest vias, and the count from the MCU's
+#   pin to the farthest part is printed;
+# - an ILM line (an analog current-monitor output into the ADC U50 or the MCU) does not run beside a switching or
+#   clocked line (SW_NOISY: names that hold one of the first tuple, or are one of the second; ILM lines themselves
+#   excepted) closer than SW_NOISY_GAP for more than SW_NOISY_MAX mm, summed per neighbour;
+# - solid L2 / L4 ground beneath: plane_slot_check.py; no I2C rule is loosened: a FIRE line or the heater enable beside
+#   an I2C line is still measured by the I2C gate above (I2C_FAST).
+# The FIRE lines run in their reserved way (crossing/PLAN_SUMMARY.md: the north pocket's via sites, L3 lanes west
+# under the radio module): SDA0's L3 trunk was moved off the pocket's west apex for it (I2C_VIA_WAIVER above; stage 6
+# step 5a, variant (b) of the coordinator's ruling of 2026-11-28 19:28Z, chosen by the scorecard in
+# routing/stage6/fire/SCORECARD.tsv). The top-layer way west out of U18's pins 3 to 5 is shut by a capacitor pad and a
+# ground via, so each line leaves by the MCU's fan-out vias, changes to the pocket by two vias, runs on L3 to the
+# void in the VBUSP L5 pour at (131..133, 128), and goes on to its driver on B.Cu. The I2C gate still keeps I2C
+# copper out of the reserved boxes.
+SW_VIAS = 6
+SW_NOISY = (("FIRE", "ENABLE", "INH_EN", "Heater Output", "DEPLOY", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "OSPI", "SCL"), ("SW1", "SW2", "3v3SW", "5vSW"))
+SW_NOISY_GAP = 0.31
+SW_NOISY_MAX = 5.0
+SW = {
+    "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")),
+}
+SW_CHAIN = ("~{EFUSE_FLT}",)
+# Nets of SW that are not whole: net -> why. Listed, not failed; an entry for a net that is whole fails.
+SW_OPEN = {
+    "ILM_ARM": ("left open in stage 6 step 5a: at the e-fuse U45 the line can only leave R169.1 / U45.7 through the one F.Cu lane north of "
+                "R169 (0.73 mm between the ARM_RAIL track on y 121.7, 0.8 mm wide, and the pads of R169; two lanes need 1.0 mm), and "
+                "that lane is also the only way out of U45.6 ~{EFUSE_FLT}, which is not routed yet: laid, ILM_ARM walls U45.6 in (escape "
+                "gate, measured on the trial boards of both variants: reach 0.36 mm2, no via spot). Needs a call: lay ~{EFUSE_FLT}'s "
+                "link at U45 together with ILM_ARM in the next step, move R169, or move the ARM_RAIL track 0.3 mm north"),
 }

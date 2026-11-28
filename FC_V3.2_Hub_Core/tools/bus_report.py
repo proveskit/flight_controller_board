@@ -26,7 +26,7 @@ side by side with the other line of its bus (printed only: the lines need not pa
 beside a fast or switching line (buses.I2C_FAST) closer than I2C_FAST_GAP, and an estimate of the net's capacitance
 (routed length times I2C_PF_MM plus I2C_PF_PIN per device pin; resistors and connectors are not device pins) and of
 its rise time with the fitted pull-up. --check fails on a net that is not whole (buses.I2C_OPEN excepted), over
-I2C_VIAS vias (no waiver: an I2C_VIA_WAIVER entry fails), beside a fast line for more than I2C_FAST_MAX, closer to its
+I2C_VIAS vias (but for the named waivers of I2C_VIA_WAIVER, each gated by its bound and its pad pair), beside a fast line for more than I2C_FAST_MAX, closer to its
 partner than the gap's lower bound, inside a lane kept for later nets (I2C_RESERVED), or over I2C_PF_MAX.
 """
 import math
@@ -37,6 +37,7 @@ import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
+from buses import SW, SW_OPEN, SW_VIAS, SW_CHAIN, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
 from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED, reserved_hits  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -124,6 +125,21 @@ def path_vias(n, every=False):
                     todo.append(j)
         return cost
 
+    if every == "chain":      # the tree that joins all parts with the fewest vias: its dearest edge, and the most from the first pad
+        name = lambda p: f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}"
+        ref = lambda p: p.GetParentFootprint().GetReference()
+        costs = [from_pad(r) for r in range(len(ps))]
+        edges = sorted((costs[r][i], r, i) for r in range(len(ps)) for i in range(r + 1, len(ps)) if i in costs[r] and ref(ps[i]) != ref(ps[r]))
+        grp = {r: ref(ps[r]) for r in range(len(ps))}
+        worst = (0, "no two parts joined")
+        for c, r, i in edges:
+            if grp[r] != grp[i]:
+                old = grp[i]
+                grp = {k: (grp[r] if g == old else g) for k, g in grp.items()}
+                if c >= worst[0]:
+                    worst = (c, f"{name(ps[r])} to {name(ps[i])}")
+        far = max(((costs[0][i], name(ps[i])) for i in costs[0] if i > 0), default=(0, "none"))
+        return worst[0], worst[1], f"{far[0]} from {name(ps[0])} to {far[1]}"
     if every:
         name = lambda p: f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}"
         worst = (0, "no two parts joined")
@@ -613,7 +629,7 @@ for name, v in I2C.items():
     length = sum(sum(r["length"].values()) for r in rows.values())
     pins = {n: sum(1 for p in pads[n] if not p.GetParentFootprint().GetReference().startswith(("R", "J", "TP"))) for n in nets}
     pf = {n: sum(rows[n]["length"].values()) * I2C_PF_MM + pins[n] * I2C_PF_PIN for n in nets}
-    print(f"i2c {name}: {len(nets)} nets, {length:.1f} mm, {sum(r['vias'] for r in rows.values())} vias (limit {I2C_VIAS} between any two parts, no waivers)")
+    print(f"i2c {name}: {len(nets)} nets, {length:.1f} mm, {sum(r['vias'] for r in rows.values())} vias (limit {I2C_VIAS} between any two parts; named waivers: {', '.join(sorted(I2C_VIA_WAIVER)) or 'none'})")
     for n in nets:
         r = rows[n]
         most, where = path_vias(n, every=True)
@@ -638,7 +654,16 @@ for name, v in I2C.items():
             bad.append(f"{n} is not whole")
         elif n in I2C_OPEN:
             bad.append(f"{n} is whole: its I2C_OPEN entry is not needed")
-        if most > I2C_VIAS:
+        if n in I2C_VIA_WAIVER:
+            w_bound, w_pads, w_why = I2C_VIA_WAIVER[n]
+            print(f"    via waiver: {most} vias between {where} (bound {w_bound}, named pair {' to '.join(w_pads)}): {w_why}")
+            if most <= I2C_VIAS:
+                bad.append(f"{n} holds {most} vias at most: its I2C_VIA_WAIVER entry is not needed")
+            elif most > w_bound:
+                bad.append(f"{n} holds {most} vias between two parts ({where}), over the {w_bound} its waiver allows")
+            elif sorted(where.split(" to ")) != sorted(w_pads):
+                bad.append(f"{n} holds {most} vias between {where}: its waiver names {' to '.join(w_pads)}")
+        elif most > I2C_VIAS:
             bad.append(f"{n} holds {most} vias between two parts ({where}), over the {I2C_VIAS} it may")
         if ws[1] > I2C_FAST_MAX:
             bad.append(f"{n} runs beside the fast line {ws[0]} for {ws[1]:.1f} mm at under {I2C_FAST_GAP} mm, over {I2C_FAST_MAX:.0f} mm")
@@ -646,8 +671,40 @@ for name, v in I2C.items():
             bad.append(f"{n} comes within {pm[n]['gap'][0]:.3f} mm of its partner, under {I2C_PAIR_GAP[0]}")
         if pf[n] > I2C_PF_MAX:
             bad.append(f"{n}: capacitance estimate {pf[n]:.0f} pF, over {I2C_PF_MAX}")
-bad += [f"I2C_VIA_WAIVER names {n_}: this run allows no waiver above {I2C_VIAS} vias" for n_ in sorted(I2C_VIA_WAIVER)]
+bad += [f"I2C_VIA_WAIVER names {n_}: no I2C net of buses.I2C" for n_ in sorted(I2C_VIA_WAIVER) if not any(n_ in v_["nets"] for v_ in I2C.values())]
+# switch control and fault lines (buses.SW): per net whole, the vias between any two parts (per link of the chain for a
+# shared line), what it runs beside, and for an ILM line the length beside a switching or clocked line
+noisy = lambda o: "ILM" not in o and (any(k in o for k in SW_NOISY[0]) or o in SW_NOISY[1])
+for name, v in SW.items():
+    nets = [n for n in v["nets"] if n in pads]
+    rows = {n: measure(n, SW_NOISY_GAP) for n in nets}
+    print(f"sw {name}: {len(nets)} nets, {sum(sum(r['length'].values()) for r in rows.values()):.1f} mm, {sum(r['vias'] for r in rows.values())} vias "
+          f"(limit {SW_VIAS} between any two parts, the MCU's escape vias counted; per link of the chain for {', '.join(SW_CHAIN)})")
+    for n in nets:
+        r = rows[n]
+        if n in SW_CHAIN:
+            most, where, far = path_vias(n, every="chain")
+            vtxt = f"{most} vias at most on a link of the chain ({where}; {far}; {r['vias']} on the net)"
+        else:
+            most, where = path_vias(n, every=True)
+            vtxt = f"{most} vias at most between two parts ({where}; {r['vias']} on the net{'' if most <= 4 else '; over the 4 preferred'})"
+        bes = sorted(r["beside"].items(), key=lambda kv: -kv[1])
+        nz = max(((o, d) for o, d in bes if noisy(o)), key=lambda kv: kv[1], default=("none", 0.0))
+        print(f"  {n}: {'whole' if r['whole'] else 'OPEN'}, {sum(r['length'].values()):.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0) + f"), {vtxt}, beside at under {SW_NOISY_GAP}: "
+              + (", ".join(f"{o} {d:.1f} mm" for o, d in bes[:6] if d >= 0.5) or "nothing for 0.5 mm or more")
+              + (f"; beside a switching line {nz[1]:.1f} mm ({nz[0]}; limit {SW_NOISY_MAX:g})" if "ILM" in n else "")
+              + f", not over solid ground {r['off_ground']:.1f} mm" + (f", L5 under B.Cu: {' '.join(sorted(r['l5'])) or 'none'}" if r["length"]["B"] > 0 else ""))
+        if not r["whole"] and n in SW_OPEN:
+            print(f"    left open: {SW_OPEN[n]}")
+        elif not r["whole"]:
+            bad.append(f"{n} is not whole")
+        elif n in SW_OPEN:
+            bad.append(f"{n} is whole: its SW_OPEN entry is not needed")
+        if most > SW_VIAS:
+            bad.append(f"{n} holds {most} vias {'on a link of its chain' if n in SW_CHAIN else 'between two parts'} ({where}), over the {SW_VIAS} it may")
+        if "ILM" in n and nz[1] > SW_NOISY_MAX:
+            bad.append(f"{n} (analog) runs beside the switching line {nz[0]} for {nz[1]:.1f} mm at under {SW_NOISY_GAP} mm, over {SW_NOISY_MAX:.0f} mm")
 for l in bad:
     print("FAIL", l)
-print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(I2C)} I2C buses, {len(bad)} failures")
+print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(I2C)} I2C buses, {len(SW)} switch control groups, {len(bad)} failures")
 sys.exit(1 if bad and check else 0)
