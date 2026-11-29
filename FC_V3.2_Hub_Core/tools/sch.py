@@ -1,8 +1,15 @@
 """Minimal KiCad 10 schematic s-expression lever: parse with byte spans, query, splice.
 
 Edits are text splices on the original file so untouched content keeps KiCad's formatting.
+
+UUIDs of new items are derived from content, never drawn at random (review G, G7): new_uuid() and the item helpers (wire, label,
+no_connect, text_note) write the marker PENDING, and the sheet that takes the text (Sheet.queue, so append_top too; Stamper for a sheet
+written whole) gives each marker a uuid5 over the sheet's file name, the text spliced in and the marker's place in it. The same script on
+the same sheets so writes the same bytes on every run, and a script stopped part way gives the items it adds later the same UUIDs.
 """
+import collections
 import math
+import os
 import re
 import uuid as _uuid
 
@@ -58,8 +65,35 @@ def parse(text):
     return root
 
 
+NAMESPACE = _uuid.UUID("6f1d5a0e-3c2b-5e47-9a81-48554243332e")      # fixed for this project's scripted sheets; never change it
+PENDING = "uuid-pending"      # no UUID: KiCad refuses a sheet that still holds it, and Sheet.commit() never writes one
+
+
+def derived_uuid(*parts):
+    """The UUID of the named content: uuid5 over the project's namespace and the parts, one per line."""
+    return str(_uuid.uuid5(NAMESPACE, "\n".join(str(p) for p in parts)))
+
+
 def new_uuid():
-    return str(_uuid.uuid4())
+    """The marker of a UUID that the sheet derives when it takes the text (Sheet.queue, Stamper)."""
+    return PENDING
+
+
+class Stamper:
+    """Gives the PENDING markers of the text going into one sheet their UUIDs: uuid5 over the sheet's file name, the text (stripped, markers
+    in), how many times this very text was stamped before, and the marker's index in it."""
+
+    def __init__(self, sheet_path):
+        self.sheet = os.path.basename(sheet_path)
+        self.seen = collections.Counter()
+
+    def __call__(self, text):
+        if PENDING not in text:
+            return text
+        key = text.strip()
+        nth, self.seen[key] = self.seen[key], self.seen[key] + 1
+        k = iter(range(text.count(PENDING)))
+        return re.sub(re.escape(PENDING), lambda m: derived_uuid(self.sheet, key, nth, next(k)), text)
 
 
 class Sheet:
@@ -68,6 +102,7 @@ class Sheet:
         self.text = open(path).read()
         self.reparse()
         self.edits = []
+        self.stamp = Stamper(path)
 
     def reparse(self):
         self.root = parse(self.text)
@@ -94,7 +129,7 @@ class Sheet:
         return self.text[node.start:node.end]
 
     def queue(self, start, end, new):
-        self.edits.append((start, end, new))
+        self.edits.append((start, end, self.stamp(new)))
 
     def delete(self, node):
         # remove the node plus its leading indentation/newline
@@ -121,6 +156,7 @@ class Sheet:
         for s, e, new in sorted(self.edits, key=lambda x: (x[0], x[1]), reverse=True):
             self.text = self.text[:s] + new + self.text[e:]
         self.edits = []
+        assert PENDING not in self.text, f"{self.path}: a UUID marker reached the sheet text past Sheet.queue"
         open(self.path, "w").write(self.text)
         self.reparse()
 

@@ -35,7 +35,11 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 without its entry, fails 0.1 mm closer, and 0.3 mm further off its entry is not needed; an antipad outside the courtyard
                 line beside the passing run fails it (review E, E1)
   fault chain   ~{EFUSE_FLT} (group FAULT, review F, F5): listed with its links and its nine named open pads; a 9-via link fails, with a
-                waiver too; an 8-via link fails without a waiver and is held by one
+                waiver too; an 8-via link fails without a waiver and is held by one; a link drawn over copper of its own net is refused
+                (review G: such a link is joined part way and reads fewer vias than it holds)
+  connectivity  bus_report.py holds the pads its via walk joins against KiCad's connectivity (review G, G2 / G3): the sound board agrees on
+                every net, the twin pads of U49 pins 1 and 4 taken as one land each; a pad joined only by the middle of a track (its track
+                drawn on past the pad) fails with the net, the pads and both sources
   via keep-clear  a via between the pads of TH1, 0.23 mm from a pad of the radio module, under its body, 0.2 mm from a finger of another net;
                 an earlier via closer than its named bound
   MAZE_RUST=2   a search counted as different
@@ -278,11 +282,23 @@ def dump_with_run_moved(dump, out, net, layer, y, dy):
 def chain_link(board, out, net, a, e, n):
     """The board with a new link of the named net (short name) from pad a to pad e (ref.pin, both on F.Cu) that holds n vias (3 or more): n + 1
     0.2 mm pieces on the straight line between the pads with a via at each joint. The pieces change between F.Cu and B.Cu; for an odd n the last
-    three vias go F.Cu, L3, B.Cu, F.Cu, so the link ends on the pad's layer. The link crosses what it crosses: bus_report.py reads one net."""
+    three vias go F.Cu, L3, B.Cu, F.Cu, so the link ends on the pad's layer. The link crosses other nets as it comes: bus_report.py reads one
+    net. From its first via to its last it may touch no copper its own net already holds (ValueError): a link drawn over a stub of one of its
+    pads or over a track of its net is joined there, the vias beyond are no longer on the path, and bus_report.py rightly reads fewer than n
+    (review G: U48.6 to U38.6 with 9 vias read 6, over U38.6's stub)."""
+    import math
     import pcbnew
     b = pcbnew.LoadBoard(board)
     pad = {"%s.%s" % (f.GetReference(), p.GetNumber()): p for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] == net}
     (ax, ay), (ex, ey) = ((pad[k].GetPosition().x, pad[k].GetPosition().y) for k in (a, e))
+    own = [t for t in b.GetTracks() if t.GetNetname().split("/")[-1] == net] + [p for k, p in pad.items() if k not in (a, e)]
+    ln, step, reach = math.hypot(ex - ax, ey - ay), pcbnew.FromMM(0.05), pcbnew.FromMM(0.225 + 0.01)      # the link's widest copper is a via land, 0.45 mm; 10 um over
+    for s in range(int(ln / (n + 1) / step), int(ln * n / (n + 1) / step) + 2):
+        q = pcbnew.VECTOR2I(int(ax + (ex - ax) * s * step / ln), int(ay + (ey - ay) * s * step / ln))
+        hit = next((o for o in own if o.HitTest(q, reach)), None)
+        if hit is not None:
+            raise ValueError("chain_link %s to %s: the link touches copper its net already holds (a %s at (%.3f, %.3f) mm): it would be joined there and hold fewer than %d vias on the path"
+                             % (a, e, hit.GetClass(), pcbnew.ToMM(q.x), pcbnew.ToMM(q.y), n))
     layers = [pcbnew.F_Cu, pcbnew.B_Cu] * ((n - 3 * (n % 2)) // 2) + ([pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu] if n % 2 else []) + [pcbnew.F_Cu]
     assert len(layers) == n + 1
     at = lambda k: pcbnew.VECTOR2I(int(ax + (ex - ax) * k / (n + 1)), int(ay + (ey - ay) * k / (n + 1)))
@@ -302,6 +318,30 @@ def chain_link(board, out, net, a, e, n):
             v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
             v.SetNet(pad[a].GetNet())
             b.Add(v)
+    b.Save(out)
+    return out
+
+
+def track_past_pad(board, out, net, pad):
+    """The board with the one track of the named net (short name) that ends in the pad (ref.pin) drawn on, straight, to 0.2 mm past the pad:
+    the pad is then joined by the middle of that track only. ValueError unless one track end and no via stand in the pad and the new end is
+    0.3 mm clear of the net's other copper."""
+    import math
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    p = next(p for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] == net and "%s.%s" % (f.GetReference(), p.GetNumber()) == pad)
+    own = [t for t in b.GetTracks() if t.GetNetname().split("/")[-1] == net]
+    ends = [(t, k) for t in own if t.GetClass() == "PCB_TRACK" and p.IsOnLayer(t.GetLayer()) for k in (0, 1) if p.HitTest((t.GetStart(), t.GetEnd())[k])]
+    if len(ends) != 1 or any(t.GetClass() == "PCB_VIA" and p.HitTest(t.GetPosition()) for t in own):
+        raise ValueError("track_past_pad %s: %d track ends in the pad, or a via: one track end and no via wanted" % (pad, len(ends)))
+    t, k = ends[0]
+    a, e = (t.GetEnd(), t.GetStart()) if k == 0 else (t.GetStart(), t.GetEnd())      # e: the end in the pad
+    ln = math.hypot(e.x - a.x, e.y - a.y)
+    at = lambda d: pcbnew.VECTOR2I(int(e.x + (e.x - a.x) * d / ln), int(e.y + (e.y - a.y) * d / ln))
+    d = next(d for d in range(0, pcbnew.FromMM(10), pcbnew.FromMM(0.05)) if not p.HitTest(at(d), pcbnew.FromMM(0.2)))
+    if p.HitTest(a) or any(o is not t and o.HitTest(at(d), pcbnew.FromMM(0.3)) for o in own):
+        raise ValueError("track_past_pad %s: the track lies in the pad, or its new end would touch copper of its net" % pad)
+    (t.SetStart if k == 0 else t.SetEnd)(at(d))
     b.Save(out)
     return out
 
@@ -917,6 +957,22 @@ def main():
     w8 = [("buses.py", '    ' + w0, '    "~{EFUSE_FLT}": (8, 8, "test"),\n    ' + w0)]
     f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 9)
     f8 = chain_link(rb, copy_board(routed, os.path.join(work, "flt8.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 8)
+    try:      # review G: U38.6 holds a 4.2 mm F.Cu stub that runs back along the line to U48.6, so a link drawn there joins it part way
+        chain_link(rb, copy_board(routed, os.path.join(work, "flt_touch.kicad_pcb")), "~{EFUSE_FLT}", "U48.6", "U38.6", 9)
+        touch = "built: bus_report.py reads 6 vias on this 9-via link, the copper's least is 4"
+    except ValueError as x:
+        touch = str(x)
+    case("fault chain: a link drawn over copper its net already holds is refused (it would read fewer vias than it holds)", "touches copper its net already holds" in touch, touch)
+    # review G, G2 / G3: the via walk joins tracks by their ends; KiCad's connectivity is the second source for the pads it reaches
+    rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    m = re.search(r"^connectivity: (\d+) nets walked for their vias, (\d+) join the same pads as KiCad's connectivity, piece for piece \(twin pads taken as one land: U49\.1, U49\.4\)$", out, re.M)
+    case("connectivity: on the sound board every walked net joins the pads KiCad's connectivity joins, the twin pads of U49 pins 1 and 4 one land each",
+         rc == 0 and m is not None and m.group(1) == m.group(2) and int(m.group(1)) >= 63, out + err)
+    mid = track_past_pad(rb, copy_board(routed, os.path.join(work, "midtrack.kicad_pcb")), "FACE0_ENABLE", "U38.2")
+    rc, out, err = run([py, os.path.join(sound, br), mid, "--check"])
+    case("connectivity: a pad joined only by the middle of a track fails, with the net, the pads and both sources (the net still reads whole and 2 vias)",
+         rc == 1 and "FACE0_ENABLE: whole" in out and "FAIL connectivity FACE0_ENABLE: the copper walk of path_vias and KiCad's connectivity join different pads; in pieces that differ: "
+         "R174.1, U18.38, U38.2; the walk (track ends only): R174.1, U18.38 | U38.2; KiCad (pcbnew connectivity): R174.1, U18.38, U38.2." in out and out.count("\nFAIL ") == 1, out + err)
     rc, out, err = run([py, os.path.join(sound, br), f9, "--check"])
     case("fault chain: a link of 9 vias fails", rc == 1 and "FAIL " + flt(9) + "6 it may" in out, out + err)
     rc, out, err = run([py, os.path.join(sound, br), f8, "--check"])
