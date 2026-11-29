@@ -24,7 +24,8 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 two pads that reach only each other in a closed pocket with no via spot (review C2-2: Q41.4 and R136.1), a bound over their spot;
                 the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6);
                 pads whose one via spot needs the via's land on a pad of the net (ruling 04:27Z: U31.1, and R177.1 with U41.2) without
-                their entries; the same entries with via-in-pad spots counted again (not needed)
+                their entries; with via-in-pad spots counted again U31.1's entry is not needed and R177.1's still is (run s7q: INH_EN3 on B.Cu
+                and ILM_F3 on L3 pass under its via-in-pad spot)
   FIRE keep-out a FIRE track inside another inductor's courtyard; the named run past L4 longer than its bound; the runs under L4 on L3 and
                 B.Cu without their entries (three fail, FIRE_DEPLOY2_B's passes beyond planes solid near it); the same with L2 and L4
                 ground made solid under L4 (they pass); entries that a solid plane makes needless; one solid plane is enough
@@ -33,7 +34,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 the keep zone 0.25 mm round a courtyard (review F, F1): FIRE_DEPLOY1_A's run 5 um outside L4's line is a named run, fails
                 without its entry, fails 0.1 mm closer, and 0.3 mm further off its entry is not needed; an antipad outside the courtyard
                 line beside the passing run fails it (review E, E1)
-  fault chain   ~{EFUSE_FLT} (group FAULT, review F, F5): listed with its links and its ten named open pads; a 9-via link fails, with a
+  fault chain   ~{EFUSE_FLT} (group FAULT, review F, F5): listed with its links and its nine named open pads; a 9-via link fails, with a
                 waiver too; an 8-via link fails without a waiver and is held by one
   via keep-clear  a via between the pads of TH1, 0.23 mm from a pad of the radio module, under its body, 0.2 mm from a finger of another net;
                 an earlier via closer than its named bound
@@ -645,7 +646,7 @@ def main():
     # review C2-5: a copper_late_off list the board does not follow fails the late pass; the pass run again on the routed board takes nothing off and passes
     moved = copy_board(routed, os.path.join(work, "late_again.kicad_pcb"))
     rc, out, err = run([py, os.path.join(sound, "route_recipes.py"), moved, "--late"])
-    case("late pass: run again on the routed board it moves nothing and passes", rc == 0 and "late moves: 0 of 4 moved now" in out and "0 drawing errors" in out, out + err)
+    case("late pass: run again on the routed board it moves nothing and passes", rc == 0 and "late moves: 0 of 6 moved now" in out and "0 drawing errors" in out, out + err)
     d = tools(work, "late_stale", [("tiles.py", "R169_SHIFT = 0.35", "R169_SHIFT = 0.45")])
     rc, out, err = run([py, os.path.join(d, "route_recipes.py"), copy_board(routed, os.path.join(work, "late_stale.kicad_pcb")), "--late"])
     case("late pass: a copper_late_off segment that is not on the board fails", rc == 1 and out.count("FAIL deploy U45.") == 3 and "copper_late_off segment" in out and "is not on the board" in out, out + err)
@@ -699,8 +700,9 @@ def main():
          and "largest via spot 0.0084 mm2" in out and " 2 walled in and not listed" in out, out + err)
     d = tools(work, "esc_viainpad", [("escape_check.py", "                if smd:      # no via in a pad", "                if False:      # no via in a pad")])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
-    case("escape: with via-in-pad spots counted again the same two pads pass and their entries fail as not needed",
-         rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "the WALLED_EARLIER entry R177.1 is not needed" in out and " 0 walled in and not listed" in out, out + err)
+    case("escape: with via-in-pad spots counted again U31.1 passes and its entry fails as not needed; R177.1 with U41.2 stays walled and listed (run s7q)",
+         rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "the WALLED_EARLIER entry R177.1 is not needed" not in out
+         and " 0 walled in and not listed, 3 walled in by earlier copper and listed" in out and ", 1 failures" in out, out + err)
     # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot (0.0084 clear of their pads); each passed as the other's way out
     pocket = ['    "%s": ("INH_EN3", 0.008, "late", _Q41_POCKET),\n' % k for k in ("Q41.4", "R136.1")]
     d = tools(work, "esc_pocket", [("buses.py", x, "") for x in pocket])
@@ -908,9 +910,9 @@ def main():
     # review F, F5: the fault chain ~{EFUSE_FLT} is a net of group FAULT, so its via rule is gated per link of the chain. The fault boards join
     # two of its loose pads (U43.6, U48.6, 43 mm apart: a joint every 4 mm) by a link of 9 and of 8 vias
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: listed in group FAULT with 2 vias at most on a link and its ten named open pads, not failed",
-         rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "2 vias at most on a link of the chain (U42.6 to U47.6;" in out
-         and "(11 pieces; named open: R186.2@F.Cu, U18.84@F.Cu, U38.6@F.Cu," in out, out + err)
+    case("fault chain: listed in group FAULT with 3 vias at most on a link and its nine named open pads, not failed",
+         rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "3 vias at most on a link of the chain (U39.6 to U45.6;" in out
+         and "(10 pieces; named open: R186.2@F.Cu, U18.84@F.Cu, U38.6@F.Cu, U40.6@F.Cu," in out, out + err)
     flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U43.6 to U48.6), over the " % n
     w8 = [("buses.py", '    ' + w0, '    "~{EFUSE_FLT}": (8, 8, "test"),\n    ' + w0)]
     f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 9)
@@ -926,7 +928,7 @@ def main():
     case("fault chain: a link of 8 vias is held by a named entry of 8 (the board still fails: the two pads are no longer loose)",
          rc == 1 and "via waiver ~{EFUSE_FLT}: 8 vias (bound 8" in out and "holds 8 vias" not in out and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: a named entry for the chain as laid (2 vias) fails as not needed", rc == 1 and "~{EFUSE_FLT} holds 2 vias at most: its SW_VIA_WAIVER entry is not needed" in out, out + err)
+    case("fault chain: a named entry for the chain as laid (3 vias) fails as not needed", rc == 1 and "~{EFUSE_FLT} holds 3 vias at most: its SW_VIA_WAIVER entry is not needed" in out, out + err)
     d = tools(work, "sw_load", [("buses.py", 'SW_LOAD_QUIET = ("ILM", "SCL")', 'SW_LOAD_QUIET = ("ILM", "SCL", "F4_SDA")')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a load-switching enable beside a quiet line for more than 5 mm fails (FACE4_ENABLE beside F4_SDA, named quiet for the test)", rc == 1 and "FACE4_ENABLE (a load-switching enable) runs beside F4_SDA" in out, out + err)

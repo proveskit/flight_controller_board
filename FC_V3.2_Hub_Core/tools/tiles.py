@@ -374,6 +374,11 @@ LATE_MOVE = {
     "R7": ("U36", (-3.205, -0.3), -90),
     "R169": ("U45", (2.1, round(-0.93 - R169_SHIFT, 4))),      # RILM of U45, R169_SHIFT further along the package: see R169_SHIFT
     "R168": ("U44", (round(2.1 - R168_IN, 4), -0.93)),      # RILM of U44, R168_IN nearer the package: see R168_IN
+    # run s7q, placement proposal A (a side branch for review until the owner picks): FACE5_ENABLE and TP47's ~{CHG_INT} branch share one 0.97 mm F.Cu gap
+    # between R179.2 and BOOT0's via. TP47 leaves the strip for the charger's interrupt pull-up R153 (2.1 mm of F.Cu to R153.2);
+    # TP46 stands 0.2 mm north so FACE5_ENABLE's via fits south of it.
+    "TP46": ("U43", (0.051, -3.75)),
+    "TP47": ("R153", (3.41, -0.58)),
 }
 
 

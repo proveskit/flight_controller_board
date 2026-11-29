@@ -592,10 +592,16 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
 
     steps, cu = [], []
 
+    # One escape per pad (review G, G4; coordinator 2026-11-29 09:27Z). The three deploy lines (pins 3 to 5) and the radio reset (pin 2) held a
+    # second barrel deeper under the package, joined to the first on F.Cu and on L3: a loop at the pad. The deploy lines leave from the deeper
+    # spot (recipes_sw.py), so their one via stands there; the radio reset leaves from its row via.
+    DEEP = {3: -3.3, 4: -4.3, 5: -3.3}
+
     def inward(runs, w_sig=0.15):
         for first, last, row0, supply in runs:
             for k in range(first, last + 1):
                 d = -1.3 if (k - first + row0) % 2 == 0 else -2.3
+                d = DEEP.get(k, d)
                 cu.append(("trk", f"{P_}{k}", [P(k, -0.7), P(k, d)], w_sig))
                 cu.append(("via", f"{P_}{k}", P(k, d), vd, vdr))
 
@@ -629,15 +635,6 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
     # every pin that drops under the package: (first, last, row of the first, supply pins)
     inward([(2, 7, 0, {6}), (10, 11, 0, {10, 11}), (15, 22, 1, {19, 20, 21, 22}), (26, 29, 0, {27, 28}),
             (47, 47, 1, ()), (49, 50, 1, {49, 50}), (73, 75, 1, {73, 74, 75})])     # 99 and 100: their capacitor's vias; an inward via would crowd pin 2's
-
-    # a second barrel in parallel for the lines that must not fail on one cracked via: the three deploy lines (pins 3-5)
-    # and the radio reset (pin 2). The lane runs on from the pin's first via to a second one deeper under the package,
-    # on F.Cu and again on L3, so top layer and L3 are joined by two barrels. (RF_CE, pin 26, has no room for one:
-    # the spot is 0.4 mm from the via of pin 22.)
-    first = {2: -1.3, 3: -2.3, 4: -1.3, 5: -2.3}
-    for k, d2 in ((2, -4.3), (3, -3.3), (4, -4.3), (5, -3.3)):
-        cu += [("trk", f"{P_}{k}", [P(k, first[k]), P(k, d2)], 0.15), ("via", f"{P_}{k}", P(k, d2), vd, vdr),
-               ("trk", f"{P_}{k}", [P(k, first[k]), P(k, d2)], 0.15, "L3")]
 
     # --- crystal corner, west side -------------------------------------------------------------------------------
     steps.append((c_1011, P_ + "11", dict(at=pad_at(u, (-9.85, -1.1), "N"), gnd=P_ + "10", w=6, max=2.5,
