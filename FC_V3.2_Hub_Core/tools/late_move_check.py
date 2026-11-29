@@ -7,8 +7,9 @@ ground on the board as it ends, per moved part:
   place      the part is where the table says (the anchor's pose and the offset), to 1 um, and turned as it says;
   edge       its box (courtyard and pads, as the placer sees a part) is EDGE mm or more inside Edge.Cuts;
   courtyard  its courtyard overlaps no courtyard on its side, and no through-hole pad of a part on the other side;
-  keep       its pads, grown by the copper clearance, enter no keep box of any OTHER tile than its own (recipes.py: the room reference
-             copper and the escape vias need; the radio module's via columns are such boxes). The distance from its
+  keep       its pads, grown by the copper clearance, enter no keep box (recipes.py: the room reference copper and the
+             escape vias need; the radio module's via columns are such boxes) but those its own tile hangs on the part
+             it is placed beside (tiles.LATE_MOVE's anchor): a box of another unit of its tile counts (review C2-4). The distance from its
              courtyard to the nearest keep box is printed, negative when the courtyard reaches into one;
   feed       its box is tile_place.FEED_KEEP mm or more from the centre line of both RF feeds;
   probe      no silk of another part or of the board lies on its pads, and a label of its own (tiles.SILK_LABELS*)
@@ -72,20 +73,21 @@ def seg_box(ax, ay, ex, ey, box):
 
 
 # A part that is a member of a tile (its anchor, a step or a rest part) stands inside that tile's own keep boxes where the
-# tile draws it: those boxes keep OTHER tiles' parts out of the tile's room. For such a part the boxes of its own tile are
-# not counted (R169, the RILM of U45 in tile deploy, moved 0.35 mm along its own row); its clearance to its tile's copper
-# is the DRC's, and the courtyard rule above holds against every part.
+# tile draws it: those boxes keep OTHER tiles' parts out of the tile's room. For such a part the boxes its own tile hangs
+# on the part it is placed beside are not counted (R169, the RILM of U45 in tile deploy, moved 0.35 mm along its own row:
+# the boxes on U45, not those on U46 or U47 of the same tile); its clearance to its tile's copper is the DRC's, and the
+# courtyard rule above holds against every part.
 OWN = {}        # part -> its tile
 for t in T.TILES:
     for r in [t["anchor"]] + [s[0] for s in t.get("steps", ())] + list(t.get("rest", ())):
         OWN[r] = t["name"]
-KEEPS = []      # (tile, box on the board)
+KEEPS = []      # (tile, the part the box hangs on, box on the board)
 for t in T.TILES:
     for ref, k in t.get("keep", ()):
         a = fps[ref]
         l, tp, r, bt = rot_box(k, int(round(a.GetOrientationDegrees())) % 360)
         ox, oy = mm(a.GetPosition().x), mm(a.GetPosition().y)
-        KEEPS.append((t["name"], (ox + l, oy + tp, ox + r, oy + bt)))
+        KEEPS.append((t["name"], ref, (ox + l, oy + tp, ox + r, oy + bt)))
 LABELS = {**T.SILK_LABELS, **T.SILK_LABELS_IF_ROOM}
 fails = []
 for ref in sorted(T.LATE_MOVE):
@@ -123,8 +125,8 @@ for ref in sorted(T.LATE_MOVE):
     pads = [bb(p.GetBoundingBox()) for p in f.Pads()]
     grown = [(p[0] - CLEAR, p[1] - CLEAR, p[2] + CLEAR, p[3] + CLEAR) for p in pads]
     kd, kc = [], []
-    for name, k in KEEPS:
-        if OWN.get(ref) == name:
+    for name, on, k in KEEPS:
+        if OWN.get(ref) == name and on == u:
             continue
         d = min(gap(g, k) for g in grown)
         kd.append((d, name))
@@ -160,7 +162,7 @@ for ref in sorted(T.LATE_MOVE):
     kc.sort()
     print(f"late move {ref}: at ({got[0]:.3f}, {got[1]:.3f}), {f.GetOrientationDegrees():.0f} degrees, beside {u}; nearest courtyard {near[1]} {near[0]:.3f} mm; pads to the nearest keep box "
           f"({kd[0][1]}) {kd[0][0] + CLEAR:.3f} mm, courtyard to it {kc[0][0]:.3f} mm; RF feed {fd[0]:.1f} mm; labels of its own on silk {own}"
-          + (f"; a part of tile {OWN[ref]}: that tile's own keep boxes are not counted" if ref in OWN else ""))
+          + (f"; a part of tile {OWN[ref]}: that tile's keep boxes on {u} are not counted" if ref in OWN else ""))
 for line in fails:
     print("FAIL late move", line)
 print(f"late move check: {len(T.LATE_MOVE)} parts, {len(fails)} failures")

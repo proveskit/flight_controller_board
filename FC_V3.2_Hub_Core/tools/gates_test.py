@@ -13,13 +13,16 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   source hash   a .rs file added below src/
   DRC           a track put 0.1 mm from a pad of another net; the board with another build's project file (pairing check and DRC); one
                 error that is not excluded; an excluded violation of a type the rule does not write
-  late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard
+  late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard; R169 on a keep
+                box of another unit of its own tile (review C2-4); a copper_late_off list the board does not follow (C2-5)
   crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
   i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper; a via land 0.05 mm inside the inhibit lane
                 with its centre outside; a second break of a net listed open; USB as a fast line
   escape        the first I2C lay's BATT_SCL line round face 2's e-fuse block, which walls FACE2_ENABLE in; no python with shapely; a pad with a
-                via spot under 0.05 mm2 without its entry; a stale entry; a bound over the measure; a board without the entries' stages
+                via spot under 0.05 mm2 without its entry; a stale entry; a bound over the measure; a board without the entries' stages;
+                the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6)
+  FIRE keep-out a FIRE track inside another inductor's courtyard; the named run past L4 longer than its bound
   via keep-clear  a via between the pads of TH1, 0.23 mm from a pad of the radio module, under its body, 0.2 mm from a finger of another net;
                 an earlier via closer than its named bound
   MAZE_RUST=2   a search counted as different
@@ -156,6 +159,33 @@ def walled_pad(board, out):
         t.SetNet(net)
         b.Add(t)
     b.Save(out)
+    return out
+
+
+def with_track(board, out, net, a, e, w):
+    """The board with one more F.Cu track of the named net (short name) from a to e, mm."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    t = pcbnew.PCB_TRACK(b)
+    t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+    t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(e[0]), pcbnew.FromMM(e[1])))
+    t.SetWidth(pcbnew.FromMM(w))
+    t.SetLayer(pcbnew.F_Cu)
+    t.SetNet(next(p.GetNet() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] == net))
+    b.Add(t)
+    b.Save(out)
+    return out
+
+
+def dump_with_fire_track(dump, out, net, ref):
+    """The board dump with a 1 mm F.Cu track of the named net (short name) through the middle of the part's courtyard."""
+    import json
+    d = json.load(open(dump))
+    full = next(p["net"] for p in d["pads"] if p["net"].split("/")[-1] == net)
+    xs, ys = zip(*next(f["court"] for f in d["fps"] if f["ref"] == ref)[0][0])
+    x, y = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+    d["tracks"].append(dict(net=full, layer="F.Cu", w=0.2, x1=x - 0.5, y1=y, x2=x + 0.5, y2=y, arc=False))
+    json.dump(d, open(out, "w"))
     return out
 
 
@@ -376,9 +406,25 @@ def main():
     d = tools(work, "late_r169", [("tiles.py", "R169_SHIFT = 0.35", "R169_SHIFT = 0.45")])
     rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
     case("late move: R169 not where the table says fails", rc == 1 and "R169: at (104.220, 123.150), tiles.LATE_MOVE says (104.120, 123.150)" in out, out + err)
-    d = tools(work, "late_own", [(lm, "        if OWN.get(ref) == name:\n            continue\n", "")])
+    d = tools(work, "late_own", [(lm, "        if OWN.get(ref) == name and on == u:\n            continue\n", "")])
     rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
     case("late move: R169 measured against its own tile's keep boxes fails (only those are left out for it)", rc == 1 and "R169: pad copper with its 0.2 mm clearance reaches" in out and "keep box of tile deploy" in out and "FAIL late move R7" not in out and "FAIL late move TP8" not in out, out + err)
+
+    # review C2-4: only the boxes on the part it stands beside (U45) are left out: R169 on the side keep box of U47, 6 mm away in its own tile, fails
+    r169 = '"R169": ("U45", (2.1, round(-0.93 - R169_SHIFT, 4))),'
+    d = tools(work, "late_unit", [("tiles.py", r169, '"R169": ("U45", (10.4, 6.25)),')])
+    moved = copy_board(routed, os.path.join(work, "late_unit.kicad_pcb"))
+    run([py, os.path.join(d, "route_recipes.py"), moved, "--late"])
+    rc, out, err = run([py, os.path.join(d, lm), moved])
+    case("late move: R169 on a keep box of another unit of its own tile fails", rc == 1 and "R169: pad copper with its 0.2 mm clearance reaches 1.070 mm into a keep box of tile deploy" in out
+         and "tiles.LATE_MOVE says" not in out, out + err)
+    # review C2-5: a copper_late_off list the board does not follow fails the late pass; the pass run again on the routed board takes nothing off and passes
+    moved = copy_board(routed, os.path.join(work, "late_again.kicad_pcb"))
+    rc, out, err = run([py, os.path.join(sound, "route_recipes.py"), moved, "--late"])
+    case("late pass: run again on the routed board it moves nothing and passes", rc == 0 and "late moves: 0 of 3 moved now" in out and "0 drawing errors" in out, out + err)
+    d = tools(work, "late_stale", [("tiles.py", "R169_SHIFT = 0.35", "R169_SHIFT = 0.45")])
+    rc, out, err = run([py, os.path.join(d, "route_recipes.py"), copy_board(routed, os.path.join(work, "late_stale.kicad_pcb")), "--late"])
+    case("late pass: a copper_late_off segment that is not on the board fails", rc == 1 and out.count("FAIL deploy U45.") == 3 and "copper_late_off segment" in out and "is not on the board" in out, out + err)
 
     d = tools(work, "late_turn", [("tiles.py", '"R7": ("U36", (-3.205, -0.3), -90),', '"R7": ("U36", (-3.205, -0.3), 0),')])
     rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
@@ -441,15 +487,23 @@ def main():
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
     case("escape: Q11.1 listed again as walled by earlier copper fails, the pad has its via spot",
          rc == 1 and "the WALLED_EARLIER entry Q11.1 is not needed" in out and "FAIL escape: Q11.1" not in out, out + err)
+    # review C2-1: the named via spot of Q11.1 (maze_route.N_SPOT) counts only where the via's land is clear of the pad, round the named centre.
+    # The PACK- tap back on its old diagonal leaves a 0.064 mm2 sliver on the gate pad, which passed as a spot. C2-6: N_PAD_KEEP is measured
+    n1 = with_track(rb, os.path.join(work, "q11_diag.kicad_pcb"), "PACK-", (170.1, 129.8625), (171.7, 128.2625), 0.25)
+    rc, out, err = run(gate + [n1, os.path.join(work, "esc")])
+    case("escape: the PACK- tap through Q11.1's named via spot fails", rc == 1 and "FAIL escape: Q11.1 [INH_EN3]" in out and "the named via spot (maze_route.N_SPOT) is not free" in out, out + err)
+    n3 = with_track(rb, os.path.join(work, "q11_stub.kicad_pcb"), "PACK-", (170.6241, 130.6866), (173.1491, 130.6866), 0.25)
+    rc, out, err = run(gate + [n3, os.path.join(work, "esc")])
+    case("escape: a PACK- stub 0.237 mm from Q11.1 fails", rc == 1 and "FAIL escape: Q11.1 keeps 0.3 mm from other nets' copper" in out and "is 0.237 mm from it" in out, out + err)
     # B2-6: an entry is expected only on a board that holds its stage; a board whose stages are not known is held to every entry
     pb = os.path.join(work, "pre.kicad_pcb")
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs"])
-    case("escape: a board without the stages of the named entries passes with none of them needed", rc == 0 and "not needed" not in out and out.count(", 0 failures") == 2, out + err)
+    case("escape: a board without the stages of the named entries passes with none of them needed", rc == 0 and "not needed" not in out and out.count(", 0 failures") == 3, out + err)
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c"])
     case("escape: the same board said to hold every stage fails for each entry that is not needed",
          rc == 1 and all("entry %s is not needed" % k in out for k in ("J42.5", "J42.6", "('finger', 'GND', 102.3, 146.3)")), out + err)
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "?"])
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 3, out + err)
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 5, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
@@ -462,6 +516,15 @@ def main():
         fb = dump_with_via(dump, os.path.join(work, "viafault.json"), net, x, y)
         rc, out, err = run([spy, os.path.join(sound, "via_keepout_check.py"), fb])
         case("via keep-clear: a via %s fails" % name, rc == 1 and want in out and ", 1 failures" in out, out + err)
+    # the FIRE lines' keep-out (review C2-3): the routed board passes with the one named run past L4; another FIRE track in an inductor's courtyard fails
+    fk = "fire_keepout_check.py"
+    rc, out, err = run([spy, os.path.join(sound, fk), dump])
+    case("FIRE keep-out: the routed board passes with its named run past L4", rc == 0 and "2 named runs, 0 failures" in out, out + err)
+    rc, out, err = run([spy, os.path.join(sound, fk), dump_with_fire_track(dump, os.path.join(work, "firefault.json"), "FIRE_DEPLOY1_B", "L1")])
+    case("FIRE keep-out: a FIRE track inside the courtyard of another inductor fails",
+         rc == 1 and "FAIL FIRE keep-out FIRE_DEPLOY1_B: 1.00 mm of track and 0 vias inside the courtyard of inductor L1" in out, out + err)
+    rc, out, err = run([spy, os.path.join(sound, fk), dump_with_fire_track(dump, os.path.join(work, "firefault.json"), "FIRE_DEPLOY1_A", "L4")])
+    case("FIRE keep-out: the named run past L4 made 1 mm longer fails", rc == 1 and "inside the courtyard of inductor L4" in out and "worse than its entry's bound (length over 3.54 mm)" in out, out + err)
     d = tools(work, "via_earlier", [("buses.py", '    ("finger", "GND", 102.3, 146.3): (0.21, ', '    ("finger", "GND", 102.3, 146.3): (0.22, ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
     case("via keep-clear: an earlier via closer than its entry's bound fails", rc == 1 and "closer than its entry's bound 0.22" in out, out + err)

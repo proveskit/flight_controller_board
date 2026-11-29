@@ -343,6 +343,19 @@ SW_VIAS = 6
 SW_NOISY = (("FIRE", "ENABLE", "INH_EN", "Heater Output", "DEPLOY", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "OSPI", "SCL"), ("SW1", "SW2", "3v3SW", "5vSW"))
 SW_NOISY_GAP = 0.31
 SW_NOISY_MAX = 5.0
+# The FIRE lines and the ARM current-limit line keep out of every inductor's courtyard (all layers) and FIRE_SW_GAP mm
+# from switch-node copper (SW_NOISY's second tuple) on a shared layer: fire_keepout_check.py, run by escape_gate.sh
+# (review C2, C2-3; ruling of the project's coordinator session, 2026-11-29 00:42Z).
+FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")
+FIRE_SW_GAP = 1.0
+# Runs of reviewed copper that break the rule: (net, "courtyard", inductor) or (net, "switch node", switch-node net) ->
+# the bounds the run may not pass (mm of track and vias inside, least distance in mm), the stage that lays it, the reason.
+_FIRE_L4 = ("FIRE_DEPLOY1_A's F.Cu way past buck inductor L4 and its via there, 0.250 mm from switch node pad L4.2 (0.028 pF, 14 to 28 mV on the "
+            "high-impedance input, computed): to be re-laid at the next FIRE re-plan, review C2 C2-3, coordinator ruling 2026-11-29 00:42Z")
+FIRE_KEEP_NAMED = {
+    ("FIRE_DEPLOY1_A", "courtyard", "L4"): dict(length=3.54, vias=1, stage="sw", why=_FIRE_L4),
+    ("FIRE_DEPLOY1_A", "switch node", "3v3SW"): dict(length=4.41, vias=1, gap=0.25, stage="sw", why=_FIRE_L4),
+}
 SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")),
     "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)

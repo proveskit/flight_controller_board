@@ -21,7 +21,12 @@ Each entry of both lists names the stage whose copper makes it needed: on a boar
 passes the stages on record; a board whose stages are not known is held to every entry) an entry that is not needed
 fails, so neither list goes stale. One FAIL line per walled cluster that no list covers, exit 1.
 Stage 6: the first I2C lay (732d126) walled in five pads of other nets and no gate saw it.
+A pad whose way out is named (maze_route.N_SPOT; read from the source, this python has no pcbnew) is held to that
+spot: only the piece of the via region that holds the named centre counts, and only where the via's land is clear of
+the pad itself (no via in the pad: review C2-1, a sliver on Q11's gate pad passed as a spot). A pad in
+maze_route.N_PAD_KEEP has no track or via of another net within its distance on its layers (C2-6): one FAIL line each.
 """
+import ast
 import collections
 import json
 import os
@@ -38,6 +43,16 @@ RL = ["F.Cu", "L3_SIG", "B.Cu"]
 LAYERS = ["F.Cu", "L2_GND", "L3_SIG", "L4_GND", "L5_PWR", "B.Cu"]
 WINDOWS = (6.0, 12.0, 24.0)      # mm looked at round a cluster: the next one when the region runs out of the window with no way out found
 MIN_SPOT = 0.05   # mm2 a via spot must have in one piece (a 0.22 mm square of freedom for the via's centre)
+
+
+def routing_tables(*names):
+    """The named literal tables of maze_route.py, which only KiCad's python can import."""
+    tree = ast.parse(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "maze_route.py")).read())
+    found = {t.id: ast.literal_eval(n.value) for n in tree.body if isinstance(n, ast.Assign) for t in n.targets if isinstance(t, ast.Name) and t.id in names}
+    return [found[n] for n in names]
+
+
+N_SPOT, N_PAD_KEEP = routing_tables("N_SPOT", "N_PAD_KEEP")
 
 
 def poly(ps):
@@ -180,6 +195,10 @@ def main():
                                 todo.append((l2, own[l2] if not own[l2].is_empty else allown))
                 tot = unary_union(list(got.values()))
                 vs = tot.intersection(vsite)
+                named = [(o, N_SPOT[o["ref"] + "." + o["pin"]]) for k, o, _ in c if k == "p" and o["ref"] + "." + o["pin"] in N_SPOT]
+                for o, (dx, dy, _) in named:      # the named spot: the piece round its centre, the via's land off the pad
+                    vs = vs.difference(unary_union([pad_geom(o, l) for l in o["poly"]]).buffer(vr - (0.15 if inm else 0.2)))
+                    vs = unary_union([g for g in parts(vs) if g.covers(Point(o["x"] + dx, o["y"] + dy))] or [Polygon()])
                 spot = max((g.area for g in parts(vs)), default=0.0)
                 island = any(not got[l].is_empty and any(not o[l].is_empty and got[l].intersects(o[l]) for oi, o in enumerate(owns) if oi != ci) for l in RL)
                 if spot >= MIN_SPOT or island or tot.is_empty or tot.distance(win.exterior) > 1e-3:
@@ -187,7 +206,7 @@ def main():
             ext = 0.0 if tot.is_empty else max((allown.distance(Point(q)) for g in parts(tot) for q in g.exterior.coords[::3]), default=0.0)
             res.append(dict(net=net.split("/")[-1], pads=sorted(o["ref"] + "." + o["pin"] for k, o, _ in c if k == "p"),
                             x=round(allown.centroid.x, 2), y=round(allown.centroid.y, 2), reach=round(tot.area - allown.area, 2),
-                            via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), island=island))
+                            via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), island=island, named=bool(named)))
     if len(sys.argv) > 2:
         json.dump(res, open(sys.argv[2], "w"), indent=0)
     held = sys.argv[3].split() if len(sys.argv) > 3 and "?" not in sys.argv[3] else None      # None: stages not known, every entry is expected
@@ -210,11 +229,22 @@ def main():
         print("FAIL escape: the %s entry %s is not needed (its pad has a via spot of %g mm2 or a way to another island, or is whole)" % (name, k, MIN_SPOT))
     for r in bad:
         print("FAIL escape: %s [%s] at (%.2f, %.2f) is walled in: %s, no way to another island of the net, reach %.2f mm2 to %.2f mm away%s%s"
-              % (", ".join(r["pads"][:4]), r["net"], r["x"], r["y"], "no via spot in reach" if r["spot"] == 0 else "largest via spot %.4f mm2 (under %g)" % (r["spot"], MIN_SPOT),
+              % (", ".join(r["pads"][:4]), r["net"], r["x"], r["y"], ("the named via spot (maze_route.N_SPOT) is not free: " if r["named"] else "") + ("no via spot in reach" if r["spot"] == 0 else "largest via spot %.4f mm2 (under %g)" % (r["spot"], MIN_SPOT)),
                  r["reach"], r["ext"], " (mcu area)" if r["mcu"] else "", "" if r["bound"] is None else ": worse than the bound %g of its entry" % r["bound"]))
+    near = []
+    for p in d["pads"]:
+        keep = N_PAD_KEEP.get(p["ref"] + "." + p["pin"])
+        for l in p["poly"] if keep else ():
+            g = pad_geom(p, l)
+            for kind, o, og in [("track", t, seg_geom(t)) for t in d["tracks"] if t["layer"] == l and t["net"] != p["net"]] + \
+                               [("via", v, Point(v["x"], v["y"]).buffer(v["d"] / 2)) for v in d["vias"] if v["net"] != p["net"]]:
+                if g.distance(og) < keep - 1e-4:
+                    near.append("FAIL escape: %s.%s keeps %g mm from other nets' copper (maze_route.N_PAD_KEEP): a %s of %s on %s at (%.3f, %.3f) is %.3f mm from it"
+                                % (p["ref"], p["pin"], keep, kind, o["net"].split("/")[-1], l, o.get("x1", o.get("x")), o.get("y1", o.get("y")), g.distance(og)))
+    print("\n".join(near), end="\n" if near else "")
     print("escape check: %d pad clusters with an open connection (%d of them open GND islands), %d walled in and not listed, %d walled in by earlier copper and listed (buses.WALLED_EARLIER), %d failures"
-          % (len(res), sum(r["net"] == "GND" for r in res), len(bad), earlier, len(bad) + len(stale)))
-    return 1 if bad or stale else 0
+          % (len(res), sum(r["net"] == "GND" for r in res), len(bad), earlier, len(bad) + len(stale) + len(near)))
+    return 1 if bad or stale or near else 0
 
 
 if __name__ == "__main__":
