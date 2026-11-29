@@ -320,7 +320,7 @@ WALLED_EARLIER = {
     "U31.1": ("PROT_DOUT", 0.008, "i2c", _OWN_PAD % ("the 0.775 mm2 spot it passed by needs the via's land on the pad; clear of the pad 0.0084 mm2 is left",
                                                      "BATT_SCL on B.Cu beside the B-, PACK_LS and BM copper round U31")),
     "R177.1": ("FACE3_ENABLE", 0.0, "i2c", _OWN_PAD % ("R177.1 and U41.2, joined, passed by a 0.18 mm2 spot that needs the via's land on a pad; clear of the pads none is left. Since run s7q "
-                                                       "(placement proposal B and C) that spot is gone too: INH_EN3's B.Cu run passes 0.15 mm from its centre and ILM_F3's L3 lane 0.64 mm",
+                                                       "(placement proposal C) 0.0056 mm2 of that spot is left: ILM_F3's L3 lane passes 0.64 mm from its centre (measured by run s7q3 with item B, INH_EN3's link, taken off again: B's B.Cu run 0.15 mm from the centre took the rest)",
                                                        "BATT_SCL on L3, BATT_SDA on B.Cu and F0_SDA on F.Cu beside the +3V3 and GND copper round U41")),
 }
 

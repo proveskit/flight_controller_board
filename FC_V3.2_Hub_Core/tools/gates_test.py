@@ -24,8 +24,8 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 two pads that reach only each other in a closed pocket with no via spot (review C2-2: Q41.4 and R136.1), a bound over their spot;
                 the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6);
                 pads whose one via spot needs the via's land on a pad of the net (ruling 04:27Z: U31.1, and R177.1 with U41.2) without
-                their entries; with via-in-pad spots counted again U31.1's entry is not needed and R177.1's still is (run s7q: INH_EN3 on B.Cu
-                and ILM_F3 on L3 pass under its via-in-pad spot)
+                their entries; with via-in-pad spots counted again U31.1's entry is not needed and R177.1's still is (run s7q: ILM_F3 on L3
+                passes 0.64 mm from the centre of its via-in-pad spot and leaves 0.0056 mm2 of it)
   FIRE keep-out a FIRE track inside another inductor's courtyard; the named run past L4 longer than its bound; the runs under L4 on L3 and
                 B.Cu without their entries (three fail, FIRE_DEPLOY2_B's passes beyond planes solid near it); the same with L2 and L4
                 ground made solid under L4 (they pass); entries that a solid plane makes needless; one solid plane is enough

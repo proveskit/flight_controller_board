@@ -22,10 +22,11 @@ U45.6 to U46.6 of ~{EFUSE_FLT} only): FIREA is FIRE_DEPLOY1_A planned again (out
 INH_EN2 beside their parts (plan file routing/stage6/sw/plans/s7r_f13.json).
 Run s7q (package 2 of the placement proposal, plans of run s7p: ~/hub-core-evidence/scratch/s7p/plan, trials x10 / x11), each group planned on
 the board with the groups before it. S7PA, made with TP47 moved beside R153 and TP46 0.2 mm north (tiles.LATE_MOVE): FACE5_ENABLE (U18.61 to
-R179.1 / U43.2, 5 vias) and TP47's 2.1 mm ~{CHG_INT} branch to R153.2. S7PX: ILM_F3 (R165.1 to U50.2, 1 via), INH_EN3 J15.2 to Q3.4 (2 vias,
-through the door at D20.3) and INH_EN1 Q9.1 to Q8.1 (6 vias; 8 between parts, buses.SW_VIA_WAIVER). S7PD: ~{EFUSE_FLT} U42.6 to U39.6 (2 vias),
+R179.1 / U43.2, 5 vias) and TP47's 2.1 mm ~{CHG_INT} branch to R153.2. S7PX: ILM_F3 (R165.1 to U50.2, 1 via) and INH_EN1 Q9.1 to Q8.1 (6 vias; 8 between parts, buses.SW_VIA_WAIVER). The plan's third line, INH_EN3 J15.2 to Q3.4 through
+the door at D20.3 (item B), is NOT laid: it left BIAS_BAT, BIAS_SOL and RBF_IN at D20 one shared via site (review I, F1; coordinator 2026-11-29 12:20Z;
+taken out of the group by run s7q3, the other lines as planned). S7PD: ~{EFUSE_FLT} U42.6 to U39.6 (2 vias),
 which runs under the courtyards of L4 and L5 (no gate holds this net to the inductor rule: routing debt, HANDOFF.md).
-Still to come: FACE2 / FACE3_ENABLE, PAYLOAD_PWR_ENABLE, the links of INH_EN1 / INH_EN2 to J8.2 / J29.2, the rest of INH_EN3 and ~{EFUSE_FLT} and the
+Still to come: FACE2 / FACE3_ENABLE, PAYLOAD_PWR_ENABLE, the links of INH_EN1 / INH_EN2 to J8.2 / J29.2, INH_EN3 and the rest of ~{EFUSE_FLT} and the
 other ILM current-monitor lines. Generated: every item is a line of a plan
 made on the routed board by a grid search (0.05 mm grid, 45-degree turns only, 0.2 mm lines with 0.2 mm as a hard
 limit, the nets of a group planned together with rip-up, each group on the board with the groups before it), kept
@@ -37,13 +38,9 @@ Inside the mcu_escape area a line is 0.15 mm wide, like the drawn escapes it sta
 inside the MCU's courtyard is 0.5 / 0.2 mm (the only place the rules allow one); every other via is 0.6 / 0.3 mm.
 """
 PLACED = {
-    'J15': (175.5, 187.135, 0.0),
     'J29': (122.0, 187.135, 0.0),
     'J8': (112.5, 187.135, 0.0),
     'Q10': (184.25, 137.25, 90.0),
-    'Q11': (170.75, 130.75, 270.0),
-    'Q3': (146.75, 176.0, 0.0),
-    'Q41': (142.25, 175.0, 180.0),
     'Q42': (184.4991, 150.7491, 90.0),
     'Q43': (184.4991, 145.4991, 90.0),
     'Q7': (180.9991, 160.2491, 180.0),
@@ -51,7 +48,6 @@ PLACED = {
     'Q9': (173.0, 126.5, 270.0),
     'R134': (181.4991, 161.9991, 180.0),
     'R135': (184.4991, 152.9991, 0.0),
-    'R136': (145.75, 173.5, 0.0),
     'R153': (156.25, 141.75, 180.0),
     'R165': (146.43, 184.07, 0.0),
     'R167': (175.93, 122.82, 0.0),
@@ -266,12 +262,6 @@ S7PX = [
     ('trk', 'R165.1@U18', [(-25.85, 14.5), (-24.5, 15.85), (-19.5, 15.85), (-17.65, 17.7), (-17.35, 17.7), (-15.7, 19.35), (-15.7, 22.65), (-16.35, 23.3)], 0.2, 'L3'),
     ('trk', 'R165.1@U18', [(-16.33, 23.32), (-16.35, 23.3)], 0.2, 'L3'),
     ('via', 'R165.1@U18', (-25.85, 14.5)),
-    # INH_EN3
-    ('trk', 'J15.2@U18', [(13.8, 23.9), (10.65, 27.05), (-8.05, 27.05), (-9.7, 25.4), (-10.0, 25.4), (-10.65, 24.75), (-10.65, 23.6), (-9.8, 22.75), (-9.8, 21.15), (-10.55, 20.4), (-13.35, 20.4), (-13.9, 19.85), (-14.45, 19.85)], 0.2, 'F'),
-    ('trk', 'J15.2@U18', [(-14.45, 19.85), (-14.9, 19.4), (-19.1, 19.4), (-19.65, 18.85)], 0.2, 'B'),
-    ('trk', 'J15.2@U18', [(-19.65, 18.85), (-17.1, 16.3)], 0.2, 'F'),
-    ('via', 'J15.2@U18', (-14.45, 19.85)),
-    ('via', 'J15.2@U18', (-19.65, 18.85)),
     # INH_EN1
     ('trk', 'J8.2@U18', [(11.3, -35.5), (10.75, -36.05), (8.7, -36.05), (8.2, -36.55), (8.2, -38.35)], 0.2, 'F'),
     ('trk', 'J8.2@U18', [(8.2, -38.35), (7.9, -38.35), (6.3, -39.95), (0.85, -39.95), (0.25, -39.35)], 0.2, 'B'),
