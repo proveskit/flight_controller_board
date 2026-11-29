@@ -15257,32 +15257,6 @@
 			)
 		)
 	)
-	(text "ILM_F5 is read by the MCU: PD11 (pin 58), ADC4_IN15\n(DS13737 Table 26 p116), not by the ADS7128.\nU50 AIN5 (pin 4) is a spare input, like AIN7.\nFIRMWARE: face 5 current = ADC4 channel 15.\n(pin set B of the stage 6 pin study, 2026-11-29)"
-		(exclude_from_sim no)
-		(at 40.64 271.78 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left top)
-		)
-		(uuid "42ff3349-7655-433f-989a-e0e1b1ad6937")
-	)
-	(no_connect
-		(at 63.5 259.08)
-		(uuid "bff504e0-fac7-44c6-a8be-82147c7372d2")
-	)
-	(text "ILM_ARM stays local: U45 pin 7 and R169 only.\nIt no longer goes to the MCU; PA2 (U18 pin 25,\nADC1_IN7) is a FREE pin. Burn activity is read\nfrom the system power monitor.\n(owner's decision, relayed 2026-11-29 07:07Z)"
-		(exclude_from_sim no)
-		(at 40.64 284.48 0)
-		(effects
-			(font
-				(size 1.27 1.27)
-			)
-			(justify left top)
-		)
-		(uuid "6e2ed282-d33f-4514-90e1-71fd66840f75")
-	)
 	(text "U50 AIN5 (pin 4) is unused and floats.\nFIRMWARE keeps it an analog input and out of the\nscan, or drives it low as a GPO; it is never set\nas a digital input (a floating digital input).\n(review F, F10, 2026-11-29)"
 		(exclude_from_sim no)
 		(at 40.64 297.18 0)
@@ -15292,7 +15266,22 @@
 			)
 			(justify left top)
 		)
-		(uuid "4afadad1-4d71-4b28-b805-3fece971b7b5")
+		(uuid "46fdfbe1-7076-59e2-89bf-08025fdfdba9")
+	)
+	(text "ILM_F5 is read by the MCU: PD11 (pin 58), ADC4_IN15\n(DS13737 Table 26 p116), not by the ADS7128.\nU50 AIN5 (pin 4) is a spare input, like AIN7.\nFIRMWARE: face 5 current = ADC4 channel 15.\n(pin set B of the stage 6 pin study, 2026-11-29)"
+		(exclude_from_sim no)
+		(at 40.64 271.78 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "abd05111-e7e8-5e10-9b3e-58ae18daa2f5")
+	)
+	(no_connect
+		(at 63.5 259.08)
+		(uuid "1e972590-7288-589e-af45-50cbefdfe535")
 	)
 	(text "PA2 (U18 pin 25) keeps a short escape stub and a\nvia on the board, joined to nothing.\nFIRMWARE leaves PA2 analog (its reset state) or\ndrives it low; never a floating digital input.\n(review F, F11, 2026-11-29)"
 		(exclude_from_sim no)
@@ -15303,6 +15292,17 @@
 			)
 			(justify left top)
 		)
-		(uuid "5c298aa7-fdd9-49c2-b1f8-5bce95c4f83f")
+		(uuid "cdc511b7-1d7c-5397-b4ca-c5130c7a61d1")
+	)
+	(text "ILM_ARM stays local: U45 pin 7 and R169 only.\nIt no longer goes to the MCU; PA2 (U18 pin 25,\nADC1_IN7) is a FREE pin. Burn activity is read\nfrom the system power monitor.\n(owner's decision, relayed 2026-11-29 07:07Z)"
+		(exclude_from_sim no)
+		(at 40.64 284.48 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "87f84b07-e5a9-5e65-b8aa-b16084d7c6e2")
 	)
 	)

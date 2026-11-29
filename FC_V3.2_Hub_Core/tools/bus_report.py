@@ -28,6 +28,9 @@ beside a fast or switching line (buses.I2C_FAST) closer than I2C_FAST_GAP, and a
 its rise time with the fitted pull-up. --check fails on a net that is not whole (buses.I2C_OPEN and buses.SW_OPEN excepted, each by the pads it names: any other break fails), over
 I2C_VIAS vias (but for the named waivers of I2C_VIA_WAIVER, each gated by its bound and its pad pair), beside a fast line for more than I2C_FAST_MAX, closer to its
 partner than the gap's lower bound, inside a lane kept for later nets (I2C_RESERVED), or over I2C_PF_MAX.
+Connectivity cross-check (review G, G2 / G3): the via walk joins a track by its ends only, so every net it walked is held against KiCad's
+own connectivity (the board's CONNECTIVITY_DATA): both must join the same pads, piece for piece, twin pads of one pin whose copper overlaps
+taken as one land. --check fails on a difference and prints the net, the pads and both sources.
 """
 import math
 import os
@@ -84,14 +87,17 @@ def over(L, q, net=None):
     return [n for n, ps in fills.get(L, ()) if (net is None or n == net) and ps.Contains(v)]
 
 
-def path_vias(n, every=False):
-    """Vias on the copper path from the net's pad on buses.FAN (its first pad if it has none there) to each other pad
-    it reaches: (most, "pad count, pad count"). Pieces touch as they do on the board: a track end on a track of its layer, in a via's
-    land or in a pad of its layer, a via in a pad. Pads the copper does not reach yet are left out.
-    every=True: the most over every pair of pads of two parts, and the pair that holds it: (most, "pad to pad")."""
+GRAPH = {}      # net -> (pads, nodes, adj): every net path_vias has walked; reach_check() holds each against KiCad's connectivity
+
+
+def copper_graph(n):
+    """The copper of one net as path_vias walks it: (pads, nodes, adj), the pad on buses.FAN first. Pieces are joined where a track END lies on a
+    track of its layer, in a via's land or in a pad of its layer, and where a via's centre lies in a pad. A join made only by the middle of a
+    track (over a pad, over a via, across another track) is NOT seen here: reach_check() fails the gate when that leaves a pad out."""
+    if n in GRAPH:
+        return GRAPH[n]
     ps = sorted(pads.get(n, ()), key=lambda p: (p.GetParentFootprint().GetReference() != FAN, p.GetParentFootprint().GetReference(), p.GetNumber()))
-    sg, vs = segs.get(n, []), vias.get(n, [])
-    nodes = [("pad", p) for p in ps] + [("via", v) for v in vs] + [("seg", s_) for s_ in sg]
+    nodes = [("pad", p) for p in ps] + [("via", v) for v in vias.get(n, [])] + [("seg", s_) for s_ in segs.get(n, [])]
     adj = {i: set() for i in range(len(nodes))}
 
     def link(i, j):
@@ -114,6 +120,16 @@ def path_vias(n, every=False):
                 hit = False
             if hit:
                 link(i, j)
+    GRAPH[n] = ps, nodes, adj
+    return GRAPH[n]
+
+
+def path_vias(n, every=False):
+    """Vias on the copper path from the net's pad on buses.FAN (its first pad if it has none there) to each other pad
+    it reaches: (most, "pad count, pad count"). Pieces touch as copper_graph() joins them. Pads the copper does not reach yet are left out.
+    every=True: the most over every pair of pads of two parts, and the pair that holds it: (most, "pad to pad")."""
+    ps, nodes, adj = copper_graph(n)
+
     def from_pad(root):
         cost, todo = {root: 0}, [root]
         while todo:      # the copper of a net is a tree or close to one: relax until nothing changes
@@ -152,6 +168,49 @@ def path_vias(n, every=False):
     cost = from_pad(0)
     far = [(cost[i], f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}") for i, (k, p) in enumerate(nodes) if k == "pad" and i in cost and i > 0]
     return max((c for c, _ in far), default=0), ", ".join(f"{r} {c}" for c, r in far) or "no other pad reached"
+
+
+def reach_check():
+    """Every net path_vias has walked (GRAPH), held against KiCad's own connectivity: the pads the walk joins must be the pads KiCad joins,
+    piece for piece. -> (failures, nets, twin lands). The unit is the LAND: pads of one pin of one part whose copper overlaps on a layer are one
+    land in both sources (twin pads: two rectangles that draw one L-shaped land; the walk enters such a land by one of them and has no pad to
+    pad join). Pads of one pin that do not touch (a card edge finger front and back) stay lands of their own."""
+    fails, twins = [], []
+    for n, (ps, nodes, adj) in sorted(GRAPH.items()):
+        cu = [[L for L in b.GetEnabledLayers().CuStack() if p.IsOnLayer(L)] for p in ps]
+        ref = [(p.GetParentFootprint().GetReference(), p.GetNumber()) for p in ps]
+
+        def pieces(joins, size):      # union-find: [root of each item]
+            up = list(range(size))
+
+            def find(i):
+                while up[i] != i:
+                    up[i] = up[up[i]]
+                    i = up[i]
+                return i
+            for i, j in joins:
+                up[find(i)] = find(j)
+            return [find(i) for i in range(size)]
+
+        twin = [(i, j) for i in range(len(ps)) for j in range(i + 1, len(ps)) if ref[i] == ref[j]
+                and any(ps[i].GetEffectiveShape(L).Collide(ps[j].GetEffectiveShape(L), 0) for L in cu[i] if L in cu[j])]
+        land = pieces(twin, len(ps))
+        many = {r for r in ref if len({land[i] for i in range(len(ps)) if ref[i] == r}) > 1}
+        name = {}
+        for i, p in enumerate(ps):      # a land's name: ref.pin, with its layer and place when the pin holds more than one land
+            if land[i] not in name:
+                name[land[i]] = "%s.%s" % ref[i] + (" (%s %.2f, %.2f)" % ("*" if len(cu[i]) > 1 else b.GetLayerName(cu[i][0]), mm(p.GetPosition().x), mm(p.GetPosition().y)) if ref[i] in many else "")
+        twins += sorted({"%s.%s" % ref[i] for i, _ in twin})
+        at = {p.m_Uuid.AsString(): i for i, p in enumerate(ps)}
+        walk = pieces([(i, j) for i in adj for j in adj[i]] + twin, len(nodes))
+        kicad = pieces([(i, at[o.m_Uuid.AsString()]) for i, p in enumerate(ps) for o in conn.GetConnectedItems(p) if o.GetClass() == "PAD" and o.m_Uuid.AsString() in at] + twin, len(ps))
+        isl = lambda root: {frozenset(name[land[i]] for i in range(len(ps)) if root[i] == r) for r in set(root[:len(ps)])}
+        w, k = isl(walk), isl(kicad)
+        if w != k:
+            txt = lambda s: " | ".join(sorted(", ".join(sorted(i)) for i in s))
+            fails.append(f"connectivity {n}: the copper walk of path_vias and KiCad's connectivity join different pads; in pieces that differ: {', '.join(sorted(set().union(*(w ^ k))))}; "
+                         f"the walk (track ends only): {txt(w - k)}; KiCad (pcbnew connectivity): {txt(k - w)}. A pad joined only by the middle of a track is not counted by the via gate")
+    return fails, len(GRAPH), sorted(set(twins))
 
 
 def pad_islands(n):
@@ -734,6 +793,10 @@ for name, v in SW.items():
         if "ILM" in n and nz[1] > SW_NOISY_MAX:
             bad.append(f"{n} (analog) runs beside the switching line {nz[0]} for {nz[1]:.1f} mm at under {SW_NOISY_GAP} mm, over {SW_NOISY_MAX:.0f} mm")
 bad += [f"SW_VIA_WAIVER names {n_}: no net of a group in buses.SW" for n_ in sorted(SW_VIA_WAIVER) if not any(n_ in v_["nets"] for v_ in SW.values())]
+reach_bad, reach_nets, reach_twins = reach_check()
+print(f"connectivity: {reach_nets} nets walked for their vias, {reach_nets - len(reach_bad)} join the same pads as KiCad's connectivity, piece for piece"
+      f" (twin pads taken as one land: {', '.join(reach_twins) or 'none'})")
+bad += reach_bad
 for l in bad:
     print("FAIL", l)
 print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(I2C)} I2C buses, {len(SW)} switch control groups, {len(bad)} failures")

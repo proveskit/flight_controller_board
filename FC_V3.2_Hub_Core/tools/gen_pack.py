@@ -9,7 +9,7 @@ import re
 import sys
 
 sys.path.insert(0, __file__.rsplit("/", 1)[0])
-from sch import Sheet, fmt, label, lib_pins, new_uuid, no_connect, parse, pin_out_dir, pin_world, text_note, unq, wire
+from sch import Sheet, Stamper, derived_uuid, fmt, label, lib_pins, new_uuid, no_connect, parse, pin_out_dir, pin_world, text_note, unq, wire
 
 BOARD = sys.argv[1]
 SYMDIR = "/Applications/KiCad/KiCad.app/Contents/SharedSupport/symbols"
@@ -185,7 +185,7 @@ def main():
         if s.prop("Sheetfile") == SHEETFILE:
             sheet_uuid = unq(s.get("uuid")[1])
             root.delete(s)
-    sheet_uuid = sheet_uuid or new_uuid()
+    sheet_uuid = sheet_uuid or derived_uuid(SHEETFILE, "sheet")
     path = f"/{root_uuid}/{sheet_uuid}"
 
     eps = Sheet(f"{BOARD}/RP2350.kicad_sch")
@@ -252,7 +252,7 @@ def main():
 
     txt = ('(kicad_sch\n\t(version 20260306)\n\t(generator "eeschema")\n\t(generator_version "10.0")\n'
            f'\t(uuid "{sheet_uuid}")\n\t(paper "A3")\n\t(title_block\n\t\t(title "Battery pack and inhibits")\n\t)\n'
-           '\t(lib_symbols\n\t\t' + "\n\t\t".join(libs) + "\n\t)\n\t" + "\n\t".join(body)
+           '\t(lib_symbols\n\t\t' + "\n\t\t".join(libs) + "\n\t)\n\t" + "\n\t".join(map(Stamper(SHEETFILE), body))
            + '\n\t(embedded_fonts no)\n)\n')
     open(f"{BOARD}/{SHEETFILE}", "w").write(txt)
 

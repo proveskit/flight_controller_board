@@ -386,10 +386,12 @@ FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
 # The keep zone of an inductor is its courtyard and FIRE_COURT_MARGIN mm round it (review F, F1: a run 0.005 mm outside the line was no run to the
-# gate). 0.25 mm: the courtyard line of these inductors stands 0.25 to 0.33 mm outside the 7.1 x 6.5 mm body, a drawing clearance and no edge of
-# the field, so the zone ends about as far outside the line as the body stands inside it; it is also the gap of a neighbouring FIRE lane, so a run
-# in the first lane beside a courtyard is counted and one a lane further is not. The plane voids are measured as far as a run in the zone can see
-# (FIRE_PLANE_MARGIN round the zone) and are not cut off at the courtyard line (review E, E1).
+# gate). 0.25 mm is a policy figure: the courtyard line of these inductors is a drawing clearance and no edge of the field. Measured on the board
+# (review G, G5), it stands 0.215 to 0.365 mm outside the nominal body, per side from the least: L1 0.215 / 0.295 / 0.295 / 0.345, L4 0.295 / 0.315 /
+# 0.315 / 0.365, L5 0.285 / 0.295 / 0.315 / 0.345. The body is an estimate: the footprints draw no body outline, so it is the size in the footprint's
+# name (7.1 x 6.5 mm) centred on the pads. The zone so ends about as far outside the line as the body stands inside it; 0.25 mm is also the gap
+# of a neighbouring FIRE lane, so a run in the first lane beside a courtyard is counted and one a lane further is not. The plane voids are measured
+# as far as a run in the zone can see (FIRE_PLANE_MARGIN round the zone) and are not cut off at the courtyard line (review E, E1).
 FIRE_COURT_MARGIN = 0.25
 FIRE_PLANE_MARGIN = 1.0      # mm round a run's copper in which a plane must be whole to stand between the run and an inductor: FIRE_SW_GAP, a void being a window on the switch node
 # Runs of reviewed copper that break the rule: (net, "courtyard", inductor, layer) or (net, "switch node", switch-node net) ->
