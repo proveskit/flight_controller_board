@@ -423,6 +423,9 @@ FIRE_KEEP_NAMED = {
 # lie within 0.25 mm of the line, and L2 / L4 have voids within 1 mm of it, so the gate counts it as a run in L4's keep zone (FIRE_KEEP_NAMED). It
 # also runs 9.2 mm beside the VSOLAR trunk at 0.25 mm (review F, F2): 146 mV onto the line when it is Hi-Z for an instant 20 V step of VSOLAR,
 # 7.8 times under the 1.13 V EN threshold (an estimate, by the field solver of the review).
+# The three FIRE lines and RF1_RST hold a double escape at their MCU pads (recipes.py, mcu_stm32u575: a second barrel joined on F.Cu and L3).
+# INTENTIONAL: tolerance to one cracked via (coordinator 2026-11-29 11:15Z). The loop at the pad is no fault and the second barrel is not to
+# be taken off; the vias on the net are 7 / 7 / 6 for the FIRE lines and 5 for RF1_RST.
 SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B")),
     "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)
