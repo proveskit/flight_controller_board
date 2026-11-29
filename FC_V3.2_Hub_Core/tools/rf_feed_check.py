@@ -8,7 +8,9 @@ Measured per feed, outside its two end pads:
   corridor no pad, track or via of another net within CORRIDOR mm of the centre line on any layer the feed is on,
            and none of any net but GND on F.Cu
   L2       the L2 ground under the feed, sampled every 0.1 mm (no void outside the connector's own centre-pin hole)
-and the impedance of the geometry as drawn (rfwidth.gcpw_z)."""
+and the impedance of the geometry as drawn (rfwidth.gcpw_z).
+The samples follow the feed from one end to the other (path below), whatever order the board file holds its segments
+in: the fence figure is a run length along the line, and counted in file order it changed from build to build."""
 import math
 import os
 import sys
@@ -57,14 +59,42 @@ def on(sets, x, y):
     return any(ps.Contains(q) for ps in sets) or (sets is top and any(p.HitTest(q) for p in GPADS))   # a ground pad is ground beside the feed too
 
 
+def path(segs, pads):
+    """The feed's segments as (start, end) points in nm, in order along the line and each turned to run that way: from the
+    end that stands on the feed's pad with the least (reference, pad number). None when the segments are not one line
+    without a branch."""
+    ends = [((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)) for t in segs]
+    count = {}
+    for q in (q for e in ends for q in e):
+        count[q] = count.get(q, 0) + 1
+    tips = [q for q, n in count.items() if n == 1]
+    if len(tips) != 2 or any(n > 2 for n in count.values()):
+        return None
+    first = lambda q: (min([(p.GetParentFootprint().GetReference(), p.GetNumber()) for p in pads if p.HitTest(pcbnew.VECTOR2I(*q))] or [("~", "")]), q)
+    at, left, out = min(tips, key=first), list(ends), []
+    while left:
+        nxt = [e for e in left if at in e]
+        if len(nxt) != 1:
+            return None
+        left.remove(nxt[0])
+        far = nxt[0][1] if nxt[0][0] == at else nxt[0][0]
+        out.append((at, far))
+        at = far
+    return out
+
+
 fails = []
 for net in ("/RF1_ANT", "/RF2_ANT"):
     segs = [t for t in b.GetTracks() if t.GetNetname() == net and t.GetClass() != "PCB_VIA"]
     pads = [p for f in b.GetFootprints() for p in f.Pads() if p.GetNetname() == net]
     w = mm(segs[0].GetWidth())
+    line = path(segs, pads)
+    if line is None:
+        fails.append(f"{net}: its {len(segs)} segments are not one line without a branch (nothing else measured)")
+        continue
     pts = []          # (x, y, nx, ny): samples along the centre line outside the end pads, with the left normal
-    for t in segs:
-        ax, ay, ex, ey = mm(t.GetStart().x), mm(t.GetStart().y), mm(t.GetEnd().x), mm(t.GetEnd().y)
+    for a, e in line:
+        ax, ay, ex, ey = mm(a[0]), mm(a[1]), mm(e[0]), mm(e[1])
         L = math.hypot(ex - ax, ey - ay)
         for k in range(int(L / 0.1) + 1):
             x, y = ax + (ex - ax) * k * 0.1 / L, ay + (ey - ay) * k * 0.1 / L

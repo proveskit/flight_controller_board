@@ -24,9 +24,11 @@ Each entry of both lists names the stage whose copper makes it needed: on a boar
 passes the stages on record; a board whose stages are not known is held to every entry) an entry that is not needed
 fails, so neither list goes stale. One FAIL line per walled cluster that no list covers, exit 1.
 Stage 6: the first I2C lay (732d126) walled in five pads of other nets and no gate saw it.
+A via spot counts only where the via's land is clear of every surface-mount pad of the net (no via in a pad: review
+C2-1, a sliver on Q11's gate pad passed as a spot; coordinator ruling 2026-11-29 04:27Z, for every pad: R177.1 and
+U49.4 passed by a spot on their own pad). A through-hole pad is a via already and takes nothing away.
 A pad whose way out is named (maze_route.N_SPOT; read from the source, this python has no pcbnew) is held to that
-spot: only the piece of the via region that holds the named centre counts, and only where the via's land is clear of
-the pad itself (no via in the pad: review C2-1, a sliver on Q11's gate pad passed as a spot). A pad in
+spot: only the piece of the via region that holds the named centre counts. A pad in
 maze_route.N_PAD_KEEP has no track or via of another net within its distance on its layers (C2-6): one FAIL line each.
 """
 import ast
@@ -198,9 +200,11 @@ def main():
                                 todo.append((l2, own[l2] if not own[l2].is_empty else allown))
                 tot = unary_union(list(got.values()))
                 vs = tot.intersection(vsite)
+                smd = [g for g in (pad_geom(o, l) for o in e["pads"] if not o["pth"] for l in o["poly"]) if g.intersects(win)]
+                if smd:      # no via in a pad: the land (vr less the clearance) off every surface-mount pad of the net
+                    vs = vs.difference(unary_union(smd).buffer(vr - (0.15 if inm else 0.2)))
                 named = [(o, N_SPOT[o["ref"] + "." + o["pin"]]) for k, o, _ in c if k == "p" and o["ref"] + "." + o["pin"] in N_SPOT]
-                for o, (dx, dy, _) in named:      # the named spot: the piece round its centre, the via's land off the pad
-                    vs = vs.difference(unary_union([pad_geom(o, l) for l in o["poly"]]).buffer(vr - (0.15 if inm else 0.2)))
+                for o, (dx, dy, _) in named:      # the named spot: the piece round its centre
                     vs = unary_union([g for g in parts(vs) if g.covers(Point(o["x"] + dx, o["y"] + dy))] or [Polygon()])
                 spot = max((g.area for g in parts(vs)), default=0.0)
                 reach = {oi for oi, o in enumerate(owns) if oi != ci and any(not got[l].is_empty and not o[l].is_empty and got[l].intersects(o[l]) for l in RL)}

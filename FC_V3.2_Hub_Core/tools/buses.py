@@ -308,12 +308,19 @@ ESCAPE_NAMED = {
 # gate: maze_route.N_SPOT, N_DRAWN, N_PAD_KEEP. It passes the escape gate as an ordinary pad.)
 _Q41_POCKET = ("INH_EN3's low-side end: Q41.4 and R136.1 reach only each other in a closed 7.3 mm2 F.Cu pocket (PACK_LS pad west, the PACK- pour and source "
                "pads south, the PACK- reference chain's root Q3.1 - R136.2 - (147.16, 172.6) east, R131 / C82 and the BM vias north); a via centre fits only "
-               "in a 0.018 mm band between SPI0_SCK on L3 (y 173.35) and the PACK- pour's edge (y 174.468). No place of R136 changes that (late move tried, "
+               "in a 0.018 mm band between SPI0_SCK on L3 (y 173.35) and the PACK- pour's edge (y 174.468): 0.027 mm2, and 0.0084 mm2 with the via's land "
+               "clear of the net's own pads (ruling 04:27Z). No place of R136 changes that (late move tried, "
                "stage 6 step s6y); no via in the FET's pad (coordinator ruling 2026-11-29 00:42Z). Freed by earlier copper: the option list in "
                "HANDOFF.md (STATE of the s6y run) and routing/stage6/inh/, waiting for the coordinator's call")
+_OWN_PAD = ("no via spot clear of its own pad on earlier copper: %s. Free on the board before the I2C pass and with the I2C copper taken off, walled with it "
+            "(%s); coordinator ruling 2026-11-29 04:27Z (a via spot on the net's own surface-mount pad does not count), no copper moved")
 WALLED_EARLIER = {
-    "Q41.4": ("INH_EN3", 0.027, "late", _Q41_POCKET),
-    "R136.1": ("INH_EN3", 0.027, "late", _Q41_POCKET),
+    "Q41.4": ("INH_EN3", 0.008, "late", _Q41_POCKET),
+    "R136.1": ("INH_EN3", 0.008, "late", _Q41_POCKET),
+    "U31.1": ("PROT_DOUT", 0.008, "i2c", _OWN_PAD % ("the 0.775 mm2 spot it passed by needs the via's land on the pad; clear of the pad 0.0084 mm2 is left",
+                                                     "BATT_SCL on B.Cu beside the B-, PACK_LS and BM copper round U31")),
+    "R177.1": ("FACE3_ENABLE", 0.0, "i2c", _OWN_PAD % ("R177.1 and U41.2, joined, passed by a 0.18 mm2 spot that needs the via's land on a pad; clear of the pads none is left",
+                                                       "BATT_SCL on L3, BATT_SDA on B.Cu and F0_SDA on F.Cu beside the +3V3 and GND copper round U41")),
 }
 
 # Switch control and fault lines (stage 6 step 5), drawn (recipes_sw.py, laid by route_recipes.py --sw after the I2C
@@ -361,19 +368,22 @@ FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM
 FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
+FIRE_PLANE_MARGIN = 1.0      # mm round a run's copper in which a plane must be whole to stand between the run and an inductor: FIRE_SW_GAP, a void being a window on the switch node
 # Runs of reviewed copper that break the rule: (net, "courtyard", inductor, layer) or (net, "switch node", switch-node net) ->
 # the bounds the run may not pass (mm of track and vias inside, least distance in mm), the stage that lays it, the reason.
 _FIRE_L4 = ("FIRE_DEPLOY1_A's F.Cu way past buck inductor L4 and its via there, 0.250 mm from switch node pad L4.2 (0.028 pF, 14 to 28 mV on the "
             "high-impedance input, computed): to be re-laid at the next FIRE re-plan, review C2 C2-3, coordinator ruling 2026-11-29 00:42Z")
-_FIRE_L4_UNDER = ("under buck inductor L4, where L2 and L4 ground are each open by 3.26 mm2 (antipads of the FIRE_DEPLOY1_A via, two F1_SCL vias and, "
-                  "at the courtyard's north edge, two +3V3 vias), so no solid plane lies between: held until the FIRE re-plan, coordinator ruling 2026-11-29 01:17Z")
+_FIRE_L4_UNDER = ("under buck inductor L4 with no solid ground plane between (one solid plane within FIRE_PLANE_MARGIN of the run is enough, coordinator ruling "
+                  "2026-11-29 02:33Z; FIRE_DEPLOY2_B's B.Cu run there has both and needs no entry): %s; held until the FIRE re-plan, ruling 01:17Z")
 FIRE_KEEP_NAMED = {
     ("FIRE_DEPLOY1_A", "courtyard", "L4", "F.Cu"): dict(length=3.54, vias=1, stage="sw", why=_FIRE_L4),
     ("FIRE_DEPLOY1_A", "switch node", "3v3SW"): dict(length=4.41, vias=1, gap=0.25, stage="sw", why=_FIRE_L4),
-    ("FIRE_DEPLOY1_A", "courtyard", "L4", "L3_SIG"): dict(length=4.73, vias=0, stage="sw", why="FIRE_DEPLOY1_A's L3 run " + _FIRE_L4_UNDER),
-    ("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=7.74, vias=0, stage="sw", why="FIRE_DEPLOY1_B's B.Cu run " + _FIRE_L4_UNDER),
-    ("FIRE_DEPLOY2_B", "courtyard", "L4", "B.Cu"): dict(length=0.98, vias=0, stage="sw", why="FIRE_DEPLOY2_B's B.Cu run " + _FIRE_L4_UNDER),
-    ("ILM_ARM", "courtyard", "L4", "B.Cu"): dict(length=7.74, vias=0, stage="sw", why="ILM_ARM's B.Cu run " + _FIRE_L4_UNDER),
+    ("FIRE_DEPLOY1_A", "courtyard", "L4", "L3_SIG"): dict(length=4.73, vias=0, stage="sw", why="FIRE_DEPLOY1_A's L3 run " + _FIRE_L4_UNDER % "L2, the one plane between, "
+                                                          "is open at the run's own via (antipad at (118.95, 129.60)) and 0.80 mm from it at an F1_SCL via"),
+    ("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=7.74, vias=0, stage="sw", why="FIRE_DEPLOY1_B's B.Cu run " + _FIRE_L4_UNDER % "L2 and L4 are both open 0.50 mm "
+                                                        "from it, at the antipads of two +3V3 vias on the courtyard's north edge"),
+    ("ILM_ARM", "courtyard", "L4", "B.Cu"): dict(length=7.74, vias=0, stage="sw", why="ILM_ARM's B.Cu run " + _FIRE_L4_UNDER % "L2 and L4 are both open 0.25 mm from it, at the "
+                                                 "antipad of the FIRE_DEPLOY1_A via at (118.95, 129.60)"),
 }
 SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")),

@@ -22,15 +22,23 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   escape        the first I2C lay's BATT_SCL line round face 2's e-fuse block, which walls FACE2_ENABLE in; no python with shapely; a pad with a
                 via spot under 0.05 mm2 without its entry; a stale entry; a bound over the measure; a board without the entries' stages;
                 two pads that reach only each other in a closed pocket with no via spot (review C2-2: Q41.4 and R136.1), a bound over their spot;
-                the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6)
+                the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6);
+                pads whose one via spot needs the via's land on a pad of the net (ruling 04:27Z: U31.1, and R177.1 with U41.2) without
+                their entries; the same entries with via-in-pad spots counted again (not needed)
   FIRE keep-out a FIRE track inside another inductor's courtyard; the named run past L4 longer than its bound; the runs under L4 on L3 and
-                B.Cu without their entries; the same with L2 and L4 ground made solid under L4 (they pass); an antipad then cut into L2
-                (every run under it fails again) or into L4 alone (the B.Cu runs fail); entries that a solid plane makes needless
+                B.Cu without their entries (three fail, FIRE_DEPLOY2_B's passes beyond planes solid near it); the same with L2 and L4
+                ground made solid under L4 (they pass); entries that a solid plane makes needless; one solid plane is enough
+                (ruling 02:33Z): an antipad cut under FIRE_DEPLOY2_B's B.Cu run into L2 alone or L4 alone passes, into both fails,
+                into both 2.5 mm from the run passes; under the L3 run, with L2 the one plane between, a cut into L2 fails and into L4 passes
   via keep-clear  a via between the pads of TH1, 0.23 mm from a pad of the radio module, under its body, 0.2 mm from a finger of another net;
                 an earlier via closer than its named bound
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
-  placement     J24 9 nm north of the placement on record (named, with the distance); no record
+  placement     J24 9 nm north of the placement on record (named, with the distance); no record; a second footprint with the
+                reference C1 (review D); placement_gate.sh: a moved part stops it, HUBCORE_PLACEMENT=new passes it with a
+                "placement gate OFF" line, a check that crashed fails with or without that variable
+  rf feed       the feeds' segments in each of their 6 orders in the board file give one fence-via figure (review D); counted
+                in file order they give several
   courtyard     a 20000 nm and a 40000 nm step in J24's courtyard (KiCad chains end points within 20000 nm, starting from a line it
                 picks by memory address: two polygons from the same lines); a 40001 nm step passes
 """
@@ -195,21 +203,54 @@ def dump_with_fire_track(dump, out, net, ref):
     return out
 
 
-def dump_with_plane(dump, out, ref, cut=()):
-    """The board dump with the ground planes (L2, L4) solid under the part's courtyard, but for a 1.0 mm antipad at the courtyard's
-    middle on each layer named in cut: the GND fill of each plane layer becomes one rectangle, the courtyard and 2.5 mm round it
-    (all the gate measures), with the antipad as its hole."""
+def dump_with_plane(dump, out, ref, cut=(), at=None):
+    """The board dump with the ground planes (L2, L4) solid under the part's courtyard, but for a 1.0 mm antipad at the point `at` (the
+    courtyard's middle without it) on each layer named in cut: the GND fill of each plane layer becomes one rectangle, the courtyard
+    and 2.5 mm round it (all the gate measures), with the antipad as its hole."""
     import json
     import math
     d = json.load(open(dump))
     xs, ys = zip(*next(f["court"] for f in d["fps"] if f["ref"] == ref)[0][0])
     x0, y0, x1, y1 = min(xs) - 2.5, min(ys) - 2.5, max(xs) + 2.5, max(ys) + 2.5
-    hole = [((x0 + x1) / 2 + 0.5 * math.cos(i * math.pi / 32), (y0 + y1) / 2 + 0.5 * math.sin(i * math.pi / 32)) for i in range(64)]
+    cx, cy = at or ((x0 + x1) / 2, (y0 + y1) / 2)
+    hole = [(cx + 0.5 * math.cos(i * math.pi / 32), cy + 0.5 * math.sin(i * math.pi / 32)) for i in range(64)]
     for l in ("L2_GND", "L4_GND"):
         zs = [z for z in d["zones"] if not z["keepout"] and z["net"].split("/")[-1] == "GND" and l in z["fill"]]
         for z in zs:
             del z["fill"][l]
         zs[0]["fill"][l] = [[[(x0, y0), (x1, y0), (x1, y1), (x0, y1)], [hole] if l in cut else []]]
+    json.dump(d, open(out, "w"))
+    return out
+
+
+def run_middle(dump, net, layer, ref):
+    """The middle sample (mm) of the named net's centre line on a layer inside the box of the part's courtyard."""
+    import json
+    import math
+    d = json.load(open(dump))
+    xs, ys = zip(*next(f["court"] for f in d["fps"] if f["ref"] == ref)[0][0])
+    pts = []
+    for t in d["tracks"]:
+        if t["net"].split("/")[-1] == net and t["layer"] == layer:
+            n = int(math.hypot(t["x2"] - t["x1"], t["y2"] - t["y1"]) / 0.05) + 1
+            pts += [(t["x1"] + (t["x2"] - t["x1"]) * k / n, t["y1"] + (t["y2"] - t["y1"]) * k / n) for k in range(n + 1)]
+    pts = sorted(p for p in pts if min(xs) < p[0] < max(xs) and min(ys) < p[1] < max(ys))
+    return pts[len(pts) // 2]
+
+
+def dump_with_antipad(dump, out, layers, x, y):
+    """The board dump with a 1.0 mm antipad at (x, y) cut into the GND fill of each named plane layer, the fill otherwise as the board holds it
+    (the hole goes into the fill polygon whose outline holds the point; the planes must be whole there)."""
+    import json
+    import math
+    d = json.load(open(dump))
+    hole = [(x + 0.5 * math.cos(i * math.pi / 32), y + 0.5 * math.sin(i * math.pi / 32)) for i in range(64)]
+    inside = lambda ring: sum(1 for (x1, y1), (x2, y2) in zip(ring, ring[1:] + ring[:1]) if (y1 > y) != (y2 > y) and x < x1 + (x2 - x1) * (y - y1) / (y2 - y1)) % 2 == 1
+    for l in layers:
+        hit = [pg for z in d["zones"] if not z["keepout"] and z["net"].split("/")[-1] == "GND" and l in z["fill"] for pg in z["fill"][l]
+               if inside(pg[0]) and not any(inside(h) for h in pg[1])]
+        assert len(hit) == 1, "%s: %d fill polygons hold (%.2f, %.2f)" % (l, len(hit), x, y)
+        hit[0][1].append(hole)
     json.dump(d, open(out, "w"))
     return out
 
@@ -285,6 +326,39 @@ def moved_part(board, out, ref, dx, dy):
     return out
 
 
+def second_part(board, out, ref):
+    """The board with one more footprint of the same reference, at another place (review D's mutation)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    f = pcbnew.FOOTPRINT(b)
+    f.SetReference(ref)
+    f.SetPosition(pcbnew.VECTOR2I(1, 2))
+    b.Add(f)
+    b.Save(out)
+    return out
+
+
+def feed_orders(board, work):
+    """The routed board 6 times, the three segments of each RF feed in each of their orders: the segment blocks stand in the file in that
+    order and carry the feed's own UUIDs in rising order, so the order holds whether KiCad keeps the file's or sorts by UUID."""
+    import itertools
+    text = open(board).read()
+    out = []
+    for i, order in enumerate(itertools.permutations(range(3))):
+        t = text
+        for net in ("/RF1_ANT", "/RF2_ANT"):
+            blocks = [m for m in re.finditer(r'\t\(segment\n(?:\t\t\((?!net|uuid).*\n)+\t\t\(net "%s"\)\n\t\t\(uuid "([0-9a-f-]+)"\)\n\t\)\n' % re.escape(net), t)]
+            assert len(blocks) == 3 and all(a.end() == b.start() for a, b in zip(blocks, blocks[1:])), "%s: %d segment blocks, or not in a row" % (net, len(blocks))
+            ids = sorted(m.group(1) for m in blocks)
+            new = "".join(blocks[k].group(0).replace(blocks[k].group(1), "@%d@" % n) for n, k in enumerate(order))
+            for n, u in enumerate(ids):
+                new = new.replace("@%d@" % n, u)
+            t = t[:blocks[0].start()] + new + t[blocks[-1].end():]
+        out.append(copy_board(board, os.path.join(work, "feedorder%d.kicad_pcb" % i)))
+        open(out[-1], "w").write(t)
+    return out
+
+
 def courtyard_step(board, out, ref, step):
     """The board with a step of `step` nm cut into one courtyard line of ref: the line starts `step` further on, and a
     new line of that length joins it to where it started (the Molex Pico-Lock courtyard as the library draws it)."""
@@ -339,6 +413,25 @@ def placement_cases(work, sound, pre, py):
     rc, out, err = run([py, pc, moved_part(pb, os.path.join(pl, "b.kicad_pcb"), "J24", 0, -9)])
     case("placement: J24 9 nm north of the record fails, named with its distance",
          rc == 1 and "FAIL placement J24" in out and "-9 nm in y" in out and ", 1 differ" in out, out)
+    rc, out, err = run([py, pc, second_part(pre, os.path.join(pl, "b.kicad_pcb"), "C1")])
+    case("placement: a second footprint with the reference C1 fails", rc == 1 and "FAIL placement C1: 2 footprints share the reference" in out and ", 1 differ" in out, out)
+    # the gate as rebuild_cardedge.sh runs it (placement_gate.sh), on the board with J24 moved
+    pg, logs = os.path.join(sound, "placement_gate.sh"), os.path.join(pl, "logs")
+    os.makedirs(logs)
+    moved_part(pre, pb, "J24", 0, -9)
+    rc, out, err = run(["sh", pg, pb, logs])
+    case("placement gate: a moved part stops the build", rc == 1 and "FAIL placement: not the placement on record" in out and "gate OFF" not in out, out)
+    rc, out, err = run(["sh", pg, pb, logs], HUBCORE_PLACEMENT="new")
+    case("placement gate: HUBCORE_PLACEMENT=new passes the moved part and says the gate is off",
+         rc == 0 and "FAIL placement J24" in out and out.strip().splitlines()[-1] == "placement gate OFF (HUBCORE_PLACEMENT=new)", out)
+    crashed = tools(work, "place_crash", [("placement_check.py", "    on_board = rows(pcbnew.LoadBoard(pcb))\n", "    on_board = rows(pcbnew.LoadBoard(pcb))[0][9]\n")])
+    for env in ({}, dict(HUBCORE_PLACEMENT="new")):
+        rc, out, err = run(["sh", os.path.join(crashed, "placement_gate.sh"), pb, logs], **env)
+        case("placement gate: a check that crashed fails%s" % (" with HUBCORE_PLACEMENT=new too" if env else ""),
+             rc == 1 and "FAIL placement: placement_check.py did not finish" in out and "gate OFF" not in out, out)
+    shutil.copyfile(pre, pb)
+    rc, out, err = run(["sh", pg, pb, logs])
+    case("placement gate: the board on its record passes, with no line about the gate being off", rc == 0 and ", 0 differ" in out and "gate OFF" not in out, out)
     os.remove(os.path.join(pl, "tiles", "placement.tsv"))
     rc, out, err = run([py, pc, pb])
     case("placement: no record fails", rc == 1 and "no record" in out, out)
@@ -546,18 +639,28 @@ def main():
     gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
     os.makedirs(os.path.join(work, "esc"), exist_ok=True)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: the routed board has no walled pad but the two listed ones of INH_EN3's pocket at Q41",
-         rc == 0 and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 2, out + err)
-    # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot; each passed as the other's way out
-    pocket = ['    "%s": ("INH_EN3", 0.027, "late", _Q41_POCKET),\n' % k for k in ("Q41.4", "R136.1")]
+    case("escape: the routed board has no walled pad but the listed ones: INH_EN3's pocket at Q41, and two with no via spot clear of their own pad",
+         rc == 0 and " 0 walled in and not listed, 4 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 4, out + err)
+    # ruling 04:27Z: a via spot counts only with the via's land clear of the net's surface-mount pads
+    d = tools(work, "esc_ownpad", [("buses.py", '    "U31.1": ("PROT_DOUT", 0.008, "i2c", ', '    "U31.0": ("PROT_DOUT", 0.008, "?", '), ("buses.py", '    "R177.1": ("FACE3_ENABLE", 0.0, "i2c", ', '    "R177.0": ("FACE3_ENABLE", 0.0, "?", ')])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    case("escape: a pad whose only via spot stands on a pad of its net fails without its entry",
+         rc == 1 and "FAIL escape: R177.1, U41.2 [FACE3_ENABLE]" in out and "is walled in: no via spot in reach" in out and "FAIL escape: U31.1 [PROT_DOUT]" in out
+         and "largest via spot 0.0084 mm2" in out and " 2 walled in and not listed" in out, out + err)
+    d = tools(work, "esc_viainpad", [("escape_check.py", "                if smd:      # no via in a pad", "                if False:      # no via in a pad")])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
+    case("escape: with via-in-pad spots counted again the same two pads pass and their entries fail as not needed",
+         rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "the WALLED_EARLIER entry R177.1 is not needed" in out and " 0 walled in and not listed" in out, out + err)
+    # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot (0.0084 clear of their pads); each passed as the other's way out
+    pocket = ['    "%s": ("INH_EN3", 0.008, "late", _Q41_POCKET),\n' % k for k in ("Q41.4", "R136.1")]
     d = tools(work, "esc_pocket", [("buses.py", x, "") for x in pocket])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
     case("escape: two pads that reach only each other in a closed pocket with no via spot fail without their entries",
          rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "it reaches only R136.1, walled in with it" in out and "FAIL escape: R136.1 [INH_EN3]" in out
          and "it reaches only Q41.4, walled in with it" in out and " 2 walled in and not listed" in out, out + err)
-    d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.027", "0.028"))])
+    d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.008", "0.009"))])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "worse than the bound 0.028 of its entry" in out, out + err)
+    case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "worse than the bound 0.009 of its entry" in out, out + err)
     wp = walled_pad(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "walled.kicad_pcb"))
     rc, out, err = run(gate + [wp, os.path.join(work, "esc")])
     case("escape: a line that walls FACE2_ENABLE in fails", rc == 1 and "FAIL escape: R176.1, U40.2 [FACE2_ENABLE]" in out, out + err)
@@ -594,7 +697,7 @@ def main():
     case("escape: the same board said to hold every stage fails for each entry that is not needed",
          rc == 1 and all("entry %s is not needed" % k in out for k in ("J42.5", "J42.6", "('finger', 'GND', 102.3, 146.3)")), out + err)
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "?"])
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 11, out + err)
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 12, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
@@ -610,29 +713,49 @@ def main():
     # the FIRE lines' keep-out (review C2-3): the routed board passes with the one named run past L4; another FIRE track in an inductor's courtyard fails
     fk = "fire_keepout_check.py"
     rc, out, err = run([spy, os.path.join(sound, fk), dump])
-    case("FIRE keep-out: the routed board passes with its named runs past and under L4, both planes measured as not solid",
-         rc == 0 and "6 named runs, 0 failures" in out and out.count("NOT SOLID, 4 voids, 3.2578 mm2 open") == 2, out + err)
+    case("FIRE keep-out: the routed board passes with its named runs past and under L4; FIRE_DEPLOY2_B's B.Cu run passes beyond planes solid near it",
+         rc == 0 and "5 named runs, 0 failures" in out and out.count("NOT SOLID, 4 voids, 3.2578 mm2 open") == 2
+         and "FIRE_DEPLOY2_B 0.97 mm on B.Cu: passes, beyond L2_GND and L4_GND, solid within 1 mm of the run" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), dump_with_fire_track(dump, os.path.join(work, "firefault.json"), "FIRE_DEPLOY1_B", "L1")])
     case("FIRE keep-out: a FIRE track inside the courtyard of another inductor fails",
          rc == 1 and "FAIL FIRE keep-out FIRE_DEPLOY1_B: 1.00 mm of track and 0 vias inside the courtyard of inductor L1 on F.Cu" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), dump_with_fire_track(dump, os.path.join(work, "firefault.json"), "FIRE_DEPLOY1_A", "L4")])
     case("FIRE keep-out: the named run past L4 made 1 mm longer fails", rc == 1 and "inside the courtyard of inductor L4 on F.Cu" in out and "worse than its entry's bound (length over 3.54 mm)" in out, out + err)
-    # the plane check (coordinator ruling 2026-11-29 01:17Z): a run on L3 / B.Cu under an inductor passes only beyond ground the gate has measured as solid
+    # the plane check (coordinator rulings 2026-11-29 01:17Z, 02:33Z): a run on L3 / B.Cu under an inductor passes only beyond one ground plane the gate has measured as solid near the run
     under = ("FIRE_DEPLOY1_A", "L3_SIG"), ("FIRE_DEPLOY1_B", "B.Cu"), ("FIRE_DEPLOY2_B", "B.Cu"), ("ILM_ARM", "B.Cu")
     fails = lambda out, ks: all(any(x.startswith("FAIL FIRE keep-out %s:" % n) and "inductor L4 on %s " % l in x and "no entry" in x for x in out.splitlines()) == ((n, l) in ks) for n, l in under)
     d = tools(work, "fire_bare", [("buses.py", 'SW = {\n    "FIRE"', 'for _k in [k for k in FIRE_KEEP_NAMED if len(k) == 4 and k[3] != "F.Cu"]:\n    del FIRE_KEEP_NAMED[_k]\nSW = {\n    "FIRE"')])
     rc, out, err = run([spy, os.path.join(d, fk), dump])
-    case("FIRE keep-out: without their entries the four runs under L4 on L3 and B.Cu fail (the planes are open there)", rc == 1 and fails(out, under) and ", 4 failures" in out, out + err)
+    case("FIRE keep-out: without their entries three runs under L4 fail (no plane solid near them), FIRE_DEPLOY2_B's does not",
+         rc == 1 and fails(out, (under[0], under[1], under[3])) and ", 3 failures" in out, out + err)
     solid = dump_with_plane(dump, os.path.join(work, "firesolid.json"), "L4")
     rc, out, err = run([spy, os.path.join(d, fk), solid])
     case("FIRE keep-out: with L2 and L4 ground solid under L4 the same four runs pass with no entry",
-         rc == 0 and out.count("SOLID, 0 voids") == 2 and out.count("beyond a solid plane, passes") == 4 and "2 named runs, 0 failures" in out, out + err)
-    rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(dump, os.path.join(work, "firecut.json"), "L4", cut=("L2_GND",))])
-    case("FIRE keep-out: an antipad cut into L2 under L4 fails all four runs that passed", rc == 1 and fails(out, under) and "L2_GND: NOT SOLID, 1 voids, 0.78" in out and "L4_GND: SOLID" in out, out + err)
-    rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(dump, os.path.join(work, "firecut.json"), "L4", cut=("L4_GND",))])
-    case("FIRE keep-out: an antipad cut into L4 alone fails the three B.Cu runs, the L3 run still passes", rc == 1 and fails(out, under[1:]) and ", 3 failures" in out, out + err)
+         rc == 0 and out.count("SOLID, 0 voids") == 2 and out.count(": passes, beyond ") == 4 and "2 named runs, 0 failures" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), solid])
-    case("FIRE keep-out: entries for runs that a solid plane now covers fail as not needed", rc == 1 and out.count("is not needed (the run is gone)") == 4, out + err)
+    case("FIRE keep-out: entries for runs that a solid plane now covers fail as not needed", rc == 1 and out.count("is not needed (the run is gone, or beyond a solid plane)") == 3, out + err)
+    # one solid plane between is enough (ruling 02:33Z), and it is the plane near the run that counts
+    cut = os.path.join(work, "firecut.json")
+    bx, by = run_middle(dump, "FIRE_DEPLOY2_B", "B.Cu", "L4")
+    for layers, want in ((("L2_GND",), "beyond L4_GND, solid"), (("L4_GND",), "beyond L2_GND, solid")):
+        rc, out, err = run([spy, os.path.join(sound, fk), dump_with_antipad(dump, cut, layers, bx, by)])
+        case("FIRE keep-out: an antipad cut into %s alone under FIRE_DEPLOY2_B's B.Cu run passes (the other plane is solid there)" % layers[0],
+             rc == 0 and "FIRE_DEPLOY2_B 0.97 mm on B.Cu: passes, " + want in out and "5 voids" in out and "5 named runs, 0 failures" in out, out + err)
+    rc, out, err = run([spy, os.path.join(sound, fk), dump_with_antipad(dump, cut, ("L2_GND", "L4_GND"), bx, by)])
+    case("FIRE keep-out: the antipad cut into L2 and L4 under the passing run fails it",
+         rc == 1 and fails(out, under[2:3]) and "no solid plane between it and F.Cu: L2_GND open by" in out and ", 1 failures" in out, out + err)
+    xs, ys = zip(*next(f["court"] for f in json.load(open(dump))["fps"] if f["ref"] == "L4")[0][0])
+    far = max(((x, y) for x in (min(xs) + 0.6, max(xs) - 0.6) for y in (min(ys) + 0.6, max(ys) - 0.6)), key=lambda p: (p[0] - bx) ** 2 + (p[1] - by) ** 2)
+    rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(dump, cut, "L4", cut=("L2_GND", "L4_GND"), at=far)])
+    case("FIRE keep-out: planes solid but for an antipad in L2 and L4 in the courtyard's far corner: no run near it fails",
+         rc == 0 and out.count("NOT SOLID, 1 voids, 0.78") == 2 and out.count(": passes, beyond ") == 4, out + err)
+    ax, ay = run_middle(dump, "FIRE_DEPLOY1_A", "L3_SIG", "L4")
+    rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(dump, cut, "L4", cut=("L2_GND",), at=(ax, ay))])
+    case("FIRE keep-out: L2 is the one plane between the L3 run and the inductor: an antipad cut into it under the run fails the run",
+         rc == 1 and any(x.startswith("FAIL FIRE keep-out FIRE_DEPLOY1_A:") and "inductor L4 on L3_SIG " in x for x in out.splitlines()), out + err)
+    rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(dump, cut, "L4", cut=("L4_GND",), at=(ax, ay))])
+    case("FIRE keep-out: the same antipad cut into L4 alone passes the L3 run (L4 is not between) and the B.Cu runs (L2 is solid)",
+         rc == 0 and out.count(": passes, beyond ") == 4, out + err)
     d = tools(work, "via_earlier", [("buses.py", '    ("finger", "GND", 102.3, 146.3): (0.21, ', '    ("finger", "GND", 102.3, 146.3): (0.22, ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
     case("via keep-clear: an earlier via closer than its entry's bound fails", rc == 1 and "closer than its entry's bound 0.22" in out, out + err)
@@ -715,6 +838,15 @@ def main():
     case("variants: no error that is not excluded passes, one courtyard error that is not excluded fails", [bool(r["why"]) for r in rows] == [False, True])
 
     placement_cases(work, sound, pre, py)
+
+    # the RF feeds' fence figure does not follow the order of the segments in the board file (review D)
+    figure = lambda out: tuple(re.findall(r"without a fence via abeam ([0-9.]+) mm", out))
+    boards = feed_orders(rb, work)
+    got = {figure(run([py, os.path.join(sound, "rf_feed_check.py"), fb])[1]) for fb in boards}
+    case("rf feed: the feeds' segments in each of their 6 orders give one fence-via figure", len(got) == 1 and len(next(iter(got))) == 2, str(sorted(got)))
+    d = tools(work, "feed_fileorder", [("rf_feed_check.py", "    line = path(segs, pads)\n", "    line = [((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)) for t in segs]\n")])
+    got = {figure(run([py, os.path.join(d, "rf_feed_check.py"), fb])[1]) for fb in boards}
+    case("rf feed: counted in the file's order the same 6 boards give more than one figure", len(got) > 1, str(sorted(got)))
 
     if "--keep" in sys.argv:
         print("kept: " + work)

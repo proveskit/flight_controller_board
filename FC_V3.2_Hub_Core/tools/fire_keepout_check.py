@@ -8,11 +8,18 @@ coordinator session, 2026-11-29 00:42Z). Per net, on every copper layer:
                number) on any layer that has no solid ground plane between it and the inductor's field: the length
                inside and the vias are counted per inductor and layer. The field's layers are the inductor's own side
                and every layer that holds copper of its switch-node net inside the courtyard; those layers are always
-               covered. Another layer is beyond a ground plane only when every plane layer (buses.FIRE_PLANES) between
-               it and each of the field's layers is SOLID under the footprint: the filled GND pours of that layer,
-               as the board holds them, cover the whole courtyard (no antipad, slot or void over buses.FIRE_PLANE_VOID
-               mm2 in all; coordinator ruling 2026-11-29 01:17Z: measured, never assumed). A "plane" line gives the
-               measure for each inductor with a FIRE line under it: the voids, their area, what stands in each;
+               covered. A run on another layer (the net's tracks on that layer inside the courtyard; a via land the
+               same) is beyond a ground plane when, towards each of the field's layers, ONE plane layer
+               (buses.FIRE_PLANES) between is solid where the run is (coordinator ruling 2026-11-29 02:33Z: one solid
+               continuous plane is enough): the filled GND pours of that layer, as the board holds them (ruling
+               01:17Z: measured, never assumed), have no antipad, slot or void over buses.FIRE_PLANE_VOID mm2 inside
+               the courtyard within buses.FIRE_PLANE_MARGIN of the run's copper. Solid is read per run and not over
+               the whole courtyard: a hole lets the field through where it is, so a void far from the run leaves the
+               plane whole between the run and the inductor, and a void beside the run is a window on the inductor
+               wherever else the plane is whole; the margin is the distance the FIRE lines keep from switch-node
+               copper. A "plane" line gives the measure for each inductor with a FIRE line under it: the voids of
+               each plane in the courtyard, their area, what stands in each, and per run the planes between and
+               what is open near it;
   switch node  no track or via land within buses.FIRE_SW_GAP of copper of a switch-node net (buses.SW_NOISY's second
                tuple: tracks, vias, pads, pours) on a layer they share: the length inside that distance and the least
                distance are measured per switch-node net.
@@ -30,7 +37,7 @@ from shapely.geometry import LineString, Point, Polygon
 from shapely.ops import unary_union
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from buses import FIRE_KEEP_NAMED, FIRE_KEEP_NETS, FIRE_PLANE_VOID, FIRE_PLANES, FIRE_SW_GAP, SW_NOISY  # noqa: E402
+from buses import FIRE_KEEP_NAMED, FIRE_KEEP_NETS, FIRE_PLANE_MARGIN, FIRE_PLANE_VOID, FIRE_PLANES, FIRE_SW_GAP, SW_NOISY  # noqa: E402
 from escape_check import LAYERS, pad_geom, poly, seg_geom  # noqa: E402
 
 sh = lambda n: n.split("/")[-1]
@@ -42,49 +49,60 @@ def via_layers(v):
 
 
 def plane_voids(d, court):
-    """{plane layer: [(area inside the courtyard, what stands in the void)]}: where the filled GND pours of the layer do not cover the courtyard."""
+    """{plane layer: [(the void inside the courtyard, what stands in it)]}: where the filled GND pours of the layer do not cover the courtyard."""
     out = {}
     for l in FIRE_PLANES:
         fill = unary_union([poly(z["fill"][l]) for z in d["zones"] if not z["keepout"] and sh(z["net"]) == "GND" and l in z["fill"]] or [Polygon()])
         holes = court.buffer(2.0).difference(fill)      # each void whole, so that an antipad cut by the courtyard's edge still names its via
         out[l] = []
         for g in (list(holes.geoms) if hasattr(holes, "geoms") else [holes]):
-            a = g.intersection(court).area
-            if a <= 0:
+            inside = g.intersection(court)
+            if inside.area <= 0:
                 continue
             near = g.buffer(0.01)
             who = ["%s via at (%.2f, %.2f)" % (sh(v["net"]), v["x"], v["y"]) for v in d["vias"] if l in via_layers(v) and sh(v["net"]) != "GND" and near.contains(Point(v["x"], v["y"]))]
             who += ["pad %s.%s [%s]" % (p["ref"], p["pin"], sh(p["net"])) for p in d["pads"] if (p["pth"] or p["npth"]) and sh(p["net"]) != "GND" and near.contains(Point(p["x"], p["y"]))]
-            c = g.intersection(court).centroid
-            out[l].append((a, "antipad of " + ", ".join(who) if who else "void at (%.2f, %.2f)" % (c.x, c.y)))
+            c = inside.centroid
+            out[l].append((inside, "antipad of " + ", ".join(who) if who else "void at (%.2f, %.2f)" % (c.x, c.y)))
     return out
 
 
-def covered_layers(d, ref, side, court, voids):
-    """The layers on which the courtyard rule holds for this inductor, in order from its own side."""
+def field_layers(d, ref, side, court):
+    """The layers that hold the inductor's field: its own side and every layer with copper of its switch-node net inside the courtyard."""
     nets = {sh(p["net"]) for p in d["pads"] if p["ref"] == ref} & set(SW_NOISY[1])
     field = {side}
     field |= {t["layer"] for t in d["tracks"] if sh(t["net"]) in nets and seg_geom(t).intersects(court)}
     field |= {l for v in d["vias"] if sh(v["net"]) in nets and Point(v["x"], v["y"]).buffer(v["d"] / 2).intersects(court) for l in via_layers(v)}
     field |= {l for z in d["zones"] if not z["keepout"] and sh(z["net"]) in nets for l, f in z["fill"].items() if poly(f).intersects(court)}
-    solid = {l for l in FIRE_PLANES if sum(a for a, _ in voids[l]) <= FIRE_PLANE_VOID}
+    return sorted(field, key=LAYERS.index)
 
-    def shielded(x, s):
-        between = [l for l in FIRE_PLANES if min(LAYERS.index(x), LAYERS.index(s)) < LAYERS.index(l) < max(LAYERS.index(x), LAYERS.index(s))]
-        return bool(between) and all(l in solid for l in between)
-    order = LAYERS if side == LAYERS[0] else LAYERS[::-1]
-    return [x for x in order if x not in FIRE_PLANES and not all(shielded(x, s) for s in field)], sorted(field, key=LAYERS.index)
+
+def shield(ind, layer, copper):
+    """(counted, why) for copper of a FIRE net on a layer inside the inductor's courtyard: counted unless, towards every layer of the
+    field, one plane between is solid within FIRE_PLANE_MARGIN of the copper."""
+    if layer in ind["field"]:
+        return True, "a layer of the field"
+    near = copper.intersection(ind["court"]).buffer(FIRE_PLANE_MARGIN)
+    opened = {l: [(g.intersection(near).area, who) for g, who in vs if g.intersects(near)] for l, vs in ind["voids"].items()}
+    solid = {l for l, vs in opened.items() if sum(a for a, _ in vs) <= FIRE_PLANE_VOID}
+    txt = lambda ls: "; ".join("%s open by %.4f mm2 within %g mm of the run (%s)" % (l, sum(a for a, _ in opened[l]), FIRE_PLANE_MARGIN, ", ".join(w for _, w in sorted(opened[l], reverse=True))) for l in ls)
+    behind = []
+    for s in ind["field"]:
+        between = [l for l in FIRE_PLANES if min(LAYERS.index(layer), LAYERS.index(s)) < LAYERS.index(l) < max(LAYERS.index(layer), LAYERS.index(s))]
+        if not any(l in solid for l in between):
+            return True, "no solid plane between it and %s: %s" % (s, txt(between) or "no plane layer between")
+        behind += [l for l in between if l in solid and l not in behind]
+    return False, "beyond %s, solid within %g mm of the run" % (" and ".join(sorted(behind, key=LAYERS.index)), FIRE_PLANE_MARGIN)
 
 
 def measure(d):
     """{(net, "courtyard", inductor, layer) or (net, "switch node", switch-node net): dict(length, vias, gap)} for every run that breaks a rule,
-    and per inductor the plane measure (side, voids, covered layers, field layers, the FIRE lengths under it per layer whether covered or not)."""
-    courts = {f["ref"]: (f["side"], poly(f["court"])) for f in d["fps"] if re.fullmatch(r"L\d+", f["ref"]) and f["court"]}
+    and per inductor the plane measure (side, courtyard, voids, field layers, the FIRE runs under it per net and layer: length, counted or not, why)."""
     planes = {}
-    for ref, (side, c) in courts.items():
-        voids = plane_voids(d, c)
-        cov, field = covered_layers(d, ref, side, c, voids)
-        planes[ref] = dict(side=side, area=c.area, voids=voids, covered=cov, field=field, under={})
+    for f in d["fps"]:
+        if re.fullmatch(r"L\d+", f["ref"]) and f["court"]:
+            c = poly(f["court"])
+            planes[f["ref"]] = dict(side=f["side"], court=c, voids=plane_voids(d, c), field=field_layers(d, f["ref"], f["side"], c), under={})
     sw = {}      # switch-node net -> {layer: copper}
     for t in d["tracks"]:
         if sh(t["net"]) in SW_NOISY[1]:
@@ -113,12 +131,11 @@ def measure(d):
         if sh(t["net"]) not in FIRE_KEEP_NETS:
             continue
         g, line = seg_geom(t), LineString([(t["x1"], t["y1"]), (t["x2"], t["y2"])])      # lengths are the centre line's
-        for ref, (side, c) in courts.items():
-            if g.intersects(c):
-                k = (sh(t["net"]), t["layer"])
-                planes[ref]["under"][k] = planes[ref]["under"].get(k, 0.0) + line.intersection(c).length
-                if t["layer"] in planes[ref]["covered"]:
-                    add(sh(t["net"]), "courtyard", ref, t["layer"], length=line.intersection(c).length)
+        for ref, ind in planes.items():
+            if g.intersects(ind["court"]):      # the net's tracks on one layer under one inductor are one run: judged whole, below
+                u = ind["under"].setdefault((sh(t["net"]), t["layer"]), dict(length=0.0, copper=[]))
+                u["length"] += line.intersection(ind["court"]).length
+                u["copper"].append(g)
         for n, by in sw.items():
             if t["layer"] in by and g.distance(by[t["layer"]]) < FIRE_SW_GAP:
                 add(sh(t["net"]), "switch node", n, length=line.intersection(by[t["layer"]].buffer(FIRE_SW_GAP + t["w"] / 2)).length, gap=g.distance(by[t["layer"]]))
@@ -126,14 +143,21 @@ def measure(d):
         if sh(v["net"]) not in FIRE_KEEP_NETS:
             continue
         g = Point(v["x"], v["y"]).buffer(v["d"] / 2)
-        for ref, (side, c) in courts.items():
-            on = [l for l in planes[ref]["covered"] if l in via_layers(v)]      # a via counts once, on the covered layer nearest the inductor
-            if on and g.intersects(c):
-                add(sh(v["net"]), "courtyard", ref, on[0], vias=1)
+        for ref, ind in planes.items():
+            if g.intersects(ind["court"]):      # a via counts once, on the layer nearest the inductor where its land is not beyond a solid plane
+                order = [l for l in (LAYERS if ind["side"] == LAYERS[0] else LAYERS[::-1]) if l in via_layers(v) and l not in FIRE_PLANES]
+                on = [l for l in order if shield(ind, l, g)[0]]
+                if on:
+                    add(sh(v["net"]), "courtyard", ref, on[0], vias=1)
         for n, by in sw.items():
             gap = min((g.distance(by[l]) for l in via_layers(v) if l in by), default=FIRE_SW_GAP)
             if gap < FIRE_SW_GAP:
                 add(sh(v["net"]), "switch node", n, vias=1, gap=gap)
+    for ref, ind in planes.items():
+        for (net, layer), u in ind["under"].items():
+            u["counted"], u["why"] = shield(ind, layer, unary_union(u.pop("copper")))
+            if u["counted"]:
+                add(net, "courtyard", ref, layer, length=u["length"])
     return out, planes, sorted(sw)
 
 
@@ -148,11 +172,13 @@ def main():
             continue
         for l in FIRE_PLANES:
             vs = p["voids"][l]
+            vs = sorted(((g.area, who) for g, who in vs), reverse=True)
             tot = sum(a for a, _ in vs)
-            print("    plane: %s (on %s, courtyard %.2f mm2) %s: %s" % (ref, p["side"], p["area"], l, "SOLID, 0 voids" if tot <= FIRE_PLANE_VOID and not vs else
-                  "%s, %d voids, %.4f mm2 open: %s" % ("solid" if tot <= FIRE_PLANE_VOID else "NOT SOLID", len(vs), tot, "; ".join("%.4f mm2 %s" % v for v in sorted(vs, reverse=True)))))
-        print("    plane: %s field on %s; rule holds on %s; FIRE lines under it: %s" % (ref, " ".join(p["field"]), " ".join(p["covered"]),
-              ", ".join("%s %.2f mm on %s (%s)" % (n, x, l, "counted" if l in p["covered"] else "beyond a solid plane, passes") for (n, l), x in sorted(p["under"].items()))))
+            print("    plane: %s (on %s, courtyard %.2f mm2) %s: %s" % (ref, p["side"], p["court"].area, l, "SOLID, 0 voids" if tot <= FIRE_PLANE_VOID and not vs else
+                  "%s, %d voids, %.4f mm2 open: %s" % ("solid" if tot <= FIRE_PLANE_VOID else "NOT SOLID", len(vs), tot, "; ".join("%.4f mm2 %s" % v for v in vs))))
+        print("    plane: %s field on %s" % (ref, " ".join(p["field"])))
+        for (n, l), u in sorted(p["under"].items()):
+            print("    plane: under %s, %s %.2f mm on %s: %s" % (ref, n, u["length"], l, ("counted, " if u["counted"] else "passes, ") + u["why"]))
     for k in sorted(found):
         r, w = found[k], FIRE_KEEP_NAMED.get(k)
         gap = "" if r["gap"] is None else ", %.3f mm from it at the least" % r["gap"]
@@ -170,7 +196,7 @@ def main():
             print("    named: %s (bounds %g mm, %d vias%s): %s" % (txt, w["length"], w["vias"], ", %g mm" % w["gap"] if "gap" in w else "", w["why"]))
     for k in sorted(FIRE_KEEP_NAMED):
         if k not in used and (held is None or FIRE_KEEP_NAMED[k]["stage"] in held):
-            fails.append("the buses.FIRE_KEEP_NAMED entry %s is not needed (the run is gone)" % (k,))
+            fails.append("the buses.FIRE_KEEP_NAMED entry %s is not needed (the run is gone, or beyond a solid plane)" % (k,))
     for x in fails:
         print("FAIL FIRE keep-out", x)
     print("FIRE keep-out check: %d nets, %d inductor courtyards, switch-node nets %s, %d named runs, %d failures"
