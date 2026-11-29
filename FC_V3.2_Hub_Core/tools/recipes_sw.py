@@ -8,6 +8,9 @@ buses.I2C_VIA_WAIVER); PAYBATT, PAYLOAD_BATT_ENABLE and ILM_PAYBATT of the paylo
 current monitor of the ARM e-fuse U45) and the link U45.6 to U46.6 of ~{EFUSE_FLT}. The three groups are ONE plan (stage 6
 review C-1: the first FIRE plan took U49's short ways through the MCU's west door, so the nets were planned together; plan
 file routing/stage6/fire/plans/door_e3.json), made on the board with R169 moved 0.35 mm west (tiles.R169_SHIFT, a late move).
+ENABLES (stage 6 step 5, run s6z) is a plan of its own, made on the board with the three groups before it: FACE0_ENABLE, ENABLE_Heater and
+FACE4_ENABLE (plan file routing/stage6/sw/plans/enables_zA.json; FACE4_ENABLE holds 8 vias, buses.SW_VIA_WAIVER). The lines keep out of
+every inductor's courtyard on all layers and 1 mm from switch-node copper on its layer.
 Still to come: the other enables and INH_EN1 to 3, the rest of ~{EFUSE_FLT} and the other ILM current-monitor lines. Generated: every item is a line of a plan
 made on the routed board by a grid search (0.05 mm grid, 45-degree turns only, 0.2 mm lines with 0.2 mm as a hard
 limit, the nets of a group planned together with rip-up, each group on the board with the groups before it), kept
@@ -21,9 +24,12 @@ inside the MCU's courtyard is 0.5 / 0.2 mm (the only place the rules allow one);
 PLACED = {
     'R169': (104.22, 123.15, 180.0),
     'R173': (151.55, 149.51, 270.0),
+    'R174': (178.07, 172.6, 180.0),
+    'R178': (125.07, 114.1, 180.0),
     'R181': (104.57, 127.35, 180.0),
     'R182': (102.32, 120.0, 180.0),
     'R183': (108.57, 120.0, 180.0),
+    'R184': (177.93, 161.65, 0.0),
     'R185': (147.45, 149.31, 270.0),
     'R186': (131.0, 172.5, 90.0),
     'U18': (162.25, 160.75, 0.0),
@@ -122,4 +128,39 @@ ARM = [
     ('via', 'U18.84@U18', (-56.8, -38.05)),
     ('via', 'U18.84@U18', (-59.35, -45.85)),
 ]
-GROUPS = [('fire', FIRE), ('paybatt', PAYBATT), ('arm', ARM)]
+ENABLES = [
+    # ENABLE_Heater
+    ('trk', 'U18.62@U18', [(6.35, 0.5), (8.5, -1.65)], 0.15, 'L3'),
+    ('trk', 'U18.62@U18', [(8.5, -1.65), (10.45, -1.65)], 0.2, 'L3'),
+    ('trk', 'U18.62@U18', [(10.45, -1.65), (13.4, -1.65), (15.1, 0.05)], 0.2, 'B'),
+    ('trk', 'U18.62@U18', [(15.1, 0.05), (15.1, 0.7)], 0.2, 'F'),
+    ('trk', 'U18.62@U18', [(6.375, 0.5), (6.35, 0.5)], 0.15, 'L3'),
+    ('via', 'U18.62@U18', (10.45, -1.65)),
+    ('via', 'U18.62@U18', (15.1, 0.05)),
+    # FACE0_ENABLE
+    ('trk', 'U18.38@U18', [(0.0, 8.35), (0.0, 8.55)], 0.15, 'F'),
+    ('trk', 'U18.38@U18', [(0.0, 8.55), (0.0, 9.6), (1.0, 10.6), (1.45, 10.6), (3.4, 12.55), (3.4, 15.65)], 0.2, 'F'),
+    ('trk', 'U18.38@U18', [(3.4, 15.65), (4.45, 16.7), (4.45, 20.2), (4.85, 20.6), (5.8, 20.6), (7.75, 18.65), (7.75, 18.1), (9.8, 16.05), (14.25, 16.05)], 0.2, 'L3'),
+    ('trk', 'U18.38@U18', [(14.25, 16.05), (16.2, 14.1), (16.2, 12.05)], 0.2, 'F'),
+    ('via', 'U18.38@U18', (3.4, 15.65)),
+    ('via', 'U18.38@U18', (14.25, 16.05)),
+    # FACE4_ENABLE
+    ('trk', 'U18.60@U18', [(4.35, 1.5), (3.9, 1.95), (3.45, 1.95), (2.35, 0.85), (2.35, -3.85), (4.0, -5.5), (4.0, -8.55)], 0.15, 'B'),
+    ('trk', 'U18.60@U18', [(4.0, -8.55), (4.0, -10.25), (3.7, -10.55), (3.7, -12.95)], 0.2, 'B'),
+    ('trk', 'U18.60@U18', [(3.7, -12.95), (3.7, -16.4), (4.35, -17.05), (6.5, -17.05), (9.15, -19.7), (10.5, -19.7)], 0.2, 'F'),
+    ('trk', 'U18.60@U18', [(10.5, -19.7), (15.15, -24.35), (15.15, -25.7)], 0.2, 'B'),
+    ('trk', 'U18.60@U18', [(15.15, -25.7), (20.5, -31.05), (20.5, -44.8), (22.85, -47.15), (22.85, -54.25), (21.4, -55.7), (21.4, -56.75), (19.4, -58.75), (6.55, -58.75)], 0.2, 'L3'),
+    ('trk', 'U18.60@U18', [(6.55, -58.75), (6.55, -55.35), (3.15, -51.95), (1.45, -51.95)], 0.2, 'B'),
+    ('trk', 'U18.60@U18', [(1.45, -51.95), (0.8, -51.3), (-11.8, -51.3), (-13.55, -53.05)], 0.2, 'L3'),
+    ('trk', 'U18.60@U18', [(-13.55, -53.05), (-12.15, -53.05), (-11.45, -53.75), (-11.45, -54.55), (-13.65, -56.75), (-20.5, -56.75)], 0.2, 'B'),
+    ('trk', 'U18.60@U18', [(-20.5, -56.75), (-21.15, -56.1), (-32.75, -56.1), (-33.2, -56.55), (-36.5, -56.55), (-38.3, -54.75), (-38.3, -46.3), (-38.0, -46.0), (-37.25, -46.0), (-36.8, -46.45)], 0.2, 'F'),
+    ('trk', 'U18.60@U18', [(4.375, 1.5), (4.35, 1.5)], 0.15, 'B'),
+    ('via', 'U18.60@U18', (3.7, -12.95)),
+    ('via', 'U18.60@U18', (10.5, -19.7)),
+    ('via', 'U18.60@U18', (15.15, -25.7)),
+    ('via', 'U18.60@U18', (6.55, -58.75)),
+    ('via', 'U18.60@U18', (1.45, -51.95)),
+    ('via', 'U18.60@U18', (-13.55, -53.05)),
+    ('via', 'U18.60@U18', (-20.5, -56.75)),
+]
+GROUPS = [('fire', FIRE), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES)]
