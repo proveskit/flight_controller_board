@@ -180,6 +180,21 @@ def without_longest(board, out, net, layer):
     return out
 
 
+def without_track_at(board, out, net, layer, at):
+    """The board without the track of the named net on one layer that passes nearest to the point at (x, y) in mm."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    q = pcbnew.VECTOR2I(pcbnew.FromMM(at[0]), pcbnew.FromMM(at[1]))
+    ts = [t for t in b.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname().split("/")[-1] == net and b.GetLayerName(t.GetLayer()) == layer]
+    def dist(t):
+        s, e = t.GetStart(), t.GetEnd(); dx, dy = e.x - s.x, e.y - s.y; L2 = dx * dx + dy * dy
+        u = 0 if L2 == 0 else max(0.0, min(1.0, ((q.x - s.x) * dx + (q.y - s.y) * dy) / L2))
+        return ((s.x + u * dx - q.x) ** 2 + (s.y + u * dy - q.y) ** 2) ** 0.5
+    b.Remove(min(ts, key=dist))
+    b.Save(out)
+    return out
+
+
 def pair_stub(board, out):
     """The board with a 1.1 mm USB_D+ track on L3 that leaves the middle of the line's longest L3 run square to it, on
     the side away from USB_D-, and ends on free copper: a stub."""
@@ -356,6 +371,15 @@ def main():
     rc, out, err = run([py, os.path.join(d, lm), moved])
     case("late move: a target that overlaps a courtyard fails", rc == 1 and "courtyard overlaps the courtyard of R110" in out and "tiles.LATE_MOVE says" not in out, out + err)
 
+    # R169 (the RILM of U45, moved 0.35 mm along its own row in tile deploy: stage 6 step 5c): a table the board does not follow
+    # fails; its own tile's keep boxes are the only ones not counted for it (with that rule off it fails on them)
+    d = tools(work, "late_r169", [("tiles.py", "R169_SHIFT = 0.35", "R169_SHIFT = 0.45")])
+    rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
+    case("late move: R169 not where the table says fails", rc == 1 and "R169: at (104.220, 123.150), tiles.LATE_MOVE says (104.120, 123.150)" in out, out + err)
+    d = tools(work, "late_own", [(lm, "        if OWN.get(ref) == name:\n            continue\n", "")])
+    rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
+    case("late move: R169 measured against its own tile's keep boxes fails (only those are left out for it)", rc == 1 and "R169: pad copper with its 0.2 mm clearance reaches" in out and "keep box of tile deploy" in out and "FAIL late move R7" not in out and "FAIL late move TP8" not in out, out + err)
+
     d = tools(work, "late_turn", [("tiles.py", '"R7": ("U36", (-3.205, -0.3), -90),', '"R7": ("U36", (-3.205, -0.3), 0),')])
     rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
     case("late move: a part that is not turned as the table says fails", rc == 1 and "R7: turned" in out and "tiles.LATE_MOVE says (" not in out, out + err)
@@ -470,16 +494,23 @@ def main():
         rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
         case("i2c: " + name, rc == 1 and want in out, out + err)
     # the switch control group FIRE (buses.SW): whole but for the named open net, within SW_VIAS
-    d = tools(work, "sw_open", [("buses.py", '    "ILM_ARM": (("U18.25@F.Cu",),', '    "ILM_ARM_": (("U18.25@F.Cu",),')])
+    named = 'SW_OPEN = {\n    "ILM_ARM": (("U18.25@F.Cu",), "test"),\n}'
+    d = tools(work, "sw_open", [("buses.py", "SW_OPEN = {\n}", named)])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("sw: a net of the FIRE group that is open and not named fails", rc == 1 and "FAIL ILM_ARM is not whole" in out, out + err)
-    # review C-3: SW_OPEN names pads. A second break of ILM_ARM (the reviewer's fault board O2: the track U45.7 to R169.1 taken out,
-    # the net's longest F.Cu track) fails though the net is listed; an entry that names another pad than the loose one fails
-    fb = without_longest(rb, copy_board(routed, os.path.join(work, "swopenfault.kicad_pcb")), "ILM_ARM", "F.Cu")
+    case("sw: an SW_OPEN entry for a net that is whole fails", rc == 1 and "ILM_ARM is whole: its SW_OPEN entry is not needed" in out, out + err)
+    # review C-3: SW_OPEN names pads. ILM_ARM cut on L3 (its longest line there): open and not named fails; named by its loose pad
+    # it is listed; a second break (the reviewer's fault board O2: the track U45.7 to R169.1 taken out as well) fails though the
+    # net is listed; an entry that names another pad than the loose one fails
+    fb = without_longest(rb, copy_board(routed, os.path.join(work, "swopen1.kicad_pcb")), "ILM_ARM", "L3_SIG")
     rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
+    case("sw: a net of the FIRE group that is open and not named fails", rc == 1 and "FAIL ILM_ARM is not whole" in out, out + err)
+    rc, out, err = run([py, os.path.join(d, br), fb, "--check"])
+    case("sw: ILM_ARM open at the one pad SW_OPEN names is listed, not failed", rc == 0 and "left open: U18.25@F.Cu (2 pieces; named open: U18.25@F.Cu)" in out, out + err)
+    fb2 = without_track_at(fb, os.path.join(work, "swopen2.kicad_pcb"), "ILM_ARM", "F.Cu", (105.08, 123.78))
+    rc, out, err = run([py, os.path.join(d, br), fb2, "--check"])
     case("sw: a second break of ILM_ARM (U45.7 to R169.1) fails though the net is listed open", rc == 1 and "ILM_ARM is open at other pads than SW_OPEN names" in out, out + err)
-    d = tools(work, "sw_open_pad", [("buses.py", '    "ILM_ARM": (("U18.25@F.Cu",),', '    "ILM_ARM": (("U45.7@F.Cu",),')])
-    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    d = tools(work, "sw_open_pad", [("buses.py", "SW_OPEN = {\n}", named.replace("U18.25@F.Cu", "U45.7@F.Cu"))])
+    rc, out, err = run([py, os.path.join(d, br), fb, "--check"])
     case("sw: an SW_OPEN entry that names another pad than the loose one fails", rc == 1 and "ILM_ARM is open at other pads than SW_OPEN names" in out and "named U45.7@F.Cu" in out, out + err)
     fb = without_longest(rb, copy_board(routed, os.path.join(work, "paybattfault.kicad_pcb")), "PAYLOAD_BATT_ENABLE", "B.Cu")
     rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])

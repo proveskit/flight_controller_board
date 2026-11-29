@@ -66,8 +66,13 @@ def _efuse_tile(name, units, copper=(), keep=()):
     """A load-switch tile from the TPS2595 reference layout (recipes.efuse): units = (IC, EN resistor, RILM, input
     capacitor, output capacitor or None, options). The first IC is the anchor; a later one sits at options pose=
     (x, y, rotation) in the anchor's frame."""
-    steps, c, k = [], [], []
+    steps, c, k, late, off = [], [], [], [], []
     for u, ren, rilm, cin, cout, o in units:
+        o = dict(o)
+        s = o.pop("rilm_late", None)      # RILM is moved after placement by s mm along the package (LATE_MOVE): the late pass takes its two tracks off and draws them for the new place
+        if s:
+            off += R.efuse_rilm(u)
+            late += R.efuse_rilm_late(u, s)
         o = dict(o)
         pose = o.pop("pose", None)
         if pose:
@@ -78,8 +83,19 @@ def _efuse_tile(name, units, copper=(), keep=()):
         c += c_
         k += k_
     return dict(name=name, subsystem="Load switches", anchor=units[0][0], steps=steps, rest=[], copper=c + list(copper), keep=k + list(keep),
-                source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35, Figure 68")])
+                source=[("tps2595", "TPS2595 SLVSE57C 11.1-11.2 p34-35, Figure 68")], **({"copper_late": late, "copper_late_off": off} if late else {}))
 
+
+# R169 (1 k, the current-limit set resistor RILM of the ARM e-fuse U45, between ILM pin 7 and GND) is moved after
+# placement by this many mm along the package, away from the output side (on the board: west). Ruling of the project's
+# coordinator session, 2026-11-28 22:04Z, recorded as such: ILM_ARM and U45.6 ~{EFUSE_FLT} shared the one 0.73 mm F.Cu lane
+# north of R169 between its pads and the ARM_RAIL track, which may not move (burn-wire power copper). 0.35 mm is the
+# least step on the planner's 0.05 mm grid that fits a 0.6 mm via between R169's pad 1 and the ARM_RAIL track into pin 5
+# (0.25 mm each side; 0.303 mm is the bare minimum at the planner's 0.203 mm). Same nets, same value. The tile draws its
+# two tracks for its first place as before, so the power, pack, output and feed stages are routed on the same board as
+# before; the late pass moves it, takes those two tracks off (copper_late_off) and draws them for the new place
+# (recipes.efuse_rilm_late). RILM to ILM pin: 1.16 -> 1.26 mm pad to pin (limit 1.5).
+R169_SHIFT = 0.35
 
 TILES = [
     _recipe_tile("mcu", "MCU", "U18",
@@ -176,7 +192,7 @@ TILES = [
     # and FIRE2's ends where its exit row's room ended before. 7.35 mm east, not 7.3: with the 0.95 and 3.1 mm of the
     # recipe the exit rows then stand on the router's 0.1 mm lattice at the pose the placer gives the tile (x .5, y .25).
     # 0.05 mm off it, DEPLOY1 ended at J16 on a second via row that closed in the watchdog's R35 / R36 (VBUSP R36.2 failed)
-    _efuse_tile("deploy", [("U45", "R181", "R169", "C122", None, dict(hi=True)),      # ARM, then FIRE1 / FIRE2 on ARM_RAIL
+    _efuse_tile("deploy", [("U45", "R181", "R169", "C122", None, dict(hi=True, rilm_late=R169_SHIFT)),      # ARM, then FIRE1 / FIRE2 on ARM_RAIL
                            ("U46", "R182", "R170", "C123", "C134", dict(feed="rail", clamp="D22", pose=(7.35, -2.25, 0))),
                            ("U47", "R183", "R171", "C124", "C135", dict(feed="rail", clamp="D23", pose=(7.35, 4.0, 0)))],
                 copper=[   # ARM_RAIL: U45 OUT to both FIRE input capacitors on F.Cu; the trunk walls off the FIRE EN
@@ -333,6 +349,7 @@ FIXED = {"J40", "J41", "J42", "J43", "J1", "J2", "J6", "J9", "J11", "J13", "J21"
 LATE_MOVE = {
     "TP8": ("U13", (-1.965, -13.22)),
     "R7": ("U36", (-3.205, -0.3), -90),
+    "R169": ("U45", (2.1, round(-0.93 - R169_SHIFT, 4))),      # RILM of U45, R169_SHIFT further along the package: see R169_SHIFT
 }
 
 

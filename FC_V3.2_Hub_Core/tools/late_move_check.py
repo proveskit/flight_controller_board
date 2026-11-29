@@ -7,7 +7,7 @@ ground on the board as it ends, per moved part:
   place      the part is where the table says (the anchor's pose and the offset), to 1 um, and turned as it says;
   edge       its box (courtyard and pads, as the placer sees a part) is EDGE mm or more inside Edge.Cuts;
   courtyard  its courtyard overlaps no courtyard on its side, and no through-hole pad of a part on the other side;
-  keep       its pads, grown by the copper clearance, enter no keep box of any tile (recipes.py: the room reference
+  keep       its pads, grown by the copper clearance, enter no keep box of any OTHER tile than its own (recipes.py: the room reference
              copper and the escape vias need; the radio module's via columns are such boxes). The distance from its
              courtyard to the nearest keep box is printed, negative when the courtyard reaches into one;
   feed       its box is tile_place.FEED_KEEP mm or more from the centre line of both RF feeds;
@@ -71,6 +71,14 @@ def seg_box(ax, ay, ex, ey, box):
     return min(gap((px, py, px, py), box) for px, py in pts)
 
 
+# A part that is a member of a tile (its anchor, a step or a rest part) stands inside that tile's own keep boxes where the
+# tile draws it: those boxes keep OTHER tiles' parts out of the tile's room. For such a part the boxes of its own tile are
+# not counted (R169, the RILM of U45 in tile deploy, moved 0.35 mm along its own row); its clearance to its tile's copper
+# is the DRC's, and the courtyard rule above holds against every part.
+OWN = {}        # part -> its tile
+for t in T.TILES:
+    for r in [t["anchor"]] + [s[0] for s in t.get("steps", ())] + list(t.get("rest", ())):
+        OWN[r] = t["name"]
 KEEPS = []      # (tile, box on the board)
 for t in T.TILES:
     for ref, k in t.get("keep", ()):
@@ -116,6 +124,8 @@ for ref in sorted(T.LATE_MOVE):
     grown = [(p[0] - CLEAR, p[1] - CLEAR, p[2] + CLEAR, p[3] + CLEAR) for p in pads]
     kd, kc = [], []
     for name, k in KEEPS:
+        if OWN.get(ref) == name:
+            continue
         d = min(gap(g, k) for g in grown)
         kd.append((d, name))
         kc.append((gap(cb, k), name))
@@ -149,7 +159,8 @@ for ref in sorted(T.LATE_MOVE):
     kd.sort()
     kc.sort()
     print(f"late move {ref}: at ({got[0]:.3f}, {got[1]:.3f}), {f.GetOrientationDegrees():.0f} degrees, beside {u}; nearest courtyard {near[1]} {near[0]:.3f} mm; pads to the nearest keep box "
-          f"({kd[0][1]}) {kd[0][0] + CLEAR:.3f} mm, courtyard to it {kc[0][0]:.3f} mm; RF feed {fd[0]:.1f} mm; labels of its own on silk {own}")
+          f"({kd[0][1]}) {kd[0][0] + CLEAR:.3f} mm, courtyard to it {kc[0][0]:.3f} mm; RF feed {fd[0]:.1f} mm; labels of its own on silk {own}"
+          + (f"; a part of tile {OWN[ref]}: that tile's own keep boxes are not counted" if ref in OWN else ""))
 for line in fails:
     print("FAIL late move", line)
 print(f"late move check: {len(T.LATE_MOVE)} parts, {len(fails)} failures")

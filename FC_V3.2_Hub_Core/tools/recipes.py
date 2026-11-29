@@ -53,10 +53,10 @@ def efuse(u, ren, rilm, cin, cout=None, feed="plane", hi=False, out3=False, clam
         ("trk", P + "4", [(-0.95, 0.75), (-2.1, 0.75)], 0.25),
         ("trk", P + "3", [(-0.95, 0.25), (-1.5, 0.25), (-1.79, 0.54), (-2.1, 0.54)], 0.25),
         ("trk", P + "2", [(-0.95, -0.25), (-2.0, -0.25)], 0.2),
-        ("trk", P + "7", [(0.95, -0.25), (xe - 0.1, -0.25)], 0.2),
+        efuse_rilm(u, xe)[0],
         # top strap: both resistor returns to GND pin 8, pin 8 into the exposed pad
         ("trk", P + "8", [(-2.1, -1.44), (0.26, -1.44), (0.95, -0.75)], 0.25),
-        ("trk", P + "8", [(xe, -1.44), (1.64, -1.44), (0.95, -0.75)], 0.25),
+        efuse_rilm(u, xe)[1],
         ("trk", P + "8", [(0.95, -0.75), (0.2, -0.75)], 0.25),
         # bottom strap: capacitor returns into the exposed pad, two vias on the strap, two in the pad
         ("via", P + "9", (0.0, -0.4)), ("via", P + "9", (0.0, 0.4)), ("via", P + "9", (-1.0, 1.5)),
@@ -132,6 +132,27 @@ def ina219_kelvin(u, rs, cbyp):
         ("3", "trk", [(3.16, -2.4), (3.9, -2.4)], 0.25), ("3", "via", (3.9, -2.4)),
         ("8", "trk", [(-0.325, -6.1375), (-0.325, -7.2)], 0.25), ("8", "via", (-0.325, -7.2)),
         ("7", "trk", [(0.325, -6.1375), (0.325, -8.3)], 0.25), ("7", "via", (0.325, -8.3)),
+    ]
+
+
+def efuse_rilm(u, xe=2.1):
+    """The two tracks of a TPS259570's RILM where efuse() places it: ILM pin 7 to its pad 1, and its ground pad into GND
+    pin 8 (the top strap). A function of their own because a part moved after placement (tiles.LATE_MOVE) has them taken
+    off again in the late pass and drawn by efuse_rilm_late()."""
+    P = f"{u}."
+    return [("trk", P + "7", [(0.95, -0.25), (xe - 0.1, -0.25)], 0.2), ("trk", P + "8", [(xe, -1.44), (1.64, -1.44), (0.95, -0.75)], 0.25)]
+
+
+def efuse_rilm_late(u, s, xe=2.1):
+    """The two tracks of a TPS259570's RILM that stands s mm further along the package than efuse() places it (its pads
+    at (xe, -0.42 - s) and (xe, -1.44 - s)): ILM pin 7 to its pad 1 by a 45-degree step of s, and its ground pad on the
+    same diagonal into GND pin 8 as before, s longer. Same nets and widths as efuse_rilm(). Laid in the late pass, after
+    tiles.LATE_MOVE moved the part and the tracks of efuse_rilm() were taken off (stage 6 step 5c, U45: the move opens a
+    via site beside the ILM pad for FLT)."""
+    P = f"{u}."
+    return [
+        ("trk", P + "7", [(0.95, -0.25), (1.3, -0.25), (round(1.3 + s, 4), round(-0.25 - s, 4)), (round(xe - 0.15, 4), round(-0.25 - s, 4))], 0.2),
+        ("trk", P + "8", [(xe, round(-1.44 - s, 4)), (round(1.64 + s, 4), round(-1.44 - s, 4)), (0.95, -0.75)], 0.25),
     ]
 
 

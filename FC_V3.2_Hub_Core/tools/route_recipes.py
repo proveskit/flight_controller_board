@@ -13,7 +13,9 @@ moves no part.
 --sw lays the switch control and fault lines (recipes_sw.py: the FIRE lines, the enables, ~{EFUSE_FLT} and the ILM
 lines, group by group, each a plan made on the routed board) in the same way, after the I2C pass, and moves no part.
 --late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
-table gives an orientation (a courtyard that then overlaps another part's is a drawing error).
+table gives an orientation (a courtyard that then overlaps another part's is a drawing error). A tile may name
+copper_late_off=: tracks of its own copper= that were drawn for a moved part's first place; the late pass takes
+exactly those off (the one removal it makes) before it lays copper_late=, which draws them for the new place.
 Each item is in the frame of the part its pad names, so it lands wherever the tile placer put and turned that part.
 Tracks and vias are locked; zones are named recipe:<tile>. Rerunning replaces them (anything locked or named
 recipe:* is removed first). Every polyline is checked to be H, V or 45 degrees, and every track is checked to
@@ -124,6 +126,22 @@ if SW:
         f = fps[ref]
         if abs(mm(f.GetPosition().x) - x) > 1e-3 or abs(mm(f.GetPosition().y) - y) > 1e-3 or abs((f.GetOrientationDegrees() - deg + 180) % 360 - 180) > 0.05:
             bad.append(f"{ref} stands at ({mm(f.GetPosition().x):.3f}, {mm(f.GetPosition().y):.3f}) turned {f.GetOrientationDegrees():.0f}: the switch control plan was made for ({x}, {y}) turned {deg:.0f}")
+n_off = 0
+for t_ in (T.TILES if LATE and not SKETCH and not I2C and not SW else ()):
+    for it in t_.get("copper_late_off", ()):      # tracks the tile drew for the first place of a part that the table moved
+        pad, to_board = frame(it[1])
+        pts = [to_board(q) for q in it[2]]
+        layer = LAYER[it[4]] if len(it) > 4 else pcbnew.F_Cu
+        for a, e in zip(pts, pts[1:]):
+            ends = {(V(a).x, V(a).y), (V(e).x, V(e).y)}
+            for tr in [x for x in b.GetTracks() if x.IsLocked() and x.GetClass() == "PCB_TRACK" and x.GetLayer() == layer and x.GetNetname() == pad.GetNet().GetNetname()
+                       and {(x.GetStart().x, x.GetStart().y), (x.GetEnd().x, x.GetEnd().y)} == ends]:
+                have.discard((tr.GetNetname(), tr.GetClass(), tr.GetLayer(), tr.GetStart().x, tr.GetStart().y, tr.GetEnd().x, tr.GetEnd().y))
+                b.Remove(tr)
+                removed_t.append(tr)
+                n_off += 1
+if n_off:
+    print(f"late moves: {n_off} segments drawn for a moved part's first place taken off")
 for tile_name, tile_copper in PASSES:
     t = dict(name=tile_name)
     for it in tile_copper:

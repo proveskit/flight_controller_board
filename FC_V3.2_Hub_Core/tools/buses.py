@@ -335,6 +335,10 @@ WALLED_EARLIER = {
 # leg north of them is 2.9 mm again (C-5); a FIRE line is planned dearer within 0.56 mm of another FIRE line, so
 # FIRE_DEPLOY1_B and 2_B keep 0.35 mm or more wherever they run side by side (C-6). PAYLOAD_PWR_ENABLE was tried with
 # them and has no way within 6 vias, with or without the FIRE lines (7 vias alone on the board without them).
+# Step 5c: ILM_ARM and the link U45.6 to U46.6 of ~{EFUSE_FLT} are planned with them (seven nets, one plan:
+# routing/stage6/fire/plans/door_e3.json) on the board with R169 moved. The void holds FIRE_DEPLOY2_B at (131.75, 127.85),
+# FIRE_DEPLOY1_B at (133.05, 127.95) and ILM_ARM at (130.55, 128.35); FIRE_DEPLOY1_A is kept out of it and goes round.
+# A FIRE line is planned dearer within 0.61 mm of another, so two of them keep 0.45 mm outside the MCU's escape area.
 SW_VIAS = 6
 SW_NOISY = (("FIRE", "ENABLE", "INH_EN", "Heater Output", "DEPLOY", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "OSPI", "SCL"), ("SW1", "SW2", "3v3SW", "5vSW"))
 SW_NOISY_GAP = 0.31
@@ -348,15 +352,11 @@ SW_CHAIN = ("~{EFUSE_FLT}",)
 # pad of the net must be in one piece, so any other break fails (stage 6 review C-3: with the entry naming only the net, a
 # second break of ILM_ARM between U45.7 and R169.1 passed). An entry for a net that is whole fails. A pad is named
 # ref.pin@layer.
+# Empty since stage 6 step 5c: ILM_ARM, the one entry, is laid. It was open at U18.25 because at the e-fuse U45 it shared the
+# one 0.73 mm F.Cu lane north of R169 with U45.6 ~{EFUSE_FLT} (planned together the two did not close: review C-4, planner
+# run d3). R169 now stands 0.35 mm further west (tiles.R169_SHIFT, a late move; coordinator's ruling of 2026-11-28 22:04Z):
+# ~{EFUSE_FLT} leaves pin 6 by a via between R169's pad 1 and the ARM_RAIL track, ILM_ARM takes the lane. ILM_ARM's 5-via
+# way of step 5a through the VBUSP L5 leg never was a way (it cuts the leg to 2.3 mm, limit 2.8: review C-2): the line now
+# takes the third via site in the pour's void, and FIRE_DEPLOY1_A goes round the void on F.Cu with 6 vias instead of 5.
 SW_OPEN = {
-    "ILM_ARM": (("U18.25@F.Cu",),
-                "the MCU's pin 25 is not joined to U45.7 / R169.1 (stage 6 steps 5a and 5b). Two things stand in the way. (1) At the "
-                "e-fuse U45 the line can only leave R169.1 / U45.7 through the one F.Cu lane north of R169 (0.73 mm between the "
-                "ARM_RAIL track on y 121.7, 0.8 mm wide, and the pads of R169; two lanes need 1.0 mm, no via fits), and that lane is "
-                "also the only way out of U45.6 ~{EFUSE_FLT}: laid, ILM_ARM walls U45.6 in. Planned together the two do not close "
-                "either (stage 6 review C-4; planner run d3 of step 5b). The coordinator's ruling of 2026-11-28 22:04Z allows moving "
-                "R169: 0.35 mm west gives both a way out on the planner's maps (not built). (2) From there to the MCU it has NO way "
-                "within the 6 vias that passes the L5 leg gate: the 5-via way printed in step 5a runs two vias through the VBUSP L5 "
-                "leg and cuts it to 2.3 mm (limit 2.8; review C-2), with those vias barred it needs 9 vias; the void in the VBUSP "
-                "pour at (130.5..133.1, 128) holds three vias at the plane web, and the three FIRE lines take them"),
 }
