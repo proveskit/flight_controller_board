@@ -26,6 +26,6 @@ grep -E "^FAIL|^    named|^    WALLED-EARLIER|^escape check" $L/hubcore_escape.l
 # the FIRE lines out of inductor courtyards and away from switch-node copper (fire_keepout_check.py, buses.FIRE_KEEP_NAMED)
 "$SPY" $T/fire_keepout_check.py $L/hubcore_escape_board.json ${3:+"$3"} > $L/hubcore_fire_keepout.log 2>&1 || rc=1
 grep -E "^FAIL|^    earlier copper|^via keep-clear check" $L/hubcore_via_keepout.log || { echo "FAIL via keep-clear check: via_keepout_check.py printed no result (see $L/hubcore_via_keepout.log)"; rc=1; }
-grep -E "^FAIL|^    named|^FIRE keep-out check" $L/hubcore_fire_keepout.log || { echo "FAIL FIRE keep-out check: fire_keepout_check.py printed no result (see $L/hubcore_fire_keepout.log)"; rc=1; }
+grep -E "^FAIL|^    named|^    plane|^FIRE keep-out check" $L/hubcore_fire_keepout.log || { echo "FAIL FIRE keep-out check: fire_keepout_check.py printed no result (see $L/hubcore_fire_keepout.log)"; rc=1; }
 rm -f $L/hubcore_escape_board.json
 exit $rc
