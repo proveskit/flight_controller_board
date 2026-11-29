@@ -356,6 +356,7 @@ FIXED = {"J40", "J41", "J42", "J43", "J1", "J2", "J6", "J9", "J11", "J13", "J21"
 # PD11 (U18.58, ADC4_IN15); with the net read as it is the placer finds no room for the watchdog tile (run s7r, build setB).
 PLACED_AS = {
     "ILM_F5": ("/Power Systems/Load Switches/ILM_F5", {("U18", "58"): "unconnected-(U18-PD11-Pad58)"}, (("U50", "4"),)),
+    "ILM_ARM": ("ILM_ARM", {}, (("U18", "25"),)),      # ILM_ARM stays local (tools/ilm_arm_local.py): PA2 came off the net
 }
 # Test points that leave their strip for the pin they probe: ref -> (part, (x, y) of the pad in that part's frame at
 # rotation 0). route_recipes.py --late moves them, with the late copper: the power, pack, output and feed stages are

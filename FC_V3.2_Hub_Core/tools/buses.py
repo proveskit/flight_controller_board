@@ -381,7 +381,7 @@ SW_NOISY_MAX = 5.0
 # no more than FIRE_PLANE_VOID mm2 of it is open there (0: any antipad, slot or void counts).
 # The enables of run s6z are held to the same rule (coordinator's note of 2026-11-29 02:33Z: no new run under an inductor or by a switch node
 # without a solid plane between); their plan keeps them out of every inductor's courtyard on all layers, so none needs a named entry.
-FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "ILM_PAY3V3", "ILM_F5")
+FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "FACE1_ENABLE", "ILM_PAY3V3", "ILM_F5", "INH_EN1", "INH_EN2")
 FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
@@ -393,19 +393,21 @@ _FIRE_L4 = ("FIRE_DEPLOY1_A's F.Cu way past buck inductor L4 and its via there, 
 _FIRE_L4_UNDER = ("under buck inductor L4 with no solid ground plane between (one solid plane within FIRE_PLANE_MARGIN of the run is enough, coordinator ruling "
                   "2026-11-29 02:33Z; FIRE_DEPLOY2_B's B.Cu run there has both and needs no entry): %s; held until the FIRE re-plan, ruling 01:17Z")
 FIRE_KEEP_NAMED = {
-    ("FIRE_DEPLOY1_A", "courtyard", "L4", "F.Cu"): dict(length=3.54, vias=1, stage="sw", why=_FIRE_L4),
-    ("FIRE_DEPLOY1_A", "switch node", "3v3SW"): dict(length=4.41, vias=1, gap=0.25, stage="sw", why=_FIRE_L4),
-    ("FIRE_DEPLOY1_A", "courtyard", "L4", "L3_SIG"): dict(length=4.73, vias=0, stage="sw", why="FIRE_DEPLOY1_A's L3 run " + _FIRE_L4_UNDER % "L2, the one plane between, "
-                                                          "is open at the run's own via (antipad at (118.95, 129.60)) and 0.80 mm from it at an F1_SCL via"),
     ("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=7.74, vias=0, stage="sw", why="FIRE_DEPLOY1_B's B.Cu run " + _FIRE_L4_UNDER % "L2 and L4 are both open 0.50 mm "
                                                         "from it, at the antipads of two +3V3 vias on the courtyard's north edge"),
-    ("ILM_ARM", "courtyard", "L4", "B.Cu"): dict(length=7.74, vias=0, stage="sw", why="ILM_ARM's B.Cu run " + _FIRE_L4_UNDER % "L2 and L4 are both open 0.25 mm from it, at the "
-                                                 "antipad of the FIRE_DEPLOY1_A via at (118.95, 129.60)"),
 }
+# ILM_ARM left the group on 2026-11-29: it stays local (U45.7 to R169.1, the tile's own 1.15 mm link) and no longer goes to the MCU (owner's
+# decision relayed 07:07Z, tools/ilm_arm_local.py). FIRE_DEPLOY1_A was planned again on the board without ILM_ARM's run (run s7r, plan
+# routing/stage6/sw/plans/s7r_f13.json): out of every inductor's courtyard, 6 vias, 0.45 mm or more from the other FIRE lines outside the MCU's escape area.
 SW = {
-    "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")),
+    "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B")),
     "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)
-    "ENABLES": dict(nets=("FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE")),      # run s6z: the enables that close whole within the via bounds
+    # run s6z: the enables that close whole within the via bounds; run s7r: FACE1_ENABLE, through the via site in the VBUSP pour's void at
+    # (130.55, 128.35) that ILM_ARM's run to the MCU held
+    "ENABLES": dict(nets=("FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "FACE1_ENABLE")),
+    # run s7r: the links of the inhibit drives that close beside their parts (Q7 / Q8 / R134; Q42 / Q43 / Q10 / R135); the long links to the
+    # inhibit connectors J8.2 and J29.2 have no way within 8 vias yet (SW_OPEN)
+    "INH": dict(nets=("INH_EN1", "INH_EN2")),
     # runs s7a / s7r: the current-monitor lines that close whole within SW_VIAS. ILM_PAY3V3 with BATT_SDA's via moved and R168 moved 0.1 mm
     # (tiles.R168_IN); ILM_F5 from the MCU's PD11 (pin set B, tools/ilm_f5_pd11.py: FIRMWARE reads face 5's current on ADC4 channel 15).
     # ILM_F2 closes within 6 vias only through the via spot kept for FACE2_ENABLE east of the B.Cu pour (133.4, 182.4) and walls R186.2: not laid.
@@ -427,4 +429,7 @@ SW_LOAD_QUIET = ("ILM", "SCL")
 # way of step 5a through the VBUSP L5 leg never was a way (it cuts the leg to 2.3 mm, limit 2.8: review C-2): the line now
 # takes the third via site in the pour's void, and FIRE_DEPLOY1_A goes round the void on F.Cu with 6 vias instead of 5.
 SW_OPEN = {
+    "INH_EN1": (("J8.2@F.Cu", "Q9.1@F.Cu"), "run s7r: the link from R134.1 to the inhibit connector J8.2 has no way within 8 vias on this copper (the crossing west of the MCU); "
+                                             "the link Q9.1 to Q8.1 closes (46 mm on F.Cu) but walls the SOL_G pads R139.2 / R140.1 / Q4.4 / D16.2 (escape gate, build b3): not laid"),
+    "INH_EN2": (("J29.2@F.Cu",), "run s7r: the link from R135.1 to the inhibit connector J29.2 has no way within 8 vias on this copper (the crossing west of the MCU)"),
 }
