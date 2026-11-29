@@ -8,9 +8,12 @@ named plan:* refill, so they do not count) and 0.6 mm inside the edge. The clust
 the cluster the open region is followed, through its own vias and through-hole pads to the other layers. A new 0.6 mm
 via fits where it is 0.5 mm from foreign copper on all three layers and 0.8 mm inside the edge. Inside the mcu_escape
 rule area the numbers are 0.15 mm track / 0.15 clearance / 0.5 mm via.
-Walled in = the reached region holds no via spot of at least MIN_SPOT mm2 in one piece AND does not touch another
-island of the same net (a way to it without a via): the pad's open connection can no longer be routed without moving
-copper. A long open corridor with no via spot is walled in, however long: the window grows (6, 12, 24 mm) while the region runs out of it (stage 6 review B, F5: the old rule passed any cluster
+Walled in = the reached region holds no via spot of at least MIN_SPOT mm2 in one piece AND has no way out by another
+island of the same net. Islands that reach each other without a via form a group; a group has a way out when one of
+its islands holds a via spot, or when it is the whole net (every island joined on the reached copper layers). Pads that
+reach only each other inside a closed pocket are walled in together (stage 6 review C2-2: Q41.4 and R136.1 of INH_EN3
+shared a closed 7.4 mm2 pocket with a 0.027 mm2 via spot and passed, because each counted the other as its way out).
+The pad's open connection can then no longer be routed without moving copper. A long open corridor with no via spot is walled in, however long: the window grows (6, 12, 24 mm) while the region runs out of it (stage 6 review B, F5: the old rule passed any cluster
 whose region got 4 mm away, and counted a via spot of any size; ~{EFUSE_FLT} at U40.6 stood in a 12.8 mm2 corridor
 with no via spot and passed). GND is checked too, for its islands that hold a pad and no pour (the open card-edge
 ground fingers). A via spot also keeps buses.VIA_CLEAR (land to pad) from a card-edge finger of another net (F8).
@@ -200,13 +203,30 @@ def main():
                     vs = vs.difference(unary_union([pad_geom(o, l) for l in o["poly"]]).buffer(vr - (0.15 if inm else 0.2)))
                     vs = unary_union([g for g in parts(vs) if g.covers(Point(o["x"] + dx, o["y"] + dy))] or [Polygon()])
                 spot = max((g.area for g in parts(vs)), default=0.0)
-                island = any(not got[l].is_empty and any(not o[l].is_empty and got[l].intersects(o[l]) for oi, o in enumerate(owns) if oi != ci) for l in RL)
-                if spot >= MIN_SPOT or island or tot.is_empty or tot.distance(win.exterior) > 1e-3:
-                    break      # a way out, or a region that ends inside the window
+                reach = {oi for oi, o in enumerate(owns) if oi != ci and any(not got[l].is_empty and not o[l].is_empty and got[l].intersects(o[l]) for l in RL)}
+                if spot >= MIN_SPOT or tot.is_empty or tot.distance(win.exterior) > 1e-3:
+                    break      # a via spot, or a region that ends inside the window (another island alone is no way out: the group decides below)
             ext = 0.0 if tot.is_empty else max((allown.distance(Point(q)) for g in parts(tot) for q in g.exterior.coords[::3]), default=0.0)
             res.append(dict(net=net.split("/")[-1], pads=sorted(o["ref"] + "." + o["pin"] for k, o, _ in c if k == "p"),
                             x=round(allown.centroid.x, 2), y=round(allown.centroid.y, 2), reach=round(tot.area - allown.area, 2),
-                            via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), island=island, named=bool(named)))
+                            via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), ci=ci, joins=sorted(reach), named=bool(named)))
+        # the groups of islands that reach each other: a way out for all when one holds a via spot (a GND island with a pour is one), or the group is the whole net
+        mine = [r for r in res if r["net"] == net.split("/")[-1] and "island" not in r]
+        par = list(range(len(cs)))
+
+        def find(a):
+            while par[a] != a:
+                par[a] = par[par[a]]
+                a = par[a]
+            return a
+        for r in mine:
+            for oi in r["joins"]:
+                par[find(r["ci"])] = find(oi)
+        out = {r["ci"]: r["spot"] >= MIN_SPOT for r in mine}
+        for r in mine:
+            group = [i for i in range(len(cs)) if find(i) == find(r["ci"])]
+            r["island"] = len(group) > 1 and (len(group) == len(cs) or any(out.get(i, True) for i in group if i != r["ci"]))
+            r["reach_pads"] = sorted(o["ref"] + "." + o["pin"] for i in group if i != r["ci"] for k, o, _ in cs[i] if k == "p")[:6]
     if len(sys.argv) > 2:
         json.dump(res, open(sys.argv[2], "w"), indent=0)
     held = sys.argv[3].split() if len(sys.argv) > 3 and "?" not in sys.argv[3] else None      # None: stages not known, every entry is expected
@@ -228,9 +248,9 @@ def main():
     for k, name in stale:
         print("FAIL escape: the %s entry %s is not needed (its pad has a via spot of %g mm2 or a way to another island, or is whole)" % (name, k, MIN_SPOT))
     for r in bad:
-        print("FAIL escape: %s [%s] at (%.2f, %.2f) is walled in: %s, no way to another island of the net, reach %.2f mm2 to %.2f mm away%s%s"
+        print("FAIL escape: %s [%s] at (%.2f, %.2f) is walled in: %s, %s, reach %.2f mm2 to %.2f mm away%s%s"
               % (", ".join(r["pads"][:4]), r["net"], r["x"], r["y"], ("the named via spot (maze_route.N_SPOT) is not free: " if r["named"] else "") + ("no via spot in reach" if r["spot"] == 0 else "largest via spot %.4f mm2 (under %g)" % (r["spot"], MIN_SPOT)),
-                 r["reach"], r["ext"], " (mcu area)" if r["mcu"] else "", "" if r["bound"] is None else ": worse than the bound %g of its entry" % r["bound"]))
+                 "it reaches only %s, walled in with it" % ", ".join(r["reach_pads"]) if r["reach_pads"] else "no way to another island of the net", r["reach"], r["ext"], " (mcu area)" if r["mcu"] else "", "" if r["bound"] is None else ": worse than the bound %g of its entry" % r["bound"]))
     near = []
     for p in d["pads"]:
         keep = N_PAD_KEEP.get(p["ref"] + "." + p["pin"])

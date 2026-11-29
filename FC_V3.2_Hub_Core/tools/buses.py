@@ -303,9 +303,17 @@ ESCAPE_NAMED = {
 # wall, what walls it and what would free it). The escape gate prints each as a WALLED-EARLIER line, does not fail the
 # build for it, and fails when the pad's via spot falls under the bound, when any pad not listed here is walled in, or
 # when a listed pad is no longer walled on a board that holds its stage (the list stays true).
+# Islands of a net that reach only each other are walled in together and each is listed (review C2-2).
 # (Q11.1, INH_EN3, stood here until the PACK- taps at Q11.2 were laid again round a named via spot north-west of the
 # gate: maze_route.N_SPOT, N_DRAWN, N_PAD_KEEP. It passes the escape gate as an ordinary pad.)
+_Q41_POCKET = ("INH_EN3's low-side end: Q41.4 and R136.1 reach only each other in a closed 7.3 mm2 F.Cu pocket (PACK_LS pad west, the PACK- pour and source "
+               "pads south, the PACK- reference chain's root Q3.1 - R136.2 - (147.16, 172.6) east, R131 / C82 and the BM vias north); a via centre fits only "
+               "in a 0.018 mm band between SPI0_SCK on L3 (y 173.35) and the PACK- pour's edge (y 174.468). No place of R136 changes that (late move tried, "
+               "stage 6 step s6y); no via in the FET's pad (coordinator ruling 2026-11-29 00:42Z). Freed by earlier copper: the option list in "
+               "HANDOFF.md (STATE of the s6y run) and routing/stage6/inh/, waiting for the coordinator's call")
 WALLED_EARLIER = {
+    "Q41.4": ("INH_EN3", 0.027, "late", _Q41_POCKET),
+    "R136.1": ("INH_EN3", 0.027, "late", _Q41_POCKET),
 }
 
 # Switch control and fault lines (stage 6 step 5), drawn (recipes_sw.py, laid by route_recipes.py --sw after the I2C

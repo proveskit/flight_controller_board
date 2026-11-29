@@ -21,6 +21,7 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 with its centre outside; a second break of a net listed open; USB as a fast line
   escape        the first I2C lay's BATT_SCL line round face 2's e-fuse block, which walls FACE2_ENABLE in; no python with shapely; a pad with a
                 via spot under 0.05 mm2 without its entry; a stale entry; a bound over the measure; a board without the entries' stages;
+                two pads that reach only each other in a closed pocket with no via spot (review C2-2: Q41.4 and R136.1), a bound over their spot;
                 the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6)
   FIRE keep-out a FIRE track inside another inductor's courtyard; the named run past L4 longer than its bound; the runs under L4 on L3 and
                 B.Cu without their entries; the same with L2 and L4 ground made solid under L4 (they pass); an antipad then cut into L2
@@ -486,8 +487,18 @@ def main():
     gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
     os.makedirs(os.path.join(work, "esc"), exist_ok=True)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: the routed board has no walled pad, listed or not",
-         rc == 0 and " 0 walled in and not listed, 0 walled in by earlier copper and listed" in out and "WALLED-EARLIER:" not in out, out + err)
+    case("escape: the routed board has no walled pad but the two listed ones of INH_EN3's pocket at Q41",
+         rc == 0 and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 2, out + err)
+    # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot; each passed as the other's way out
+    pocket = ['    "%s": ("INH_EN3", 0.027, "late", _Q41_POCKET),\n' % k for k in ("Q41.4", "R136.1")]
+    d = tools(work, "esc_pocket", [("buses.py", x, "") for x in pocket])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    case("escape: two pads that reach only each other in a closed pocket with no via spot fail without their entries",
+         rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "it reaches only R136.1, walled in with it" in out and "FAIL escape: R136.1 [INH_EN3]" in out
+         and "it reaches only Q41.4, walled in with it" in out and " 2 walled in and not listed" in out, out + err)
+    d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.027", "0.028"))])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "worse than the bound 0.028 of its entry" in out, out + err)
     wp = walled_pad(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "walled.kicad_pcb"))
     rc, out, err = run(gate + [wp, os.path.join(work, "esc")])
     case("escape: a line that walls FACE2_ENABLE in fails", rc == 1 and "FAIL escape: R176.1, U40.2 [FACE2_ENABLE]" in out, out + err)
@@ -524,7 +535,7 @@ def main():
     case("escape: the same board said to hold every stage fails for each entry that is not needed",
          rc == 1 and all("entry %s is not needed" % k in out for k in ("J42.5", "J42.6", "('finger', 'GND', 102.3, 146.3)")), out + err)
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "?"])
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 9, out + err)
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 11, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
