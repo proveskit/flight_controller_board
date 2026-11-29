@@ -29,7 +29,12 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 B.Cu without their entries (three fail, FIRE_DEPLOY2_B's passes beyond planes solid near it); the same with L2 and L4
                 ground made solid under L4 (they pass); entries that a solid plane makes needless; one solid plane is enough
                 (ruling 02:33Z): an antipad cut under FIRE_DEPLOY2_B's B.Cu run into L2 alone or L4 alone passes, into both fails,
-                into both 2.5 mm from the run passes; under the L3 run, with L2 the one plane between, a cut into L2 fails and into L4 passes
+                into both 2.5 mm from the run passes; under the L3 run, with L2 the one plane between, a cut into L2 fails and into L4 passes;
+                the keep zone 0.25 mm round a courtyard (review F, F1): FIRE_DEPLOY1_A's run 5 um outside L4's line is a named run, fails
+                without its entry, fails 0.1 mm closer, and 0.3 mm further off its entry is not needed; an antipad outside the courtyard
+                line beside the passing run fails it (review E, E1)
+  fault chain   ~{EFUSE_FLT} (group FAULT, review F, F5): listed with its links and its ten named open pads; a 9-via link fails, with a
+                waiver too; an 8-via link fails without a waiver and is held by one
   via keep-clear  a via between the pads of TH1, 0.23 mm from a pad of the radio module, under its body, 0.2 mm from a finger of another net;
                 an earlier via closer than its named bound
   MAZE_RUST=2   a search counted as different
@@ -252,6 +257,51 @@ def dump_with_antipad(dump, out, layers, x, y):
         assert len(hit) == 1, "%s: %d fill polygons hold (%.2f, %.2f)" % (l, len(hit), x, y)
         hit[0][1].append(hole)
     json.dump(d, open(out, "w"))
+    return out
+
+
+def dump_with_run_moved(dump, out, net, layer, y, dy):
+    """The board dump with the named net's tracks on the layer that lie along the line y (mm) moved by dy. The gate reads copper, not
+    connections, so the ends of the moved run are left where they come to lie."""
+    import json
+    d = json.load(open(dump))
+    ts = [t for t in d["tracks"] if t["net"].split("/")[-1] == net and t["layer"] == layer and t["y1"] == y and t["y2"] == y]
+    assert ts, "%s has no %s track along y %g" % (net, layer, y)
+    for t in ts:
+        t["y1"] += dy
+        t["y2"] += dy
+    json.dump(d, open(out, "w"))
+    return out
+
+
+def chain_link(board, out, net, a, e, n):
+    """The board with a new link of the named net (short name) from pad a to pad e (ref.pin, both on F.Cu) that holds n vias (3 or more): n + 1
+    0.2 mm pieces on the straight line between the pads with a via at each joint. The pieces change between F.Cu and B.Cu; for an odd n the last
+    three vias go F.Cu, L3, B.Cu, F.Cu, so the link ends on the pad's layer. The link crosses what it crosses: bus_report.py reads one net."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    pad = {"%s.%s" % (f.GetReference(), p.GetNumber()): p for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] == net}
+    (ax, ay), (ex, ey) = ((pad[k].GetPosition().x, pad[k].GetPosition().y) for k in (a, e))
+    layers = [pcbnew.F_Cu, pcbnew.B_Cu] * ((n - 3 * (n % 2)) // 2) + ([pcbnew.F_Cu, pcbnew.In2_Cu, pcbnew.B_Cu] if n % 2 else []) + [pcbnew.F_Cu]
+    assert len(layers) == n + 1
+    at = lambda k: pcbnew.VECTOR2I(int(ax + (ex - ax) * k / (n + 1)), int(ay + (ey - ay) * k / (n + 1)))
+    for k, l in enumerate(layers):
+        t = pcbnew.PCB_TRACK(b)
+        t.SetStart(at(k))
+        t.SetEnd(at(k + 1))
+        t.SetWidth(pcbnew.FromMM(0.2))
+        t.SetLayer(l)
+        t.SetNet(pad[a].GetNet())
+        b.Add(t)
+        if k:
+            v = pcbnew.PCB_VIA(b)
+            v.SetPosition(at(k))
+            v.SetWidth(pcbnew.F_Cu, pcbnew.FromMM(0.45))
+            v.SetDrill(pcbnew.FromMM(0.2))
+            v.SetLayerPair(pcbnew.F_Cu, pcbnew.B_Cu)
+            v.SetNet(pad[a].GetNet())
+            b.Add(v)
+    b.Save(out)
     return out
 
 
@@ -697,8 +747,9 @@ def main():
     case("escape: the same board said to hold every stage fails for each entry that is not needed",
          rc == 1 and all("entry %s is not needed" % k in out for k in ("J42.5", "J42.6", "('finger', 'GND', 102.3, 146.3)")), out + err)
     rc, out, err = run(gate + [pb, os.path.join(work, "esc"), "?"])
-    # 8 since run s7r (12 before): the three FIRE_KEEP_NAMED entries of FIRE_DEPLOY1_A and ILM_ARM's are gone with their runs
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 8, out + err)
+    # 8 since run s7r (12 before): the three FIRE_KEEP_NAMED entries of FIRE_DEPLOY1_A and ILM_ARM's are gone with their runs; 9 with the
+    # entry of FIRE_DEPLOY1_A's run in L4's keep zone (review F, F1)
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 9, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
@@ -714,47 +765,65 @@ def main():
     # the FIRE lines' keep-out (review C2-3): the routed board passes with the one named run past L4; another FIRE track in an inductor's courtyard fails
     fk = "fire_keepout_check.py"
     rc, out, err = run([spy, os.path.join(sound, fk), dump])
-    # run s7r: ILM_ARM no longer goes to the MCU and FIRE_DEPLOY1_A was planned again out of L4's courtyard, so one named run is left (FIRE_DEPLOY1_B on B.Cu)
-    case("FIRE keep-out: the routed board passes with its one named run under L4; FIRE_DEPLOY2_B's B.Cu run passes beyond planes solid near it",
-         rc == 0 and "1 named runs, 0 failures" in out and out.count("NOT SOLID, 3 voids, 2.3003 mm2 open") == 2
-         and "FIRE_DEPLOY2_B 0.97 mm on B.Cu: passes, beyond L2_GND and L4_GND, solid within 1 mm of the run" in out, out + err)
+    # run s7r: ILM_ARM no longer goes to the MCU and FIRE_DEPLOY1_A was planned again out of L4's courtyard: FIRE_DEPLOY1_B's B.Cu run is named, and
+    # so is FIRE_DEPLOY1_A's, 5 um outside the courtyard line in the keep zone (review F, F1). The voids are measured 1.25 mm round the courtyard
+    # (review E, E1): the third +3V3 antipad north of the line is part of the measure
+    case("FIRE keep-out: the routed board passes with its two named runs at L4 (FIRE_DEPLOY1_A's 5 um outside the courtyard line); FIRE_DEPLOY2_B's B.Cu run passes beyond planes solid near it",
+         rc == 0 and "2 named runs, 0 failures" in out and out.count("NOT SOLID, 3 voids, 3.3538 mm2 open") == 2
+         and "named: FIRE_DEPLOY1_A: 8.18 mm of track and 0 vias inside the courtyard of inductor L4 on B.Cu or within 0.25 mm of it, 0.005 mm outside the courtyard line at the least "
+             "(bounds 8.19 mm, 0 vias, 0.005 mm outside the courtyard line)" in out
+         and "FIRE_DEPLOY2_B 3.70 mm on B.Cu, reaching inside it: passes, beyond L2_GND and L4_GND, solid within 1 mm of the run" in out, out + err)
+    moved = os.path.join(work, "firemoved.json")
+    rc, out, err = run([spy, os.path.join(sound, fk), dump_with_run_moved(dump, moved, "FIRE_DEPLOY1_A", "B.Cu", 132.0, -0.1)])
+    case("FIRE keep-out: FIRE_DEPLOY1_A's run beside L4 moved 0.1 mm closer (0.095 mm inside the courtyard line) fails its entry's bound",
+         rc == 1 and "FAIL FIRE keep-out FIRE_DEPLOY1_A:" in out and "reaching inside it: worse than its entry's bound (length over 8.19 mm, closer to the courtyard line than 0.005 mm)" in out and ", 1 failures" in out, out + err)
+    rc, out, err = run([spy, os.path.join(sound, fk), dump_with_run_moved(dump, moved, "FIRE_DEPLOY1_A", "B.Cu", 132.0, -0.002)])
+    case("FIRE keep-out: the same run 2 um closer fails too (3 um outside the line, bound 5 um)",
+         rc == 1 and "0.003 mm outside the courtyard line at the least: worse than its entry's bound (closer to the courtyard line than 0.005 mm)" in out, out + err)
+    rc, out, err = run([spy, os.path.join(sound, fk), dump_with_run_moved(dump, moved, "FIRE_DEPLOY1_A", "B.Cu", 132.0, 0.3)])
+    case("FIRE keep-out: the same run 0.3 mm further off (0.305 mm outside the line, out of the keep zone) is no run: its entry fails as not needed",
+         rc == 1 and "the buses.FIRE_KEEP_NAMED entry ('FIRE_DEPLOY1_A', 'courtyard', 'L4', 'B.Cu') is not needed" in out and ", 1 failures" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), dump_with_fire_track(dump, os.path.join(work, "firefault.json"), "FIRE_DEPLOY1_B", "L1")])
     case("FIRE keep-out: a FIRE track inside the courtyard of another inductor fails",
          rc == 1 and "FAIL FIRE keep-out FIRE_DEPLOY1_B: 1.00 mm of track and 0 vias inside the courtyard of inductor L1 on F.Cu" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), dump_with_fire_track(dump, os.path.join(work, "firefault.json"), "FIRE_DEPLOY1_A", "L4")])
-    case("FIRE keep-out: FIRE_DEPLOY1_A back on F.Cu inside L4's courtyard fails (it has no entry any more)",
+    case("FIRE keep-out: FIRE_DEPLOY1_A back on F.Cu inside L4's courtyard fails (it has no entry on that layer)",
          rc == 1 and "FAIL FIRE keep-out FIRE_DEPLOY1_A: 1.00 mm of track and 0 vias inside the courtyard of inductor L4 on F.Cu" in out, out + err)
-    d = tools(work, "fire_bound", [("buses.py", '("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=7.74,', '("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=6.74,')])
+    d = tools(work, "fire_bound", [("buses.py", '("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=8.24,', '("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=7.24,')])
     rc, out, err = run([spy, os.path.join(d, fk), dump])
-    case("FIRE keep-out: the named run under L4 1 mm longer than its entry's bound fails", rc == 1 and "inside the courtyard of inductor L4 on B.Cu" in out and "worse than its entry's bound (length over 6.74 mm)" in out, out + err)
+    case("FIRE keep-out: the named run under L4 1 mm longer than its entry's bound fails", rc == 1 and "inside the courtyard of inductor L4 on B.Cu" in out and "worse than its entry's bound (length over 7.24 mm)" in out, out + err)
     # the plane check (coordinator rulings 2026-11-29 01:17Z, 02:33Z): a run on L3 / B.Cu under an inductor passes only beyond one ground plane the gate has measured as solid near the run
-    under = ("FIRE_DEPLOY1_B", "B.Cu"), ("FIRE_DEPLOY2_B", "B.Cu")
+    under = ("FIRE_DEPLOY1_B", "B.Cu"), ("FIRE_DEPLOY2_B", "B.Cu"), ("FIRE_DEPLOY1_A", "B.Cu")
     fails = lambda out, ks: all(any(x.startswith("FAIL FIRE keep-out %s:" % n) and "inductor L4 on %s " % l in x and "no entry" in x for x in out.splitlines()) == ((n, l) in ks) for n, l in under)
     d = tools(work, "fire_bare", [("buses.py", 'SW = {\n    "FIRE"', 'for _k in [k for k in FIRE_KEEP_NAMED if len(k) == 4 and k[3] != "F.Cu"]:\n    del FIRE_KEEP_NAMED[_k]\nSW = {\n    "FIRE"')])
     rc, out, err = run([spy, os.path.join(d, fk), dump])
-    case("FIRE keep-out: without its entry FIRE_DEPLOY1_B's run under L4 fails (no plane solid near it), FIRE_DEPLOY2_B's does not",
-         rc == 1 and fails(out, under[:1]) and ", 1 failures" in out, out + err)
+    case("FIRE keep-out: without their entries FIRE_DEPLOY1_B's run under L4 and FIRE_DEPLOY1_A's beside it fail (no plane solid near them), FIRE_DEPLOY2_B's does not",
+         rc == 1 and fails(out, (under[0], under[2])) and ", 2 failures" in out, out + err)
     solid = dump_with_plane(dump, os.path.join(work, "firesolid.json"), "L4")
     rc, out, err = run([spy, os.path.join(d, fk), solid])
-    case("FIRE keep-out: with L2 and L4 ground solid under L4 the same two runs pass with no entry",
-         rc == 0 and out.count("SOLID, 0 voids") == 2 and out.count(": passes, beyond ") == 2 and "0 named runs, 0 failures" in out, out + err)
+    case("FIRE keep-out: with L2 and L4 ground solid under L4 the same three runs pass with no entry",
+         rc == 0 and out.count("SOLID, 0 voids") == 2 and out.count(": passes, beyond ") == 3 and "0 named runs, 0 failures" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), solid])
-    case("FIRE keep-out: an entry for a run that a solid plane now covers fails as not needed", rc == 1 and out.count("is not needed (the run is gone, or beyond a solid plane)") == 1, out + err)
+    case("FIRE keep-out: an entry for a run that a solid plane now covers fails as not needed (both)", rc == 1 and out.count("is not needed (the run is gone, or beyond a solid plane)") == 2, out + err)
     # one solid plane between is enough (ruling 02:33Z), and it is the plane near the run that counts
     cut = os.path.join(work, "firecut.json")
     bx, by = run_middle(dump, "FIRE_DEPLOY2_B", "B.Cu", "L4")
     for layers, want in ((("L2_GND",), "beyond L4_GND, solid"), (("L4_GND",), "beyond L2_GND, solid")):
         rc, out, err = run([spy, os.path.join(sound, fk), dump_with_antipad(dump, cut, layers, bx, by)])
         case("FIRE keep-out: an antipad cut into %s alone under FIRE_DEPLOY2_B's B.Cu run passes (the other plane is solid there)" % layers[0],
-             rc == 0 and "FIRE_DEPLOY2_B 0.97 mm on B.Cu: passes, " + want in out and "4 voids" in out and "1 named runs, 0 failures" in out, out + err)
+             rc == 0 and "FIRE_DEPLOY2_B 3.70 mm on B.Cu, reaching inside it: passes, " + want in out and "4 voids" in out and "2 named runs, 0 failures" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), dump_with_antipad(dump, cut, ("L2_GND", "L4_GND"), bx, by)])
     case("FIRE keep-out: the antipad cut into L2 and L4 under the passing run fails it",
          rc == 1 and fails(out, under[1:2]) and "no solid plane between it and F.Cu: L2_GND open by" in out and ", 1 failures" in out, out + err)
-    xs, ys = zip(*next(f["court"] for f in json.load(open(dump))["fps"] if f["ref"] == "L4")[0][0])
-    far = max(((x, y) for x in (min(xs) + 0.6, max(xs) - 0.6) for y in (min(ys) + 0.6, max(ys) - 0.6)), key=lambda p: (p[0] - bx) ** 2 + (p[1] - by) ** 2)
-    rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(dump, cut, "L4", cut=("L2_GND", "L4_GND"), at=far)])
-    case("FIRE keep-out: planes solid but for an antipad in L2 and L4 in the courtyard's far corner: no run near it fails",
-         rc == 0 and out.count("NOT SOLID, 1 voids, 0.78") == 2 and out.count(": passes, beyond ") == 2, out + err)
+    # review E, E1: the voids are not cut off at the courtyard line. A 1.0 mm antipad wholly outside L4's courtyard (its edge 0.235 mm north
+    # of the line) and within 1 mm of FIRE_DEPLOY2_B's run was no void to the gate
+    rc, out, err = run([spy, os.path.join(sound, fk), dump_with_antipad(dump, cut, ("L2_GND", "L4_GND"), 120.5, 124.0)])
+    case("FIRE keep-out: an antipad in L2 and L4 outside the courtyard line, beside the passing run, fails the run",
+         rc == 1 and fails(out, under[1:2]) and "no solid plane between it and F.Cu: L2_GND open by" in out and ", 1 failures" in out, out + err)
+    # the courtyard's middle: 1.9 mm from FIRE_DEPLOY1_B's run north of it, 3.1 mm from FIRE_DEPLOY1_A's south of it (its far corners are near that run)
+    rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(dump, cut, "L4", cut=("L2_GND", "L4_GND"))])
+    case("FIRE keep-out: planes solid but for an antipad in L2 and L4 in the courtyard's middle: no run near it fails",
+         rc == 0 and out.count("NOT SOLID, 1 voids, 0.78") == 2 and out.count(": passes, beyond ") == 3, out + err)
     # no FIRE line runs on L3 under L4 any more: the L3 cases are tested on a 1 mm L3 run of FIRE_DEPLOY1_A put through the middle of L4's courtyard
     l3 = dump_with_fire_track(dump, os.path.join(work, "firel3.json"), "FIRE_DEPLOY1_A", "L4", layer="L3_SIG")
     rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(l3, cut, "L4", cut=("L2_GND",))])
@@ -762,7 +831,7 @@ def main():
          rc == 1 and any(x.startswith("FAIL FIRE keep-out FIRE_DEPLOY1_A:") and "inductor L4 on L3_SIG " in x for x in out.splitlines()), out + err)
     rc, out, err = run([spy, os.path.join(d, fk), dump_with_plane(l3, cut, "L4", cut=("L4_GND",))])
     case("FIRE keep-out: the same antipad cut into L4 alone passes the L3 run (L4 is not between) and the B.Cu runs (L2 is solid)",
-         rc == 0 and out.count(": passes, beyond ") == 3, out + err)
+         rc == 0 and out.count(": passes, beyond ") == 4, out + err)
     d = tools(work, "via_earlier", [("buses.py", '    ("finger", "GND", 102.3, 146.3): (0.21, ', '    ("finger", "GND", 102.3, 146.3): (0.22, ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), rb, os.path.join(work, "esc")])
     case("via keep-clear: an earlier via closer than its entry's bound fails", rc == 1 and "closer than its entry's bound 0.22" in out, out + err)
@@ -836,6 +905,28 @@ def main():
         d = tools(work, "sw_waiver_%d" % len(RESULTS), edits)
         rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
         case("sw: " + name, rc == 1 and want in out, out + err)
+    # review F, F5: the fault chain ~{EFUSE_FLT} is a net of group FAULT, so its via rule is gated per link of the chain. The fault boards join
+    # two of its loose pads (U43.6, U48.6, 43 mm apart: a joint every 4 mm) by a link of 9 and of 8 vias
+    rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("fault chain: listed in group FAULT with 2 vias at most on a link and its ten named open pads, not failed",
+         rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "2 vias at most on a link of the chain (U42.6 to U47.6;" in out
+         and "(11 pieces; named open: R186.2@F.Cu, U18.84@F.Cu, U38.6@F.Cu," in out, out + err)
+    flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U43.6 to U48.6), over the " % n
+    w8 = [("buses.py", '    ' + w0, '    "~{EFUSE_FLT}": (8, 8, "test"),\n    ' + w0)]
+    f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 9)
+    f8 = chain_link(rb, copy_board(routed, os.path.join(work, "flt8.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 8)
+    rc, out, err = run([py, os.path.join(sound, br), f9, "--check"])
+    case("fault chain: a link of 9 vias fails", rc == 1 and "FAIL " + flt(9) + "6 it may" in out, out + err)
+    rc, out, err = run([py, os.path.join(sound, br), f8, "--check"])
+    case("fault chain: a link of 8 vias fails without a named entry", rc == 1 and "FAIL " + flt(8) + "6 it may" in out, out + err)
+    d = tools(work, "flt_waiver", w8)
+    rc, out, err = run([py, os.path.join(d, br), f9, "--check"])
+    case("fault chain: a link of 9 vias fails with a named entry of 8 too", rc == 1 and "FAIL " + flt(9) + "8 it may by its SW_VIA_WAIVER entry" in out, out + err)
+    rc, out, err = run([py, os.path.join(d, br), f8, "--check"])
+    case("fault chain: a link of 8 vias is held by a named entry of 8 (the board still fails: the two pads are no longer loose)",
+         rc == 1 and "via waiver ~{EFUSE_FLT}: 8 vias (bound 8" in out and "holds 8 vias" not in out and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("fault chain: a named entry for the chain as laid (2 vias) fails as not needed", rc == 1 and "~{EFUSE_FLT} holds 2 vias at most: its SW_VIA_WAIVER entry is not needed" in out, out + err)
     d = tools(work, "sw_load", [("buses.py", 'SW_LOAD_QUIET = ("ILM", "SCL")', 'SW_LOAD_QUIET = ("ILM", "SCL", "F4_SDA")')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a load-switching enable beside a quiet line for more than 5 mm fails (FACE4_ENABLE beside F4_SDA, named quiet for the test)", rc == 1 and "FACE4_ENABLE (a load-switching enable) runs beside F4_SDA" in out, out + err)

@@ -5,7 +5,8 @@ still joins U45 pin 7 (ILM) and its set resistor R169, which sets the ARM curren
 FIRMWARE-VISIBLE CHANGE: ILM_ARM was read on PA2 / ADC1_IN7; there is no ARM current readout at the MCU any more, and
 PA2 is free.
 The script takes the global label and its wire off PA2 on the MCU sheet, sets the no-connect flag there, renames the pin
-in that sheet's pin list, and writes the readout table and a dated note on the load switch sheet. No other net, no
+in that sheet's pin list, and writes the readout table and two dated notes on the load switch sheet: the change, and
+what firmware does with PA2, which keeps its escape stub and via on the board (review F, F11). No other net, no
 footprint and no value changes. Idempotent.
 Usage: ilm_arm_local.py <board_dir>"""
 import sys
@@ -24,6 +25,12 @@ NOTE = ("ILM_ARM stays local: U45 pin 7 and R169 only.\n"
         "from the system power monitor.\n"
         "(owner's decision, relayed 2026-11-29 07:07Z)")
 NOTE_AT = (40.64, 284.48)
+STUB = ("PA2 (U18 pin 25) keeps a short escape stub and a\n"
+        "via on the board, joined to nothing.\n"
+        "FIRMWARE leaves PA2 analog (its reset state) or\n"
+        "drives it low; never a floating digital input.\n"
+        "(review F, F11, 2026-11-29)")
+STUB_AT = (40.64, 309.88)
 
 
 def at(node):
@@ -65,5 +72,8 @@ for n in ls.items("text"):
 if not any(unq(n[1]).startswith("ILM_ARM stays local") for n in ls.items("text")):
     ls.append_top(text_note(NOTE, *NOTE_AT))
     done.append("sheet note")
+if not any(unq(n[1]).startswith("PA2 (U18 pin 25) keeps a short escape stub") for n in ls.items("text")):
+    ls.append_top(text_note(STUB, *STUB_AT))
+    done.append("sheet note on PA2's stub")
 ls.commit()
 print("; ".join(done) if done else "already applied")

@@ -385,20 +385,38 @@ FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "FACE0_E
 FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
+# The keep zone of an inductor is its courtyard and FIRE_COURT_MARGIN mm round it (review F, F1: a run 0.005 mm outside the line was no run to the
+# gate). 0.25 mm: the courtyard line of these inductors stands 0.25 to 0.33 mm outside the 7.1 x 6.5 mm body, a drawing clearance and no edge of
+# the field, so the zone ends about as far outside the line as the body stands inside it; it is also the gap of a neighbouring FIRE lane, so a run
+# in the first lane beside a courtyard is counted and one a lane further is not. The plane voids are measured as far as a run in the zone can see
+# (FIRE_PLANE_MARGIN round the zone) and are not cut off at the courtyard line (review E, E1).
+FIRE_COURT_MARGIN = 0.25
 FIRE_PLANE_MARGIN = 1.0      # mm round a run's copper in which a plane must be whole to stand between the run and an inductor: FIRE_SW_GAP, a void being a window on the switch node
 # Runs of reviewed copper that break the rule: (net, "courtyard", inductor, layer) or (net, "switch node", switch-node net) ->
-# the bounds the run may not pass (mm of track and vias inside, least distance in mm), the stage that lays it, the reason.
+# the bounds the run may not pass (mm of track and vias in the keep zone; court: the least distance in mm the run's copper keeps outside the
+# courtyard line, without it the run may reach inside; gap: the least distance to switch-node copper), the stage that lays it, the reason.
 _FIRE_L4 = ("FIRE_DEPLOY1_A's F.Cu way past buck inductor L4 and its via there, 0.250 mm from switch node pad L4.2 (0.028 pF, 14 to 28 mV on the "
             "high-impedance input, computed): to be re-laid at the next FIRE re-plan, review C2 C2-3, coordinator ruling 2026-11-29 00:42Z")
 _FIRE_L4_UNDER = ("under buck inductor L4 with no solid ground plane between (one solid plane within FIRE_PLANE_MARGIN of the run is enough, coordinator ruling "
                   "2026-11-29 02:33Z; FIRE_DEPLOY2_B's B.Cu run there has both and needs no entry): %s; held until the FIRE re-plan, ruling 01:17Z")
 FIRE_KEEP_NAMED = {
-    ("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=7.74, vias=0, stage="sw", why="FIRE_DEPLOY1_B's B.Cu run " + _FIRE_L4_UNDER % "L2 and L4 are both open 0.50 mm "
-                                                        "from it, at the antipads of two +3V3 vias on the courtyard's north edge"),
+    # measured 8.23 mm in the keep zone (7.73 mm of it inside the courtyard line), the planes open by 0.4237 mm2 within 1 mm of the run
+    ("FIRE_DEPLOY1_B", "courtyard", "L4", "B.Cu"): dict(length=8.24, vias=0, stage="sw", why="FIRE_DEPLOY1_B's B.Cu run " + _FIRE_L4_UNDER % "L2 and L4 are both open 0.50 mm "
+                                                        "from it, at the joined antipads of three +3V3 vias at the courtyard's north-west corner"),
+    # review F, F1 (coordinator's instruction of 2026-11-29 08:29Z: a named entry). Measured: 8.18 mm in the keep zone, none of it inside the
+    # courtyard line, copper 0.005 mm outside the line, the planes open by 1.2846 mm2 within 1 mm of the run. It cannot move south: VSOLAR runs
+    # 0.25 mm from it there.
+    ("FIRE_DEPLOY1_A", "courtyard", "L4", "B.Cu"): dict(length=8.19, vias=0, court=0.005, stage="sw", why="FIRE_DEPLOY1_A's B.Cu run at y 132.0 clears L4's courtyard by 5 um "
+                                                        "(courtyard edge y 131.895) with no solid ground plane between: L2 and L4 are both open 0.30 mm from it, at the antipads of two "
+                                                        "F1_SCL vias; re-lay at the next FIRE re-plan"),
 }
 # ILM_ARM left the group on 2026-11-29: it stays local (U45.7 to R169.1, the tile's own 1.15 mm link) and no longer goes to the MCU (owner's
 # decision relayed 07:07Z, tools/ilm_arm_local.py). FIRE_DEPLOY1_A was planned again on the board without ILM_ARM's run (run s7r, plan
-# routing/stage6/sw/plans/s7r_f13.json): out of every inductor's courtyard, 6 vias, 0.45 mm or more from the other FIRE lines outside the MCU's escape area.
+# routing/stage6/sw/plans/s7r_f13.json): 6 vias, 0.45 mm or more from the other FIRE lines outside the MCU's escape area. It is outside every
+# inductor's courtyard line, but only just (review F, F1): its B.Cu run at y 132.0 clears L4's courtyard edge (y 131.895) by 0.005 mm, 8.18 mm of it
+# lie within 0.25 mm of the line, and L2 / L4 have voids within 1 mm of it, so the gate counts it as a run in L4's keep zone (FIRE_KEEP_NAMED). It
+# also runs 9.2 mm beside the VSOLAR trunk at 0.25 mm (review F, F2): 146 mV onto the line when it is Hi-Z for an instant 20 V step of VSOLAR,
+# 7.8 times under the 1.13 V EN threshold (an estimate, by the field solver of the review).
 SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B")),
     "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)
@@ -412,6 +430,10 @@ SW = {
     # (tiles.R168_IN); ILM_F5 from the MCU's PD11 (pin set B, tools/ilm_f5_pd11.py: FIRMWARE reads face 5's current on ADC4 channel 15).
     # ILM_F2 closes within 6 vias only through the via spot kept for FACE2_ENABLE east of the B.Cu pour (133.4, 182.4) and walls R186.2: not laid.
     "ILM": dict(nets=("ILM_PAY3V3", "ILM_F5")),
+    # review F, F5: the e-fuses' shared open-drain fault line, a chain (SW_CHAIN), in a group so that its via rule is held by the gate: at most
+    # SW_VIAS vias on every link of the chain, up to SW_VIAS_MOST only with an entry of SW_VIA_WAIVER (coordinator, 2026-11-29 00:42Z). Its laid
+    # links (U42 / U45 / U46 / U47) hold 2 vias at most; the pads not yet joined are named in SW_OPEN.
+    "FAULT": dict(nets=("~{EFUSE_FLT}",)),
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
 # An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than
@@ -432,4 +454,7 @@ SW_OPEN = {
     "INH_EN1": (("J8.2@F.Cu", "Q9.1@F.Cu"), "run s7r: the link from R134.1 to the inhibit connector J8.2 has no way within 8 vias on this copper (the crossing west of the MCU); "
                                              "the link Q9.1 to Q8.1 closes (46 mm on F.Cu) but walls the SOL_G pads R139.2 / R140.1 / Q4.4 / D16.2 (escape gate, build b3): not laid"),
     "INH_EN2": (("J29.2@F.Cu",), "run s7r: the link from R135.1 to the inhibit connector J29.2 has no way within 8 vias on this copper (the crossing west of the MCU)"),
+    "~{EFUSE_FLT}": (("R186.2@F.Cu", "U18.84@F.Cu", "U38.6@F.Cu", "U39.6@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U43.6@F.Cu", "U44.6@F.Cu", "U48.6@F.Cu", "U49.4@F.Cu"),
+                     "runs s6z / s7r: the links U42.6 / U45.6 / U46.6 / U47.6 are laid (one piece); the MCU's pin, the pull-up R186 and the other eight parts are not joined yet: "
+                     "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
 }

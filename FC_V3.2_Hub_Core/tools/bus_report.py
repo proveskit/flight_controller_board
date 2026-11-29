@@ -138,7 +138,7 @@ def path_vias(n, every=False):
                 grp = {k: (grp[r] if g == old else g) for k, g in grp.items()}
                 if c >= worst[0]:
                     worst = (c, f"{name(ps[r])} to {name(ps[i])}")
-        far = max(((costs[0][i], name(ps[i])) for i in costs[0] if i > 0), default=(0, "none"))
+        far = max(((costs[0][i], name(ps[i])) for i in costs[0] if 0 < i < len(ps)), default=(0, "none"))
         return worst[0], worst[1], f"{far[0]} from {name(ps[0])} to {far[1]}"
     if every:
         name = lambda p: f"{p.GetParentFootprint().GetReference()}.{p.GetNumber()}"

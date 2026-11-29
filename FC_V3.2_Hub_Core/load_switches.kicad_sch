@@ -15283,4 +15283,26 @@
 		)
 		(uuid "6e2ed282-d33f-4514-90e1-71fd66840f75")
 	)
+	(text "U50 AIN5 (pin 4) is unused and floats.\nFIRMWARE keeps it an analog input and out of the\nscan, or drives it low as a GPO; it is never set\nas a digital input (a floating digital input).\n(review F, F10, 2026-11-29)"
+		(exclude_from_sim no)
+		(at 40.64 297.18 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "4afadad1-4d71-4b28-b805-3fece971b7b5")
+	)
+	(text "PA2 (U18 pin 25) keeps a short escape stub and a\nvia on the board, joined to nothing.\nFIRMWARE leaves PA2 analog (its reset state) or\ndrives it low; never a floating digital input.\n(review F, F11, 2026-11-29)"
+		(exclude_from_sim no)
+		(at 40.64 309.88 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left top)
+		)
+		(uuid "5c298aa7-fdd9-49c2-b1f8-5bce95c4f83f")
+	)
 	)

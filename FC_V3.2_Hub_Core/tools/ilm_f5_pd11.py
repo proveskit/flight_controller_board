@@ -7,8 +7,9 @@ Why: U50 stands west of the board's heavy copper and U43 / R167 east of it; the 
 limit (pin study, routing/stage6/pinstudy/), while PD11 stands on R167's side.
 The script takes the label and its wire off U50.4, sets the no-connect flag there, makes ILM_F5's two labels at U43 and
 R167 global (the net now spans two sheets, so its name loses the sheet path, like ILM_HEATER's), draws the global label
-on PD11 in place of its no-connect flag, and writes the readout table and a dated note on the load switch sheet.
-No other net, no footprint and no value changes. Idempotent.
+on PD11 in place of its no-connect flag, adds PD11 / ADC4_IN15 / ILM_F5 to the MCU sheet's pin list (review F, F6),
+and writes the readout table and two dated notes on the load switch sheet: the change, and what firmware does with the
+unused U50 AIN5 (review F, F10). No other net, no footprint and no value changes. Idempotent.
 Usage: ilm_f5_pd11.py <board_dir>"""
 import sys
 
@@ -28,6 +29,14 @@ NOTE = ("ILM_F5 is read by the MCU: PD11 (pin 58), ADC4_IN15\n"
         "FIRMWARE: face 5 current = ADC4 channel 15.\n"
         "(pin set B of the stage 6 pin study, 2026-11-29)")
 NOTE_AT = (40.64, 271.78)
+SPARE = ("U50 AIN5 (pin 4) is unused and floats.\n"
+         "FIRMWARE keeps it an analog input and out of the\n"
+         "scan, or drives it low as a GPO; it is never set\n"
+         "as a digital input (a floating digital input).\n"
+         "(review F, F10, 2026-11-29)")
+SPARE_AT = (40.64, 297.18)
+# the MCU sheet's pin list: three columns of text, one line per pin in the same order (pin, function, net)
+PIN, PIN_BEFORE, FUNCTION = "PD11", "PD12", "ADC4_IN15"
 
 
 def at(node):
@@ -66,6 +75,9 @@ for n in ls.items("text"):
 if not any(unq(n[1]).startswith("ILM_F5 is read by the MCU") for n in ls.items("text")):
     ls.append_top(text_note(NOTE, *NOTE_AT))
     done.append("sheet note")
+if not any(unq(n[1]).startswith("U50 AIN5 (pin 4) is unused") for n in ls.items("text")):
+    ls.append_top(text_note(SPARE, *SPARE_AT))
+    done.append("sheet note on the unused U50 AIN5")
 ls.commit()
 
 mcu = Sheet(f"{B}/RP2350.kicad_sch")
@@ -77,5 +89,18 @@ if not any(unq(n[1]) == NET for n in mcu.items("global_label")):
     mcu.append_top(wire(*PD11, *PD11_LABEL))
     mcu.append_top(label(NET, *PD11_LABEL, 180, kind="global_label", shape="input"))
     done.append("global label on U18.58 (PD11)")
+lines = lambda n: mcu.src(n).split('"')[1].split("\\n")
+pins = [n for n in mcu.items("text") if PIN_BEFORE in lines(n) and "PA0" in lines(n)]
+assert len(pins) == 1, f"the MCU sheet's pin list: {len(pins)} text items list {PIN_BEFORE}"
+if PIN not in lines(pins[0]):
+    k, rows = lines(pins[0]).index(PIN_BEFORE), len(lines(pins[0]))
+    cols = [n for n in mcu.items("text") if n is not pins[0] and at_of(n)[1] == at_of(pins[0])[1] and len(lines(n)) == rows]
+    net = [n for n in cols if lines(n)[k] == "FACE3_ENABLE"]
+    fn = [n for n in cols if n not in net]
+    assert len(net) == 1 and len(fn) == 1, f"the MCU sheet's pin list: {len(cols)} columns beside the pins, {len(net)} with FACE3_ENABLE in the row of {PIN_BEFORE}"
+    for n, new in ((pins[0], PIN), (fn[0], FUNCTION), (net[0], NET)):
+        t, old = mcu.src(n), lines(n)
+        mcu.queue(n.start, n.end, t.replace("\\n".join(old), "\\n".join(old[:k] + [new] + old[k:]), 1))
+    done.append("pin list")
 mcu.commit()
 print("; ".join(done) if done else "already applied")
