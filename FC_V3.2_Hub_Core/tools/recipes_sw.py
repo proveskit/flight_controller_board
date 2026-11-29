@@ -11,6 +11,11 @@ file routing/stage6/fire/plans/door_e3.json), made on the board with R169 moved 
 ENABLES (stage 6 step 5, run s6z) is a plan of its own, made on the board with the three groups before it: FACE0_ENABLE, ENABLE_Heater and
 FACE4_ENABLE (plan file routing/stage6/sw/plans/enables_zA.json; FACE4_ENABLE holds 8 vias, buses.SW_VIA_WAIVER). The lines keep out of
 every inductor's courtyard on all layers and 1 mm from switch-node copper on its layer.
+ILM and ILM2 (runs s7a and s7r) hold two current-monitor lines, planned on the board with ENABLES laid. ILM: ILM_PAY3V3 (U50.5 to R168.1 /
+U44.7; plan file routing/stage6/sw/plans/option_ilm_q2_needs_r168_moved.json), made with BATT_SDA's via moved from (135.85, 173.6) to
+(134.75, 171.45) (recipes_i2c.py: the old via and its F.Cu leg closed the pocket of U50.5) and R168 moved 0.1 mm north (tiles.R168_IN, a
+late move). ILM2: ILM_F5, which pin set B of the pin study took from the ADS7128 to the MCU's PD11 (U18.58 to R167.1 / U43.7;
+tools/ilm_f5_pd11.py; plan file routing/stage6/sw/plans/ilm_s7r_f5.json, made with the via spots of R176.1 / U40.2 and R186.2 held).
 Still to come: the other enables and INH_EN1 to 3, the rest of ~{EFUSE_FLT} and the other ILM current-monitor lines. Generated: every item is a line of a plan
 made on the routed board by a grid search (0.05 mm grid, 45-degree turns only, 0.2 mm lines with 0.2 mm as a hard
 limit, the nets of a group planned together with rip-up, each group on the board with the groups before it), kept
@@ -22,6 +27,8 @@ Inside the mcu_escape area a line is 0.15 mm wide, like the drawn escapes it sta
 inside the MCU's courtyard is 0.5 / 0.2 mm (the only place the rules allow one); every other via is 0.6 / 0.3 mm.
 """
 PLACED = {
+    'R167': (175.93, 122.82, 0.0),
+    'R168': (132.93, 165.25, 0.0),
     'R169': (104.22, 123.15, 180.0),
     'R173': (151.55, 149.51, 270.0),
     'R174': (178.07, 172.6, 180.0),
@@ -45,6 +52,7 @@ PLACED = {
     'U47': (109.5, 117.9, 90.0),
     'U48': (177.0, 163.75, 270.0),
     'U49': (149.5, 149.5, 0.0),
+    'U50': (134.0, 175.0, 180.0),
 }
 FIRE = [
     # FIRE_DEPLOY1_A
@@ -163,4 +171,24 @@ ENABLES = [
     ('via', 'U18.60@U18', (-13.55, -53.05)),
     ('via', 'U18.60@U18', (-20.5, -56.75)),
 ]
-GROUPS = [('fire', FIRE), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES)]
+ILM = [
+    # ILM_PAY3V3
+    ('trk', 'R168.1@U18', [(-27.5, 12.5), (-26.8, 11.8)], 0.2, 'F'),
+    ('trk', 'R168.1@U18', [(-26.8, 11.8), (-26.8, 10.85), (-23.3, 7.35)], 0.2, 'B'),
+    ('trk', 'R168.1@U18', [(-23.3, 7.35), (-23.3, 1.85), (-24.45, 0.7), (-27.7, 0.7), (-28.35, 1.35), (-28.35, 4.0), (-28.05, 4.3), (-28.05, 4.7), (-28.5, 5.15), (-29.25, 5.15), (-29.7, 4.7)], 0.2, 'F'),
+    ('via', 'R168.1@U18', (-26.8, 11.8)),
+    ('via', 'R168.1@U18', (-23.3, 7.35)),
+]
+ILM2 = [
+    # ILM_F5
+    ('trk', 'U18.58@U18', [(7.0, 2.55), (6.85, 2.55), (5.55, 3.85), (3.85, 3.85), (2.35, 2.35), (2.35, -3.0), (3.2, -3.85)], 0.15, 'F'),
+    ('trk', 'U18.58@U18', [(3.2, -3.85), (3.2, -4.15), (4.85, -5.8), (4.85, -8.55)], 0.15, 'B'),
+    ('trk', 'U18.58@U18', [(4.85, -8.55), (4.85, -8.95), (5.7, -9.8), (5.7, -15.05)], 0.2, 'B'),
+    ('trk', 'U18.58@U18', [(5.7, -15.05), (5.7, -27.6), (7.1, -29.0), (7.1, -32.45)], 0.2, 'L3'),
+    ('trk', 'U18.58@U18', [(7.1, -32.45), (7.1, -33.35), (11.7, -37.95), (13.15, -37.95)], 0.2, 'B'),
+    ('trk', 'U18.58@U18', [(13.17, -37.93), (13.15, -37.95)], 0.2, 'B'),
+    ('via', 'U18.58@U18', (3.2, -3.85), 0.5, 0.2),
+    ('via', 'U18.58@U18', (5.7, -15.05)),
+    ('via', 'U18.58@U18', (7.1, -32.45)),
+]
+GROUPS = [('fire', FIRE), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES), ('ilm', ILM), ('ilm2', ILM2)]

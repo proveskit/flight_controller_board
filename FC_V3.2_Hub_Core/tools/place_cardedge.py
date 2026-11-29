@@ -447,7 +447,7 @@ def _apply(ref, x, y, deg):
     fps[ref].SetPosition(pcbnew.VECTOR2I(mm(x), mm(y)))
 
 
-_poses, _lost = tile_place.run(fps, _G, Netlist(NETLIST), obstacles, [RF_PATH, RF2_PATH], TILES_DIR, _apply)
+_poses, _lost = tile_place.run(fps, _G, Netlist(NETLIST, _T.PLACED_AS), obstacles, [RF_PATH, RF2_PATH], TILES_DIR, _apply)
 _tiled = {r for t in _T.TILES for r in _T.members(t)} - set(_lost)
 for _r in sorted(_tiled - fixed_refs):
     _m = _T.ACCESS.get(_r, {}).get("ring", 0.0)

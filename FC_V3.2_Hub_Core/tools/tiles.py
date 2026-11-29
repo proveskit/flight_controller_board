@@ -73,6 +73,10 @@ def _efuse_tile(name, units, copper=(), keep=()):
         if s:
             off += R.efuse_rilm(u)
             late += R.efuse_rilm_late(u, s)
+        s = o.pop("rilm_in", None)      # RILM is moved after placement by s mm towards the package (LATE_MOVE): its two tracks come off and are drawn for the new place (recipes.efuse_rilm with the nearer column)
+        if s:
+            off += R.efuse_rilm(u)
+            late += R.efuse_rilm(u, xe=round(2.1 - s, 4))
         o = dict(o)
         pose = o.pop("pose", None)
         if pose:
@@ -96,6 +100,13 @@ def _efuse_tile(name, units, copper=(), keep=()):
 # before; the late pass moves it, takes those two tracks off (copper_late_off) and draws them for the new place
 # (recipes.efuse_rilm_late). RILM to ILM pin: 1.16 -> 1.26 mm pad to pin (limit 1.5).
 R169_SHIFT = 0.35
+# R168 (4.42 k, RILM of the payload 3V3 e-fuse U44) is moved after placement by this many mm towards the package (on the
+# board: north). Call of the project's coordinator session, 2026-11-29 06:44Z, recorded as such: U44.6 ~{EFUSE_FLT} and
+# R168.1 / U44.7 ILM_PAY3V3 stand in one F.Cu pocket whose only mouth is under R168's ground pad, 0.98 mm between that pad
+# and BATT_SDA's F.Cu run at y 166.75, and two 0.2 mm lines need 1.00 (measured by run s7a); 0.1 mm more lets ILM_PAY3V3
+# out and leaves U44.6 its via spot (escape gate). Same nets, same value; done like R169 (the tile draws the two tracks for
+# the first place, the late pass takes them off and draws them for the new one). RILM to ILM pin: 0.1 mm shorter.
+R168_IN = 0.1
 
 TILES = [
     _recipe_tile("mcu", "MCU", "U18",
@@ -291,7 +302,7 @@ _FACE = [("fsw0", "U38", "C115", "C127", "R162", "R174", "R44", "R62", "FE"), ("
          ("fsw4", "U42", "C119", "C131", "R166", "R178", "R57", "R58", "FN"), ("fsw5", "U43", "C120", "C132", "R167", "R179", "R72", "R73", "FE"),
          ("fswp", "U44", "C121", "C133", "R168", "R180", None, None, None)]
 for _n, _u, _ci, _co, _rl, _re, _p1, _p2, _z in _FACE:
-    _t = _efuse_tile(_n, [(_u, _re, _rl, _ci, _co, dict(flt=bool(_p1)))])
+    _t = _efuse_tile(_n, [(_u, _re, _rl, _ci, _co, dict(flt=bool(_p1), **({"rilm_in": R168_IN} if _rl == "R168" else {})))])
     if _p1:      # the pull-ups stand 0.07 mm east of where the solver had put them, now as part of the drawn layout: FLT's
         # lane (recipes.efuse flt) passes 0.205 mm west and 0.22 mm north of the first one (stage 5 review 2, X1)
         _t["steps"] += [(_p1, f"{_co}.1", dict(at=R.pad_at(_u, (R.FLT_PULL_X, 0.76), "N"), w=1)),
@@ -335,6 +346,17 @@ FIXED = {"J40", "J41", "J42", "J43", "J1", "J2", "J6", "J9", "J11", "J13", "J21"
          "J12", "U13", "J16", "J18", "J4", "TP2", "TP5", "TP6", "TP8", "BT11", "BT12", "BT13", "BT14",
          "H1", "H2", "H3", "H4", "RF1", "RF2", "BT1"}
 
+# Nets the placement record (tiles/placement.tsv) was made with on other pins: net as the schematic names it now ->
+# (the name the record knew, {pin it has now and had not: that pin's net then}, pins it had then and has no more).
+# gen_tiles.py and the tile placer read the netlist through this table (tilelib.Netlist, placed_as), so the floor plans,
+# the tile exits and every part's place are what they were: a pin change that is meant to move no part moves none.
+# The board, the routers and every gate read the netlist as it is. Take an entry out only together with a meant new
+# placement (HUBCORE_PLACEMENT=new and a new record).
+# ILM_F5: pin set B of the stage 6 pin study (tools/ilm_f5_pd11.py): the line left the ADS7128 U50.4 (AIN5) for the MCU's
+# PD11 (U18.58, ADC4_IN15); with the net read as it is the placer finds no room for the watchdog tile (run s7r, build setB).
+PLACED_AS = {
+    "ILM_F5": ("/Power Systems/Load Switches/ILM_F5", {("U18", "58"): "unconnected-(U18-PD11-Pad58)"}, (("U50", "4"),)),
+}
 # Test points that leave their strip for the pin they probe: ref -> (part, (x, y) of the pad in that part's frame at
 # rotation 0). route_recipes.py --late moves them, with the late copper: the power, pack, output and feed stages are
 # routed with the test point in its strip, so their copper is what it was (a trial with TP8 placed in the radio tile
@@ -350,6 +372,7 @@ LATE_MOVE = {
     "TP8": ("U13", (-1.965, -13.22)),
     "R7": ("U36", (-3.205, -0.3), -90),
     "R169": ("U45", (2.1, round(-0.93 - R169_SHIFT, 4))),      # RILM of U45, R169_SHIFT further along the package: see R169_SHIFT
+    "R168": ("U44", (round(2.1 - R168_IN, 4), -0.93)),      # RILM of U44, R168_IN nearer the package: see R168_IN
 }
 
 

@@ -81,6 +81,14 @@ for ref in (T.LATE_MOVE if LATE and not SKETCH and not I2C and not SW else {}):
     for o in b.GetFootprints():
         q = court(o)
         if o is not f and o.GetReference() != ref and o.IsFlipped() == f.IsFlipped() and c[0] < q[2] and q[0] < c[2] and c[1] < q[3] and q[1] < c[3]:
+            # the boxes are drawn 0.05 mm larger per side than the courtyards: only a real overlap of the two courtyards is an error (late_move_check.py's measure)
+            side = pcbnew.B_CrtYd if f.IsFlipped() else pcbnew.F_CrtYd
+            hit = pcbnew.SHAPE_POLY_SET(f.GetCourtyard(side))
+            hit.BooleanIntersection(o.GetCourtyard(side))
+            if hit.OutlineCount() and hit.Area() <= 0:
+                continue
+            if not hit.OutlineCount() and f.GetCourtyard(side).OutlineCount() and o.GetCourtyard(side).OutlineCount():
+                continue
             bad.append(f"{ref} moved to ({mm(to.x):.3f}, {mm(to.y):.3f}) overlaps the courtyard of {o.GetReference()}")
 
 

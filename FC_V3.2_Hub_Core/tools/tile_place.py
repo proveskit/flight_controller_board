@@ -324,8 +324,9 @@ def run(fps, G, NL, obstacles, feed_paths, tiles_dir, apply):
         if f is None:
             continue
         for p in f.Pads():
-            if p.GetNetname():
-                fixed_pads.setdefault(p.GetNetname(), []).append((pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)))
+            name = NL.as_placed.get((ref, p.GetNumber()), p.GetNetname())
+            if name:
+                fixed_pads.setdefault(name, []).append((pcbnew.ToMM(p.GetPosition().x), pcbnew.ToMM(p.GetPosition().y)))
     board.pads["fixed"] = fixed_pads
     feed_pts = []
     for path in feed_paths:

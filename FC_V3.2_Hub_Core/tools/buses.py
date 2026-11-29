@@ -381,7 +381,7 @@ SW_NOISY_MAX = 5.0
 # no more than FIRE_PLANE_VOID mm2 of it is open there (0: any antipad, slot or void counts).
 # The enables of run s6z are held to the same rule (coordinator's note of 2026-11-29 02:33Z: no new run under an inductor or by a switch node
 # without a solid plane between); their plan keeps them out of every inductor's courtyard on all layers, so none needs a named entry.
-FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE")
+FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "ILM_PAY3V3", "ILM_F5")
 FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
@@ -406,6 +406,10 @@ SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")),
     "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)
     "ENABLES": dict(nets=("FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE")),      # run s6z: the enables that close whole within the via bounds
+    # runs s7a / s7r: the current-monitor lines that close whole within SW_VIAS. ILM_PAY3V3 with BATT_SDA's via moved and R168 moved 0.1 mm
+    # (tiles.R168_IN); ILM_F5 from the MCU's PD11 (pin set B, tools/ilm_f5_pd11.py: FIRMWARE reads face 5's current on ADC4 channel 15).
+    # ILM_F2 closes within 6 vias only through the via spot kept for FACE2_ENABLE east of the B.Cu pour (133.4, 182.4) and walls R186.2: not laid.
+    "ILM": dict(nets=("ILM_PAY3V3", "ILM_F5")),
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
 # An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than

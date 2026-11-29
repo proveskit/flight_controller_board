@@ -36,7 +36,10 @@ def short(net):
 
 
 class Netlist:
-    def __init__(self, path):
+    def __init__(self, path, placed_as=None):
+        """placed_as (tiles.PLACED_AS): nets the placement record was made with on other pins. The floor plans and the tile
+        placer see such a net as it was then (its old name, its old pins), so a pin change that moves no part leaves
+        every part where the record has it; the board and the routers read the netlist as it is."""
         nl = ET.parse(path)
         self.members, self.pinnet, self.pinfn = {}, {}, {}
         for n in nl.iter("net"):
@@ -45,6 +48,20 @@ class Netlist:
             for d in n.iter("node"):
                 self.pinnet[(d.get("ref"), d.get("pin"))] = name
                 self.pinfn[(d.get("ref"), d.get("pin"))] = (d.get("pinfunction") or "").upper()
+        self.as_placed = {}      # (ref, pin) -> the net the placement record knew on that pad, for the pads it differs on
+        for name, (old, off, on) in (placed_as or {}).items():
+            if name not in self.members:
+                continue      # the schematic does not hold the change (an older sheet): nothing to see otherwise
+            assert all(self.pinnet.get(p) == name for p in off) and all(self.is_nc(self.pinnet.get(p)) for p in on), f"PLACED_AS {name}: the netlist does not hold the pins named"
+            pins = [p for p in self.members.pop(name) if p not in off] + list(on)
+            for p, was in off.items():
+                self.members[was] = [p]
+                self.pinnet[p] = self.as_placed[p] = was
+            for p in on:
+                self.members.pop(self.pinnet[p])
+            self.members[old] = sorted(pins)
+            for p in pins:
+                self.pinnet[p] = self.as_placed[p] = old
         self.sheet = {c.get("ref"): c.find("sheetpath").get("names") for c in nl.iter("comp")}
         self.value = {c.get("ref"): c.findtext("value") or "" for c in nl.iter("comp")}
 

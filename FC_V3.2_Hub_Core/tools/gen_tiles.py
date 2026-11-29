@@ -245,8 +245,11 @@ if __name__ == "__main__":
     board, netlist, out = sys.argv[1:4]
     os.makedirs(out, exist_ok=True)
     b = pcbnew.LoadBoard(board)
-    NL = Netlist(netlist)
+    NL = Netlist(netlist, T.PLACED_AS)
     G = {f.GetReference(): footprint_geom(f) for f in b.GetFootprints()}
+    for ref, g in G.items():      # the pads of a net the placement record knew on other pins carry the net it knew (tiles.PLACED_AS)
+        for p in g["pads"]:
+            p["net"] = NL.as_placed.get((ref, p["num"]), p["net"])
     left = T.check(G)
     if left:
         raise SystemExit(f"parts in no tile: {' '.join(left)}")
