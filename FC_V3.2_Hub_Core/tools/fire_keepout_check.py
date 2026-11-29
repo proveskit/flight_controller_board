@@ -1,7 +1,8 @@
 """Fail the build when a FIRE line runs through an inductor's courtyard or beside switch-node copper.
 
 python with shapely: fire_keepout_check.py <board.json from escape_dump.py> [the stages the board holds, one argument]
-The burn-wire lines and the ARM current-limit line (buses.FIRE_KEEP_NETS) end on high-impedance inputs; a buck
+The burn-wire lines, the switch enables and current-monitor lines, the inhibit lines, the charger's interrupt line and the e-fuse fault line
+(buses.FIRE_KEEP_NETS; the last three and INH_EN3 since stage 6 review I, F3) end on high-impedance inputs; a buck
 inductor and its switch node are the board's strongest field sources (review C2, C2-3; ruling of the project's
 coordinator session, 2026-11-29 00:42Z). Per net, on every copper layer:
   courtyard    no track and no via land inside the courtyard of an inductor (a footprint whose reference is L and a
