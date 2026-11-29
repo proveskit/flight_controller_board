@@ -37,7 +37,7 @@ import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
-from buses import SW, SW_OPEN, SW_VIAS, SW_CHAIN, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
+from buses import SW, SW_OPEN, SW_VIAS, SW_VIAS_MOST, SW_VIA_WAIVER, SW_CHAIN, SW_LOAD, SW_LOAD_QUIET, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
 from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED, reserved_hits  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -688,7 +688,7 @@ for name, v in SW.items():
     nets = [n for n in v["nets"] if n in pads]
     rows = {n: measure(n, SW_NOISY_GAP) for n in nets}
     print(f"sw {name}: {len(nets)} nets, {sum(sum(r['length'].values()) for r in rows.values()):.1f} mm, {sum(r['vias'] for r in rows.values())} vias "
-          f"(limit {SW_VIAS} between any two parts, the MCU's escape vias counted; per link of the chain for {', '.join(SW_CHAIN)})")
+          f"(limit {SW_VIAS} between any two parts, {SW_VIAS_MOST} at most with a named entry of SW_VIA_WAIVER, the MCU's escape vias counted; per link of the chain for {', '.join(SW_CHAIN)})")
     for n in nets:
         r = rows[n]
         if n in SW_CHAIN:
@@ -713,10 +713,27 @@ for name, v in SW.items():
             bad.append(f"{n} is not whole")
         elif n in SW_OPEN:
             bad.append(f"{n} is whole: its SW_OPEN entry is not needed")
-        if most > SW_VIAS:
-            bad.append(f"{n} holds {most} vias {'on a link of its chain' if n in SW_CHAIN else 'between two parts'} ({where}), over the {SW_VIAS} it may")
+        limit = SW_VIAS
+        if n in SW_VIA_WAIVER:      # a named, bounded waiver per net: never over SW_VIAS_MOST, and needed
+            w_bound, w_laid, w_why = SW_VIA_WAIVER[n]
+            print(f"    via waiver {n}: {most} vias (bound {w_bound}, {w_laid} when laid; limit {SW_VIAS} without it): {w_why}")
+            if w_bound > SW_VIAS_MOST:
+                bad.append(f"SW_VIA_WAIVER gives {n} a bound of {w_bound} vias, over the {SW_VIAS_MOST} a named waiver may hold")
+            elif most <= SW_VIAS:
+                bad.append(f"{n} holds {most} vias at most: its SW_VIA_WAIVER entry is not needed")
+            else:
+                limit = w_bound
+        if most > limit:
+            bad.append(f"{n} holds {most} vias {'on a link of its chain' if n in SW_CHAIN else 'between two parts'} ({where}), over the {limit} it may"
+                       + (" by its SW_VIA_WAIVER entry" if limit != SW_VIAS else ""))
+        if SW_LOAD(n):      # a load-switching enable beside an ILM line or an I2C clock
+            lq = max(((o, d) for o, d in bes if any(k in o for k in SW_LOAD_QUIET)), key=lambda kv: kv[1], default=("none", 0.0))
+            print(f"    load enable {n}: beside an ILM line or an I2C clock at under {SW_NOISY_GAP} mm: {lq[1]:.1f} mm ({lq[0]}; limit {SW_NOISY_MAX:g})")
+            if lq[1] > SW_NOISY_MAX:
+                bad.append(f"{n} (a load-switching enable) runs beside {lq[0]} for {lq[1]:.1f} mm at under {SW_NOISY_GAP} mm, over {SW_NOISY_MAX:.0f} mm")
         if "ILM" in n and nz[1] > SW_NOISY_MAX:
             bad.append(f"{n} (analog) runs beside the switching line {nz[0]} for {nz[1]:.1f} mm at under {SW_NOISY_GAP} mm, over {SW_NOISY_MAX:.0f} mm")
+bad += [f"SW_VIA_WAIVER names {n_}: no net of a group in buses.SW" for n_ in sorted(SW_VIA_WAIVER) if not any(n_ in v_["nets"] for v_ in SW.values())]
 for l in bad:
     print("FAIL", l)
 print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(I2C)} I2C buses, {len(SW)} switch control groups, {len(bad)} failures")

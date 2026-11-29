@@ -347,7 +347,22 @@ WALLED_EARLIER = {
 # routing/stage6/fire/plans/door_e3.json) on the board with R169 moved. The void holds FIRE_DEPLOY2_B at (131.75, 127.85),
 # FIRE_DEPLOY1_B at (133.05, 127.95) and ILM_ARM at (130.55, 128.35); FIRE_DEPLOY1_A is kept out of it and goes round.
 # A FIRE line is planned dearer within 0.61 mm of another, so two of them keep 0.45 mm outside the MCU's escape area.
+# Run s6z (the remaining enables and fault lines, planned together: FACE0 to FACE4_ENABLE, PAYLOAD_PWR_ENABLE, ENABLE_Heater, INH_EN1 / 2 and
+# the whole fault chain): three whole nets are laid as group ENABLES (plan routing/stage6/sw/plans/enables_zA.json): FACE0_ENABLE, ENABLE_Heater
+# and FACE4_ENABLE. The rest stays open, measured on the planner's maps (HANDOFF.md, STATE of the s6z run): west of the MCU a line of these nets
+# crosses within 8 vias only by the single-file way north of the board (via sites (168.8, 102.0), (163.7, 108.8), (148.7, 107.7), (141.75,
+# 104.0)), which holds ONE line: FACE4_ENABLE has it; the fault chain's link from its west half to its east half wants the same way (4 vias).
 SW_VIAS = 6
+# A slow DC or logic line may hold more than SW_VIAS vias between two parts only with a named, bounded entry here (ruling of the project's
+# coordinator session, 2026-11-29 00:42Z: the remaining enables and fault lines are DC or slow logic; their limit is raised to SW_VIAS_MOST as
+# named waivers per net, recorded as routing debt with the count, rather than moving parts): net -> (the most vias it may hold between two
+# parts, never over SW_VIAS_MOST; the count measured when it was laid; why). An entry for a net that holds SW_VIAS or fewer fails, and so does
+# an entry for a net of no group in SW.
+SW_VIAS_MOST = 8
+SW_VIA_WAIVER = {
+    "FACE4_ENABLE": (8, 8, "U18.60 to R178.1 / U42.2, 155.7 mm: the MCU's escape via and seven more, round the north of the board (the only way "
+                           "within 8 the planner's maps hold). A static enable of the face 4 e-fuse; routing debt, 8 vias"),
+}
 SW_NOISY = (("FIRE", "ENABLE", "INH_EN", "Heater Output", "DEPLOY", "PWM", "VSOLAR", "BST", "SDRV", "SPI0_SCK", "OSPI", "SCL"), ("SW1", "SW2", "3v3SW", "5vSW"))
 SW_NOISY_GAP = 0.31
 SW_NOISY_MAX = 5.0
@@ -357,7 +372,9 @@ SW_NOISY_MAX = 5.0
 # always, and on any other layer unless every ground plane layer (FIRE_PLANES) between it and the inductor's field is solid
 # under the footprint: the gate measures the filled GND pours inside the courtyard and takes a plane as solid only when
 # no more than FIRE_PLANE_VOID mm2 of it is open there (0: any antipad, slot or void counts).
-FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")
+# The enables of run s6z are held to the same rule (coordinator's note of 2026-11-29 02:33Z: no new run under an inductor or by a switch node
+# without a solid plane between); their plan keeps them out of every inductor's courtyard on all layers, so none needs a named entry.
+FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE")
 FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
@@ -378,8 +395,13 @@ FIRE_KEEP_NAMED = {
 SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "ILM_ARM")),
     "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)
+    "ENABLES": dict(nets=("FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE")),      # run s6z: the enables that close whole within the via bounds
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
+# An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than
+# SW_NOISY_GAP for more than SW_NOISY_MAX mm, summed per neighbour: its edge would couple into the analog current monitor or the clock.
+SW_LOAD = lambda n: (n.startswith("FACE") and n.endswith("_ENABLE")) or n in ("PAYLOAD_PWR_ENABLE", "ENABLE_Heater")
+SW_LOAD_QUIET = ("ILM", "SCL")
 # Nets of SW that are not whole: net -> (the pads left open, why), as I2C_OPEN: each named pad must stand alone and every other
 # pad of the net must be in one piece, so any other break fails (stage 6 review C-3: with the entry naming only the net, a
 # second break of ILM_ARM between U45.7 and R169.1 passed). An entry for a net that is whole fails. A pad is named

@@ -633,6 +633,23 @@ def main():
     fb = without_longest(rb, copy_board(routed, os.path.join(work, "swfault.kicad_pcb")), "FIRE_DEPLOY2_B", "L3_SIG")
     rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
     case("sw: a FIRE line with a line taken out fails as not whole", rc == 1 and "FAIL FIRE_DEPLOY2_B is not whole" in out, out + err)
+    # the enables of run s6z (group ENABLES): FACE4_ENABLE holds 8 vias by its named, bounded entry of SW_VIA_WAIVER and by nothing else
+    w0 = '"FACE4_ENABLE": (8, 8,'
+    for name, edits, want in (
+            ("without its waiver FACE4_ENABLE fails at the limit of 6", None, "FACE4_ENABLE holds 8 vias between two parts (U18.60 to R178.1), over the 6 it may"),
+            ("a waiver bound under the board fails", [("buses.py", w0, '"FACE4_ENABLE": (7, 8,')], "over the 7 it may by its SW_VIA_WAIVER entry"),
+            ("a waiver bound over the most a waiver may hold fails", [("buses.py", w0, '"FACE4_ENABLE": (9, 8,')], "a bound of 9 vias, over the 8 a named waiver may hold"),
+            ("a waiver for a net within the limit fails", [("buses.py", '    ' + w0, '    "FACE0_ENABLE": (8, 2, "test"),\n    ' + w0)], "FACE0_ENABLE holds 2 vias at most: its SW_VIA_WAIVER entry is not needed"),
+            ("a waiver for a net of no group fails", [("buses.py", '    ' + w0, '    "RF_CE": (8, 2, "test"),\n    ' + w0)], "SW_VIA_WAIVER names RF_CE: no net of a group in buses.SW")):
+        if edits is None:      # the entry taken out: the dict is left empty
+            src = open(os.path.join(sound, "buses.py")).read(); a_ = src.index("SW_VIA_WAIVER = {"); e_ = src.index("\n}\n", a_)
+            edits = [("buses.py", src[a_:e_ + 3], "SW_VIA_WAIVER = {\n}\n")]
+        d = tools(work, "sw_waiver_%d" % len(RESULTS), edits)
+        rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+        case("sw: " + name, rc == 1 and want in out, out + err)
+    d = tools(work, "sw_load", [("buses.py", 'SW_LOAD_QUIET = ("ILM", "SCL")', 'SW_LOAD_QUIET = ("ILM", "SCL", "F4_SDA")')])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a load-switching enable beside a quiet line for more than 5 mm fails (FACE4_ENABLE beside F4_SDA, named quiet for the test)", rc == 1 and "FACE4_ENABLE (a load-switching enable) runs beside F4_SDA" in out, out + err)
     d = tools(work, "i2c_lane", [("buses.py", '("via", (145.5, 141.8, 153.0, 147.5)', '("via", (121.0, 167.0, 126.0, 176.0)')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("i2c: I2C copper in a lane kept for later nets fails", rc == 1 and "copper reaches into a lane kept for later nets (the north pocket's via sites)" in out, out + err)
