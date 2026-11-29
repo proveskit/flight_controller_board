@@ -13,7 +13,12 @@ PY=/Applications/KiCad/KiCad.app/Contents/Frameworks/Python.framework/Versions/C
 T=$(dirname "$0")
 export KV_EVIDENCE_ROOT=$HOME/hub-core-evidence/runs CARDEDGE=1 CARD_SLOT=${CARD_SLOT:-HSEC8}
 R=$(python3 $K stage FC_V3.2_Hub_Core); python3 $K netlist $R >/dev/null; echo $R > $HOME/hub-core-evidence/latest_run
-$PY $T/build_board.py FC_V3.2_Hub_Core $R/netlist.xml "$1" 2>&1 | grep -E "^cloned"
+$PY $T/build_board.py FC_V3.2_Hub_Core $R/netlist.xml "$1" > $L/hubcore_build.log 2>&1 || { grep "^FAIL" $L/hubcore_build.log; echo "FAIL build_board.py ($L/hubcore_build.log)"; exit 1; }
+grep -E "^(cloned|courtyard)" $L/hubcore_build.log
+# no courtyard KiCad can build two ways (a courtyard box that differs by nanometres between processes moves the part
+# the placer sets by it): build_board.py closed them, this is the gate on the board as written
+$PY $T/courtyard_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb 2>/dev/null > $L/hubcore_courtyard.log || { grep -E "^FAIL|^courtyard check" $L/hubcore_courtyard.log; exit 1; }
+grep "^courtyard check" $L/hubcore_courtyard.log
 $PY $T/gen_tiles.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml FC_V3.2_Hub_Core/tiles 2>/dev/null > $L/hubcore_tiles.log
 $PY $T/place_cardedge.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb $R/netlist.xml > $L/hubcore_place.log 2>&1 || true
 grep -E "^(overflow|top|FIXED|NO |valley|tiles|refine)" $L/hubcore_place.log || true
@@ -63,5 +68,10 @@ python3 $T/watchdog_timing.py $L/hubcore_wd.net FC_V3.2_Hub_Core/jlcpcb/project.
 tail -1 $L/hubcore_wd.log
 # every L5 net in one piece holding all of its plane vias
 [ -z "$L5_BAD" ] || { echo "L5 pours are not whole"; exit 1; }
+# every part stands where the placement on record has it, to the nanometre (tiles/placement.tsv); a placement that is
+# meant to differ is built with HUBCORE_PLACEMENT=new and put on record with placement_check.py --write
+$PY $T/placement_check.py FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb --out $L/hubcore_placement.tsv 2>/dev/null > $L/hubcore_placement.log || PLACE_BAD=1
+grep -E "^FAIL|^placement check" $L/hubcore_placement.log | head -20
+[ -z "$PLACE_BAD" ] || [ "$HUBCORE_PLACEMENT" = new ] || { echo "FAIL placement: not the placement on record ($L/hubcore_placement.log; HUBCORE_PLACEMENT=new builds a new one)"; exit 1; }
 # on record: this board holds no routing stage yet (route_state.py; route.sh adds each stage it runs)
 python3 $T/route_state.py write FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb

@@ -30,6 +30,9 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 an earlier via closer than its named bound
   MAZE_RUST=2   a search counted as different
   variants      a variant with default's clearance errors; a default that fails
+  placement     J24 9 nm north of the placement on record (named, with the distance); no record
+  courtyard     a 20000 nm and a 40000 nm step in J24's courtyard (KiCad chains end points within 20000 nm, starting from a line it
+                picks by memory address: two polygons from the same lines); a 40001 nm step passes
 """
 import collections
 import json
@@ -272,6 +275,38 @@ def pair_stub(board, out):
     return out
 
 
+def moved_part(board, out, ref, dx, dy):
+    """The board with one footprint moved by (dx, dy) nm."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    f = b.FindFootprintByReference(ref)
+    f.SetPosition(pcbnew.VECTOR2I(f.GetPosition().x + dx, f.GetPosition().y + dy))
+    b.Save(out)
+    return out
+
+
+def courtyard_step(board, out, ref, step):
+    """The board with a step of `step` nm cut into one courtyard line of ref: the line starts `step` further on, and a
+    new line of that length joins it to where it started (the Molex Pico-Lock courtyard as the library draws it)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    f = b.FindFootprintByReference(ref)
+    g = next(g for g in f.GraphicalItems() if g.GetLayer() == pcbnew.F_CrtYd and g.GetClass() == "PCB_SHAPE" and g.GetShape() == pcbnew.SHAPE_T_SEGMENT
+             and (g.GetStart().x == g.GetEnd().x or g.GetStart().y == g.GetEnd().y))
+    a, e = g.GetStart(), g.GetEnd()
+    n = max(abs(e.x - a.x), abs(e.y - a.y))
+    q = pcbnew.VECTOR2I(a.x + (e.x - a.x) * step // n, a.y + (e.y - a.y) * step // n)
+    s = pcbnew.PCB_SHAPE(f, pcbnew.SHAPE_T_SEGMENT)
+    s.SetLayer(pcbnew.F_CrtYd)
+    s.SetStart(a)
+    s.SetEnd(q)
+    s.SetWidth(g.GetWidth())
+    g.SetStart(q)
+    f.Add(s)
+    b.Save(out)
+    return out
+
+
 def foreign_exclusions(board, keep=0):
     """The project file beside the board with the item UUIDs of its DRC exclusions, all but the first `keep`, made another build's."""
     pro = board[:-len("kicad_pcb")] + "kicad_pro"
@@ -289,6 +324,30 @@ def drc(board, tools_dir):
     subprocess.run([KICAD_CLI, "pcb", "drc", "--severity-all", "--all-track-errors", "--format", "json", "-o", board + ".drc.json", board],
                    capture_output=True)
     return run(["python3", os.path.join(tools_dir, "drc_gate.py"), board + ".drc.json"])
+
+
+def placement_cases(work, sound, pre, py):
+    """The placement on record, and courtyards KiCad can build two ways (the J24 drift of 2026-11-28: 9 nm, another
+    copper hash). pre: a board of this build, before or after routing."""
+    pl = os.path.join(work, "placement")
+    os.makedirs(os.path.join(pl, "tiles"))
+    pb = shutil.copyfile(pre, os.path.join(pl, "b.kicad_pcb"))
+    pc, cc = os.path.join(sound, "placement_check.py"), os.path.join(sound, "courtyard_check.py")
+    run([py, pc, pb, "--write"])
+    rc, out, err = run([py, pc, pb])
+    case("placement: the board against its own record passes", rc == 0 and ", 0 differ" in out, out)
+    rc, out, err = run([py, pc, moved_part(pb, os.path.join(pl, "b.kicad_pcb"), "J24", 0, -9)])
+    case("placement: J24 9 nm north of the record fails, named with its distance",
+         rc == 1 and "FAIL placement J24" in out and "-9 nm in y" in out and ", 1 differ" in out, out)
+    os.remove(os.path.join(pl, "tiles", "placement.tsv"))
+    rc, out, err = run([py, pc, pb])
+    case("placement: no record fails", rc == 1 and "no record" in out, out)
+    rc, out, err = run([py, cc, pre, "--trials", "20"])
+    case("courtyard: no footprint of the board has a courtyard KiCad can build two ways (20 rebuilds each)", rc == 0 and "; 0 failures" in out, out)
+    for step, want in ((20000, 1), (40000, 1), (40001, 0)):
+        rc, out, err = run([py, cc, courtyard_step(pre, os.path.join(pl, "step.kicad_pcb"), "J24", step)])
+        case("courtyard: a %d nm step in J24's courtyard %s" % (step, "fails" if want else "passes"),
+             rc == want and (("FAIL courtyard J24" in out) == bool(want)), out)
 
 
 def main():
@@ -654,6 +713,8 @@ def main():
     rows = [dict(row, variant="default", drc=collections.Counter()), dict(row, variant="via=2.4", drc=collections.Counter(pth_inside_courtyard=1))]
     variants_score.judge(rows)
     case("variants: no error that is not excluded passes, one courtyard error that is not excluded fails", [bool(r["why"]) for r in rows] == [False, True])
+
+    placement_cases(work, sound, pre, py)
 
     if "--keep" in sys.argv:
         print("kept: " + work)

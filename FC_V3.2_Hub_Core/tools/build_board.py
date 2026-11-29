@@ -83,7 +83,8 @@ for n in nl.iter("net"):
     for nd in n.iter("node"):
         pinnet[(nd.get("ref"), nd.get("pin"))] = name
 
-cloned, loaded, skipped = 0, 0, []
+from courtyard_check import close_steps, near_ends  # noqa: E402
+cloned, loaded, skipped, closed = 0, 0, [], []
 park = 0
 for c in nl.iter("comp"):
     ref, fpid = c.get("ref"), c.findtext("footprint") or ""
@@ -108,6 +109,9 @@ for c in nl.iter("comp"):
         loaded += 1
     fp.SetReference(ref)
     fp.SetValue(c.findtext("value") or "")
+    # a courtyard step KiCad can chain two ways is closed here, before anything reads the courtyard (courtyard_check.py)
+    for _layer, _keep, _drop in close_steps(fp):
+        closed.append(f"{ref} {abs(_keep[0] - _drop[0]) + abs(_keep[1] - _drop[1])} nm")
     fp.SetPosition(pcbnew.VECTOR2I(mm(220 + (park % 20) * 12), mm(100 + (park // 20) * 12)))
     park += 1
     board.Add(fp)
@@ -148,5 +152,9 @@ for fp in board.GetFootprints():
         for p in fp.Pads():
             if p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and pcbnew.ToMM(p.GetDrillSize().x) <= 0.35:
                 p.SetLayerSet(pcbnew.LSET.AllCuMask())
+_two_ways = sorted(fp.GetReference() for fp in board.GetFootprints() if near_ends(fp))
+if _two_ways:
+    sys.exit(f"FAIL build_board: courtyards KiCad can build two ways (courtyard_check.py): {' '.join(_two_ways)}")
 board.Save(PCB)
 print(f"cloned {cloned}, loaded {loaded}, skipped {skipped}")
+print(f"courtyard steps closed {len(closed)}: {', '.join(sorted(closed))}")
