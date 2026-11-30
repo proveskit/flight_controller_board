@@ -54,6 +54,10 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 "placement gate OFF" line, a check that crashed fails with or without that variable
   rf feed       the feeds' segments in each of their 6 orders in the board file give one fence-via figure (review D); counted
                 in file order they give several
+  FAIL lines    every gate failure prints a line that starts with FAIL (run s7j, build b3: the angle gate failed route.sh without one):
+                the angle gate on a board with one corner sharper than 45 degrees prints one, naming the place and the net; with 25
+                it prints 20 and the number left out; route.sh with a gate that exits 1 without a word prints
+                "FAIL <gate>: exited 1 without a FAIL line", counts it and fails; a gate that prints its own gets no second line
   courtyard     a 20000 nm and a 40000 nm step in J24's courtyard (KiCad chains end points within 20000 nm, starting from a line it
                 picks by memory address: two polygons from the same lines); a 40001 nm step passes
 """
@@ -428,6 +432,24 @@ def without_track_at(board, out, net, layer, at):
         u = 0 if L2 == 0 else max(0.0, min(1.0, ((q.x - s.x) * dx + (q.y - s.y) * dy) / L2))
         return ((s.x + u * dx - q.x) ** 2 + (s.y + u * dy - q.y) ** 2) ** 0.5
     b.Remove(min(ts, key=dist))
+    b.Save(out)
+    return out
+
+
+def acute_corners(board, out, n):
+    """The board with n more corners of 45 degrees inside (two F.Cu GND tracks from one point each), 3 mm apart from (5, 5) mm on, off every pad and via."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    net = next(p.GetNet() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname() == "GND")
+    for i in range(n):
+        for dy in (0, 2):
+            t = pcbnew.PCB_TRACK(b)
+            t.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(5), pcbnew.FromMM(5 + 3 * i)))
+            t.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(7), pcbnew.FromMM(5 + 3 * i + dy)))
+            t.SetWidth(pcbnew.FromMM(0.2))
+            t.SetLayer(pcbnew.F_Cu)
+            t.SetNet(net)
+            b.Add(t)
     b.Save(out)
     return out
 
@@ -1118,6 +1140,27 @@ def main():
     case("variants: no error that is not excluded passes, one courtyard error that is not excluded fails", [bool(r["why"]) for r in rows] == [False, True])
 
     placement_cases(work, sound, pre, py)
+
+    # every gate failure prints a FAIL line: the angle gate, and route.sh's rule for a gate that prints none
+    fail_lines = lambda out: [l for l in out.splitlines() if l.startswith("FAIL")]
+    rc, out, err = run([py, os.path.join(sound, "routing_debt.py"), rb])
+    case("FAIL lines: the angle gate passes the sound board and prints none", rc == 0 and not fail_lines(out), out + err)
+    rc, out, err = run([py, os.path.join(sound, "routing_debt.py"), acute_corners(rb, os.path.join(work, "acute1.kicad_pcb"), 1)])
+    case("FAIL lines: the angle gate on a board with one acute joint prints one FAIL line with the place and the net", rc == 1 and fail_lines(out)
+         == ["FAIL angle gate: 0 segments off 45-degree multiples and 1 acute or right-angle joints: corner sharper than 45 degrees at (5.00, 5.00) net GND on F.Cu"], out + err)
+    rc, out, err = run([py, os.path.join(sound, "routing_debt.py"), acute_corners(rb, os.path.join(work, "acute25.kicad_pcb"), 25)])
+    got = fail_lines(out)
+    case("FAIL lines: the angle gate on 25 acute joints prints 20 and the number left out", rc == 1 and len(got) == 21
+         and got[-1] == "FAIL angle gate: 0 segments off 45-degree multiples and 25 acute or right-angle joints: 5 more not listed here (25 in all)", out + err)
+    d = tools(work, "silent_gate", files=[("rs_lib.py", "import sys\nsys.exit(1)\n"), ("build_maze_rs.sh", "exit 0\n")])
+    rc, out, err = run(["sh", os.path.join(d, "route.sh")], HUBCORE_LOGDIR=os.path.join(work, "silent_logs"))
+    case("FAIL lines: route.sh with a gate that exits 1 without a word prints a FAIL line for it, counts it and fails", rc == 1 and len(fail_lines(out)) == 1
+         and fail_lines(out)[0].startswith("FAIL Rust libraries (rs_lib.py check): exited 1 without a FAIL line") and "\nroute.sh: 1 FAIL lines, exit 1 " in out, out + err)
+    with open(os.path.join(d, "rs_lib.py"), "w") as f:
+        f.write("import sys\nprint('FAIL stub gate: its own cause')\nsys.exit(1)\n")
+    rc, out, err = run(["sh", os.path.join(d, "route.sh")], HUBCORE_LOGDIR=os.path.join(work, "silent_logs"))
+    case("FAIL lines: a gate that prints its own FAIL line gets no second one", rc == 1 and fail_lines(out) == ["FAIL stub gate: its own cause"]
+         and "\nroute.sh: 1 FAIL lines, exit 1 " in out, out + err)
 
     # the RF feeds' fence figure does not follow the order of the segments in the board file (review D)
     figure = lambda out: tuple(re.findall(r"without a fence via abeam ([0-9.]+) mm", out))

@@ -27,12 +27,22 @@ rc=0
 mkdir -p "$HUBCORE_LOGDIR" || exit 1
 export HUBCORE_LOGDIR
 L=$HUBCORE_LOGDIR
+# every gate failure prints a line that starts with FAIL, and the run ends on their count (gate_lib.sh: fail, record,
+# gate; a gate that exits non-zero without a FAIL line gets one there). A run that fails has one FAIL line at least
+. $T/gate_lib.sh
+finish() {
+    n=$(grep -c "" "$FAILS")
+    [ $rc = 0 ] || [ "$n" != 0 ] || { fail "route.sh: exited $rc without a FAIL line"; n=1; }
+    echo "route.sh: $n FAIL lines, exit $rc ($FAILS)"
+    exit $rc
+}
+stop() { fail "$*"; rc=1; finish; }
 export PYTHONHASHSEED=0      # set and dict-of-set iteration order is otherwise random per run: same inputs, different board
 # the Rust libraries, built from the source as it stands (nothing to do when they are). A library that is missing or
 # old would leave the Python paint or search without a word: the run stops unless MAZE_PAINT=0 / MAZE_RUST=0 ask for that
 sh $T/build_maze_rs.sh > $L/hubcore_build_rs.log 2>&1 || echo "build_maze_rs.sh failed ($L/hubcore_build_rs.log)"
-python3 $T/rs_lib.py check || exit 1
-python3 $T/narrow_gate.py --selftest > $L/hubcore_narrow_selftest.log || { cat $L/hubcore_narrow_selftest.log; exit 1; }
+gate "Rust libraries (rs_lib.py check)" $L/hubcore_rs_lib.log . python3 $T/rs_lib.py check || { rc=1; finish; }
+gate "narrow_gate selftest" $L/hubcore_narrow_selftest.log "^narrow_gate selftest: [0-9]" python3 $T/narrow_gate.py --selftest || { rc=1; finish; }
 state=$(python3 $T/route_state.py read $B) || state="?"
 net_copper() { case " $state " in *" ? "*|*" pack "*|*" outputs "*|*" feeds "*|*" late "*|*" drops "*|*" mcubus "*|*" i2c "*|*" sketch "*|*" sw "*) return 0;; esac; return 1; }
 # entry gate of the bulk-signal stage: the high-current outputs, the battery entry and the solar nets are routed first
@@ -46,65 +56,60 @@ BULK_NEEDS="$BULK_NEEDS,C11P,C12P,C13P,C14P,BM,VBATT_SENSE,PACK_LS,PROT_MID,INHI
 STAGES=$(for s in ${@:-power}; do [ "$s" = outputs ] && echo pack; if [ "$s" = drops ] || [ "$s" = mcubus ]; then [ -n "$late" ] || echo late; late=1; fi; echo $s; if [ "$s" = mcubus ]; then echo i2c; echo sketch; echo sw; fi; done)
 for s in $STAGES; do
     if [ "$s" = late ]; then
-        $PY $T/route_recipes.py $B --late 2>/dev/null > $L/hubcore_recipes_late.log || rc=1
-        cat $L/hubcore_recipes_late.log
+        gate "late reference copper (route_recipes.py --late)" $L/hubcore_recipes_late.log . $PY $T/route_recipes.py $B --late || rc=1
         # the late pass draws on the board: on record as a stage of its own, so the board's record stays its own
         case " $state " in *" ? "*) ;; *) state="$state late"; python3 $T/route_state.py write $B $state;; esac
-        grep -q "^reference copper, late pass: .*; 0 drawing errors$" $L/hubcore_recipes_late.log || { echo "FAIL late reference copper ($L/hubcore_recipes_late.log)"; rc=1; }
+        grep -q "^reference copper, late pass: .*; 0 drawing errors$" $L/hubcore_recipes_late.log || { fail "late reference copper ($L/hubcore_recipes_late.log)"; rc=1; }
         continue
     fi
     if [ "$s" = i2c ]; then
         # drawn after every stage that searches: no earlier copper moves for it. A board that holds the pass already
         # gets nothing new (an item that is on the board is not laid again)
-        $PY $T/route_recipes.py $B --i2c 2>/dev/null > $L/hubcore_recipes_i2c.log || rc=1
-        cat $L/hubcore_recipes_i2c.log
+        gate "I2C reference copper (route_recipes.py --i2c)" $L/hubcore_recipes_i2c.log . $PY $T/route_recipes.py $B --i2c || rc=1
         case " $state " in *" ? "*|*" i2c "*) ;; *) state="$state i2c"; python3 $T/route_state.py write $B $state;; esac
-        grep -q "^reference copper, I2C pass: .*; 0 drawing errors$" $L/hubcore_recipes_i2c.log || { echo "FAIL I2C reference copper ($L/hubcore_recipes_i2c.log)"; rc=1; }
+        grep -q "^reference copper, I2C pass: .*; 0 drawing errors$" $L/hubcore_recipes_i2c.log || { fail "I2C reference copper ($L/hubcore_recipes_i2c.log)"; rc=1; }
         continue
     fi
     if [ "$s" = sketch ]; then
         # the hand sketch (sketch_import.py -> recipes_sketch.py) was drawn on the board as mcubus leaves it: laid after
         # every stage that searches, so no earlier copper moves for it, and locked, so a later stage routes round it.
         # Without a recipe the pass does not touch the board and its record stays as it is
-        $PY $T/route_recipes.py $B --sketch 2>/dev/null > $L/hubcore_recipes_sketch.log || rc=1
-        cat $L/hubcore_recipes_sketch.log
+        gate "sketch reference copper (route_recipes.py --sketch)" $L/hubcore_recipes_sketch.log . $PY $T/route_recipes.py $B --sketch || rc=1
         if ! grep -q "^sketch pass: nothing to lay" $L/hubcore_recipes_sketch.log; then
             case " $state " in *" ? "*|*" sketch "*) ;; *) state="$state sketch"; python3 $T/route_state.py write $B $state;; esac
         fi
-        grep -q "^reference copper, sketch pass: .*; 0 drawing errors$" $L/hubcore_recipes_sketch.log || { echo "FAIL sketch reference copper ($L/hubcore_recipes_sketch.log)"; rc=1; }
+        grep -q "^reference copper, sketch pass: .*; 0 drawing errors$" $L/hubcore_recipes_sketch.log || { fail "sketch reference copper ($L/hubcore_recipes_sketch.log)"; rc=1; }
         continue
     fi
     if [ "$s" = sw ]; then
         # the switch control and fault lines (recipes_sw.py), planned on the board as the I2C pass leaves it: laid
         # after it and after the sketch pass, group by group, so no earlier copper moves for them
-        $PY $T/route_recipes.py $B --sw 2>/dev/null > $L/hubcore_recipes_sw.log || rc=1
-        cat $L/hubcore_recipes_sw.log
+        gate "switch control reference copper (route_recipes.py --sw)" $L/hubcore_recipes_sw.log . $PY $T/route_recipes.py $B --sw || rc=1
         case " $state " in *" ? "*|*" sw "*) ;; *) state="$state sw"; python3 $T/route_state.py write $B $state;; esac
-        grep -q "^reference copper, switch control pass: .*; 0 drawing errors$" $L/hubcore_recipes_sw.log || { echo "FAIL switch control reference copper ($L/hubcore_recipes_sw.log)"; rc=1; }
+        grep -q "^reference copper, switch control pass: .*; 0 drawing errors$" $L/hubcore_recipes_sw.log || { fail "switch control reference copper ($L/hubcore_recipes_sw.log)"; rc=1; }
         continue
     fi
     if [ "$s" = bulk ] || [ "$s" = drops ] || [ "$s" = mcubus ]; then
-        $PY $T/routing_debt.py $B --require "$BULK_NEEDS" 2>/dev/null | grep "^required nets"
-        $PY $T/routing_debt.py $B --require "$BULK_NEEDS" >/dev/null 2>&1 || { echo "$s stage refused: power outputs and solar nets first"; exit 1; }
+        gate "$s stage entry (routing_debt.py --require)" $L/hubcore_require_$s.log "^required nets" $PY $T/routing_debt.py $B --require "$BULK_NEEDS" || stop "$s stage refused: power outputs and solar nets first"
     fi
     case $s in pack|outputs|feeds) if [ -z "$first_net" ]; then
         first_net=1
         # the board as the locked stages left it, kept for tile_shift_test.py and variants.sh: only a board on record
         # with no net stage is one (route.sh feeds alone starts from a board that holds pack and outputs)
         if net_copper; then echo "route.sh: $L/hubcore_locked.* left as it is: this board holds net-stage copper, or its stages are not on record ($state)"
-        else python3 $T/route_state.py keep $B $L || exit 1; fi
+        else python3 $T/route_state.py keep $B $L || stop "route_state.py keep: the board the locked stages left was not kept"; fi
         # a variant that moves a tile (variant.py, shift=TILE:x) moves it here, once, on the board the net stages start
         # from. On record as a stage of its own: asked for again on the board that has it, nothing moves; on a board
         # with net-stage copper the move would leave that copper behind, and is refused
-        shift=$($PY $T/variant.py shift "$MAZE_VARIANT") || exit 1
+        shift=$($PY $T/variant.py shift "$MAZE_VARIANT") || stop "variant: variant.py cannot read MAZE_VARIANT=$MAZE_VARIANT"
         if [ -n "$shift" ]; then
             tag="shift=$(echo $shift | tr ' ' ':')"
             case " $state " in
             *" $tag "*) echo "variant: $tag is on this board already";;
-            *" shift="*) echo "variant: $tag refused: this board holds another shift ($state)"; exit 1;;
-            *) if net_copper; then echo "variant: $tag refused: this board holds net-stage copper, or its stages are not on record ($state)"; exit 1; fi
-               $PY $T/tile_shift_test.py --shift $B $L/hubcore_shifted.kicad_pcb $shift 2>/dev/null > $L/hubcore_shift.log || { echo "variant: $tag failed: $(tail -1 $L/hubcore_shift.log)"; exit 1; }
-               cp $L/hubcore_shifted.kicad_pcb $B && echo "variant: $(tail -1 $L/hubcore_shift.log) ($shift)" || exit 1
+            *" shift="*) stop "variant: $tag refused: this board holds another shift ($state)";;
+            *) if net_copper; then stop "variant: $tag refused: this board holds net-stage copper, or its stages are not on record ($state)"; fi
+               $PY $T/tile_shift_test.py --shift $B $L/hubcore_shifted.kicad_pcb $shift 2>/dev/null > $L/hubcore_shift.log || stop "variant: $tag failed: $(tail -1 $L/hubcore_shift.log)"
+               cp $L/hubcore_shifted.kicad_pcb $B && echo "variant: $(tail -1 $L/hubcore_shift.log) ($shift)" || stop "variant: $tag: the shifted board was not copied over $B"
                state="$state $tag"; python3 $T/route_state.py write $B $state;;
             esac
         fi
@@ -117,7 +122,7 @@ for s in $STAGES; do
     [ -z "$HUBCORE_STAGE_TIMES" ] || { cp $B $L/pre_$s.kicad_pcb; TM="/usr/bin/time -p -o $L/hubcore_stage_time.txt"; }
     # a stage whose inputs are all as they were when it last ran gets that run's board back (stage_cache.py), when
     # HUBCORE_STAGE_CACHE names a cache
-    key=$($PY $T/stage_cache.py key $B $s) || { echo "stage $s: no cache key"; exit 1; }
+    key=$($PY $T/stage_cache.py key $B $s) || stop "stage $s: no cache key (stage_cache.py key)"
     inputs=${key#* }; key=${key%% *}      # inputs: the hash of the router's rows and the hash of the board's rows
     mrc=0
     if $TM $PY $T/stage_cache.py restore $B $key $L/hubcore_stage_$s.log; then
@@ -125,57 +130,49 @@ for s in $STAGES; do
     else
         $TM $PY $T/maze_route.py $B $s 2>$L/hubcore_stage_$s.err > $L/hubcore_stage_$s.raw; mrc=$?
         grep -v "^  connect" $L/hubcore_stage_$s.raw > $L/hubcore_stage_$s.log; rm -f $L/hubcore_stage_$s.raw
-        if [ $mrc = 0 ]; then $PY $T/stage_cache.py store $B $key $L/hubcore_stage_$s.log $inputs; else echo "stage $s: maze_route.py exit $mrc: $(tail -1 $L/hubcore_stage_$s.err)"; rc=1; fi
+        if [ $mrc = 0 ]; then $PY $T/stage_cache.py store $B $key $L/hubcore_stage_$s.log $inputs; else fail "stage $s: maze_route.py exit $mrc: $(tail -1 $L/hubcore_stage_$s.err)"; rc=1; fi
     fi
     # on record beside the board; after a stage that stopped, the board's stages are not known any more
     if [ $mrc = 0 ]; then state="$state $s"; else state="?"; fi
     case " $state " in *" ? "*) rm -f ${B%.kicad_pcb}.route_state;; *) python3 $T/route_state.py write $B $state;; esac
     [ -z "$HUBCORE_STAGE_TIMES" ] || echo "$s $(awk '/^real/{r=$2} /^user/{u=$2} END{print r, u}' $L/hubcore_stage_time.txt) $($PY $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)" >> $HUBCORE_STAGE_TIMES
     cat $L/hubcore_stage_$s.log
-    grep -q " 0 failed" $L/hubcore_stage_$s.log || rc=1
+    record $L/hubcore_stage_$s.log
+    grep -q " 0 failed" $L/hubcore_stage_$s.log || { grep -q "^FAIL" $L/hubcore_stage_$s.log || fail "stage $s: no '0 failed' line in its log ($L/hubcore_stage_$s.log)"; rc=1; }
     # NARROW and THIN are gates, on a cache hit too (the log comes back with the board)
-    python3 $T/narrow_gate.py $L/hubcore_stage_$s.log || rc=1
+    gate "narrow gate, stage $s (narrow_gate.py)" $L/hubcore_narrow_$s.log . python3 $T/narrow_gate.py $L/hubcore_stage_$s.log || rc=1
 done
 # ROUTE_GATES=0: stages only (variants.sh routes the locked stages once this way, for every variant's cache hit)
-[ "$ROUTE_GATES" != 0 ] || exit $rc
-$PY $T/routing_debt.py $B --json $L/hubcore_debt.json 2>/dev/null || rc=1
-$PY $T/tile_rule_check.py $B FC_V3.2_Hub_Core/tiles 2>/dev/null > $L/hubcore_rules.log || rc=1
-grep -E "^FAIL|^tile rule" $L/hubcore_rules.log
-$PY $T/rf_feed_check.py $B 2>/dev/null > $L/hubcore_rf.log || rc=1
-grep -E "^FAIL|^rf feed" $L/hubcore_rf.log
-$PY $T/layer_plan.py $B --check 2>/dev/null > $L/hubcore_l5.log || rc=1
-grep "^L5" $L/hubcore_l5.log
+[ "$ROUTE_GATES" != 0 ] || finish
+gate "routing debt and angle gate (routing_debt.py)" $L/hubcore_debt.log . $PY $T/routing_debt.py $B --json $L/hubcore_debt.json || rc=1
+gate "tile rules (tile_rule_check.py)" $L/hubcore_rules.log "^tile rule" $PY $T/tile_rule_check.py $B FC_V3.2_Hub_Core/tiles || rc=1
+gate "RF feeds (rf_feed_check.py)" $L/hubcore_rf.log "^rf feed" $PY $T/rf_feed_check.py $B || rc=1
+gate "L5 pours (layer_plan.py --check)" $L/hubcore_l5.log "^L5" $PY $T/layer_plan.py $B --check || rc=1
 # no L5 pour necked between its source and a heavy load: the minimum cut of copper, mm (stage 5 review 3, M1)
-$PY $T/l5_leg_check.py $B --list 2>/dev/null > $L/hubcore_l5leg.log || rc=1
-grep -E "^FAIL|^L5 leg [A-Z_0-9]*:|^L5 leg check" $L/hubcore_l5leg.log
+gate "L5 legs (l5_leg_check.py)" $L/hubcore_l5leg.log "^L5 leg [A-Z_0-9]*:|^L5 leg check" $PY $T/l5_leg_check.py $B --list || rc=1
 # no track of another net over or under a slot of merged antipads in L2, L4 or an L5 pour (stage 5 review 2, X3)
-$PY $T/plane_slot_check.py $B 2>/dev/null > $L/hubcore_slots.log || rc=1
-grep -E "^FAIL|^WARN|^plane slot" $L/hubcore_slots.log
+gate "plane slots (plane_slot_check.py)" $L/hubcore_slots.log "^WARN|^plane slot" $PY $T/plane_slot_check.py $B || rc=1
 # the signal buses (buses.py), once their stage has run: every net whole (the ones buses.LEFT_OPEN names excepted) and
 # within its via limit, no clock beside another bus's net for more than 5 mm
 case " $(echo $STAGES) " in *" mcubus "*)
-    $PY $T/bus_report.py $B --check 2>/dev/null > $L/hubcore_bus.log || rc=1
-    grep -E "^FAIL|^bus " $L/hubcore_bus.log
+    gate "buses (bus_report.py --check)" $L/hubcore_bus.log "^bus " $PY $T/bus_report.py $B --check || rc=1
     # the MCU's fan-out (recipes.MCU_FAN): every escape via where it was drawn, a ground-plane web between it and its
     # neighbours, and no signal pin left bare
-    $PY $T/fanout_report.py $B --check 2>/dev/null > $L/hubcore_fanout.log || rc=1
-    grep -E "^FAIL|^fan-out|^USB pair" $L/hubcore_fanout.log;;
+    gate "MCU fan-out (fanout_report.py --check)" $L/hubcore_fanout.log "^fan-out|^USB pair" $PY $T/fanout_report.py $B --check || rc=1;;
 esac
 # the routed board still prints no reference designator and still has its labels
-$PY $T/silk.py $B --check 2>/dev/null > $L/hubcore_silkcheck.log || rc=1
-grep -E "^FAIL|^silk check" $L/hubcore_silkcheck.log
+gate "silk (silk.py --check)" $L/hubcore_silkcheck.log "^silk check" $PY $T/silk.py $B --check || rc=1
 # parts moved after placement (tiles.LATE_MOVE) stand where the placement-time gates would have let them, and the
 # hand-serviced parts are still reachable with those parts where they ended
-$PY $T/late_move_check.py $B 2>/dev/null > $L/hubcore_latemove.log || rc=1
-grep -E "^FAIL|^late move" $L/hubcore_latemove.log
-$PY $T/access_check.py $B 2>/dev/null > $L/hubcore_access_routed.log || rc=1
-grep -E "^FAIL|^access check" $L/hubcore_access_routed.log
+gate "late moves (late_move_check.py)" $L/hubcore_latemove.log "^late move" $PY $T/late_move_check.py $B || rc=1
+gate "access (access_check.py)" $L/hubcore_access_routed.log "^access check" $PY $T/access_check.py $B || rc=1
 # no copper of another net inside the crystals' and their load capacitors' keep-out, whoever laid it (buses.CRYSTAL_WAIVER)
-$PY $T/crystal_keepout_check.py $B 2>/dev/null > $L/hubcore_crystal.log || rc=1
-grep -E "^FAIL|^crystal keep-out" $L/hubcore_crystal.log | cut -c1-200
+GATE_W=200
+gate "crystal keep-out (crystal_keepout_check.py)" $L/hubcore_crystal.log "^crystal keep-out" $PY $T/crystal_keepout_check.py $B || rc=1
+GATE_W=
 # no pad of a net that still has an open connection is walled in by the copper laid so far (the escape flood of the
 # stage 5 review as a gate: escape_gate.sh; the first I2C lay closed five pads in and nothing saw it)
-sh $T/escape_gate.sh $B $L "$state" || rc=1
+gate "escape, via keep-clear and FIRE keep-out (escape_gate.sh)" $L/hubcore_escape_gate.log . sh $T/escape_gate.sh $B $L "$state" || rc=1
 # DRC of the board as it stands, after the last copper change, on a copy (kicad-cli writes beside the board it reads).
 # First the waiver: the project file's DRC exclusions are written by rule from a first report of this very board
 # (cradle_exclusions.py; an exclusion names its items by UUID, so it fits this build's board only), into the project
@@ -192,10 +189,10 @@ if [ -f $VALLEY ] && $PY $T/cradle_exclusions.py $B $L/hubcore_drc/drc_first.jso
     # the record beside the board names the project file by its hash
     case " $state " in *" ? "*) ;; *) python3 $T/route_state.py write $B $state;; esac
 else
-    echo "FAIL cradle exclusions: not written ($VALLEY missing: run rebuild_cardedge.sh; or no usable first DRC report, $L/hubcore_drc/drc_first.log)"; rc=1
+    fail "cradle exclusions: not written ($VALLEY missing: run rebuild_cardedge.sh; or no usable first DRC report, $L/hubcore_drc/drc_first.log)"; rc=1
 fi
 cp ${B%.kicad_pcb}.kicad_pro $L/hubcore_drc/board.kicad_pro
 $KDRC -o $L/hubcore_drc/drc.json $L/hubcore_drc/board.kicad_pcb > $L/hubcore_drc/drc.log 2>&1
-python3 $T/drc_gate.py $L/hubcore_drc/drc.json || rc=1
-python3 $T/exclusion_pairs.py $B || rc=1
-exit $rc
+gate "DRC (drc_gate.py)" $L/hubcore_drc_gate.log . python3 $T/drc_gate.py $L/hubcore_drc/drc.json || rc=1
+gate "exclusion pairing (exclusion_pairs.py)" $L/hubcore_pairs.log . python3 $T/exclusion_pairs.py $B || rc=1
+finish

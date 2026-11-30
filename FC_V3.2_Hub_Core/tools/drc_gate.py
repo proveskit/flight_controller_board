@@ -50,8 +50,11 @@ if __name__ == "__main__":
         with open(sys.argv[1]) as f:
             fails, excluded, unconnected = read(f.read())
     except (OSError, ValueError, KeyError) as e:
-        sys.exit("DRC gate: FAIL, no usable report: %s" % e)
+        print("FAIL DRC gate: no usable report: %s" % e)
+        sys.exit(1)
     by_type = lambda c: ", ".join("%s %d" % (t, n) for t, n in sorted(c.items())) or "none"      # noqa: E731
+    if fails:
+        print("FAIL DRC gate: %d errors not excluded: %s" % (sum(fails.values()), by_type(fails)))
     print("DRC gate: %s; errors not excluded: %s; excluded by the project file: %s; unconnected items %d (not read here)"
           % ("FAIL, %d not excluded" % sum(fails.values()) if fails else "pass, 0 not excluded", by_type(fails), by_type(excluded), unconnected))
     sys.exit(1 if fails else 0)

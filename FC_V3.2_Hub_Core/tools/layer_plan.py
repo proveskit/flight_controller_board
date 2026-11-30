@@ -281,6 +281,8 @@ for net in L5_NETS:
     bad += stray + len(out)
     print(f"L5 {net}: {u.OutlineCount()} pieces; {len(access.get(net, []))} vias and through-hole pads, {main} in the main piece, "
           f"{stray} in other pieces, {len(out)} outside the pour" + (": " + " ".join(f"({x:.1f},{y:.1f})" for x, y in out[:8]) if out else ""))
+    if stray + len(out):
+        print(f"FAIL L5 pour {net}: not whole: {stray} vias and through-hole pads in other pieces, {len(out)} outside the pour")
 if not CHECK:
     print(f"layer plan F zones: {sum(1 for z in b.Zones() if z.GetZoneName().startswith('plan:'))} (GND L2/L4/L6, L5 power)")
 sys.exit(1 if bad else 0)     # a split pour fails the rebuild as well as the check

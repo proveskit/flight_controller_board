@@ -28,7 +28,8 @@ if __name__ == "__main__":
         with open(pcb[:-len("kicad_pcb")] + "kicad_pro") as f:
             bad, keys = unpaired(board_text, f.read())
     except (OSError, ValueError) as e:
-        sys.exit("FAIL exclusion pairing: no usable board and project file: %s" % e)
+        print("FAIL exclusion pairing: no usable board and project file: %s" % e)
+        sys.exit(1)
     for k in bad[:5]:
         print("FAIL exclusion pairing: %s names an item that is not in the board" % k)
     print("exclusion pairing: %d of %d DRC exclusions of the project file name items of this board, %d failures%s"

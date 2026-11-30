@@ -7,6 +7,8 @@ pads (ratsnest), width changes (neck-downs). Board-wide:
   cross-subsystem nets (a track crossing the outline of a tile that owns none of the net's pads),
   plane debt: any track on a solid GND layer (SOLID_GND), and each extra filled island of a GND zone there.
 Unrouted connections are not debt here; DRC counts them.
+Exits 1 on a segment off the 45-degree multiples, a joint the angle gate fails or a --require net that is not whole,
+with one FAIL line each (the angle gate's capped at FAIL_CAP, then the number left out).
 """
 import json
 import math
@@ -22,6 +24,7 @@ import tiles as T  # noqa: E402
 
 SOLID_GND = ("In1.Cu", "In3.Cu")     # layer plan F: L2 and L4 are solid GND, never cut
 DETOUR = 1.5
+FAIL_CAP = 20            # FAIL lines the angle gate prints before it gives the number left out
 mm = pcbnew.ToMM
 
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -160,6 +163,7 @@ for z in b.Zones():
 
 # angle gate: every segment at a multiple of 45 degrees, and no acute angle where two segments of a net meet
 bad_angle, acute = [], []
+fail_lines = []         # one per segment or joint the gate fails: what, where, net (printed as FAIL lines)
 ends = defaultdict(list)
 for t in b.GetTracks():
     if t.GetClass() == "PCB_VIA" or not t.GetNetname():
@@ -171,6 +175,7 @@ for t in b.GetTracks():
     ang = math.degrees(math.atan2(e_[1] - a_[1], e_[0] - a_[0])) % 45
     if min(ang, 45 - ang) > 0.5 and L > 0.05:
         bad_angle.append(f"{t.GetNetname().split('/')[-1]} {t.GetLayerName()} ({a_[0]:.2f},{a_[1]:.2f})-({e_[0]:.2f},{e_[1]:.2f})")
+        fail_lines.append(f"segment off a 45-degree multiple at ({a_[0]:.2f}, {a_[1]:.2f}) net {t.GetNetname().split('/')[-1]} on {t.GetLayerName()}")
     for p_, q_ in ((a_, e_), (e_, a_)):
         ends[(t.GetNetname(), t.GetLayerName(), round(p_[0], 3), round(p_[1], 3))].append((q_[0] - p_[0], q_[1] - p_[1]))
 via_at = defaultdict(list)
@@ -198,6 +203,7 @@ for k, vs in ends.items():
             limit = math.cos(math.radians(134.5)) if len(vs) == 2 else math.cos(math.radians(89.5))
             if cosang > limit:
                 acute.append(f"{k[0].split('/')[-1]} {k[1]} at ({k[2]:.2f},{k[3]:.2f})")
+                fail_lines.append(f"{'corner sharper than 45 degrees' if len(vs) == 2 else 'acute joint'} at ({k[2]:.2f}, {k[3]:.2f}) net {k[0].split('/')[-1]} on {k[1]}")
 # a track that ends on the middle of another track of its net: the two sides must both be 90 degrees or more
 segs_of = defaultdict(list)
 for t in b.GetTracks():
@@ -220,6 +226,7 @@ for (n_, ln), sg in segs_of.items():
                         v1, v2 = (q_[0] - p_[0], q_[1] - p_[1]), (h1[0] - h0[0], h1[1] - h0[1])
                         if (v1[0] * v2[0] + v1[1] * v2[1]) / (math.hypot(*v1) * math.hypot(*v2) + 1e-12) > math.cos(math.radians(89.5)):
                             acute.append(f"{n_.split('/')[-1]} {ln} acute joint of near ends at ({p_[0]:.2f},{p_[1]:.2f})")
+                            fail_lines.append(f"acute joint of near ends at ({p_[0]:.2f}, {p_[1]:.2f}) net {n_.split('/')[-1]} on {ln}")
                     continue
                 L = math.dist(c_, d_)
                 if L < 1e-4:
@@ -231,6 +238,7 @@ for (n_, ln), sg in segs_of.items():
                     cosang = abs(v1[0] * v2[0] + v1[1] * v2[1]) / (math.hypot(*v1) * math.hypot(*v2) + 1e-12)
                     if math.cos(math.radians(89.5)) < cosang < 0.999:      # collinear overlap is not a joint
                         acute.append(f"{n_.split('/')[-1]} {ln} mid-span join at ({p_[0]:.2f},{p_[1]:.2f})")
+                        fail_lines.append(f"acute mid-span join at ({p_[0]:.2f}, {p_[1]:.2f}) net {n_.split('/')[-1]} on {ln}")
 b.BuildConnectivity()
 unrouted = b.GetConnectivity().GetUnconnectedCount(True)     # true count: kicad-cli DRC lists at most 499
 tot_len = sum(r["len"] for r in rows.values())
@@ -296,6 +304,15 @@ if "--require" in sys.argv:
                 for g_ in sorted(groups.values(), key=len)[:-1]:
                     print(f"  {want}: apart from the main piece: {' '.join(g_[:12])}")
     print(f"required nets: {len(open_nets)} not whole" + (": " + ", ".join(open_nets) if open_nets else ""))
+# every way this script exits 1 prints a line that starts with FAIL (route.sh shows and counts those): the nets that
+# are not whole, and the angle gate's segments and joints, FAIL_CAP of them and the number left out
+for x in open_nets:
+    print(f"FAIL required nets: {x.split(' (')[0]} is not whole ({x.split(' (')[1]}")
+total = f"{len(bad_angle)} segments off 45-degree multiples and {len(acute)} acute or right-angle joints"
+for x in fail_lines[:FAIL_CAP]:
+    print(f"FAIL angle gate: {total}: {x}")
+if len(fail_lines) > FAIL_CAP:
+    print(f"FAIL angle gate: {total}: {len(fail_lines) - FAIL_CAP} more not listed here ({len(fail_lines)} in all)")
 print(f"angle gate: {len(bad_angle)} segments off 45-degree multiples, {len(acute)} acute or right-angle joints")
 for x in bad_angle[:20] + acute[:20]:
     print("ANGLE", x)

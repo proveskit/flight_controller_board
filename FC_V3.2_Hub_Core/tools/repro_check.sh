@@ -23,16 +23,16 @@ i=1
 while [ $i -le ${1:-1} ]; do
     export HUBCORE_LOGDIR=$base/build$i      # one folder per build, shared by its rebuild and its route
     mkdir -p $HUBCORE_LOGDIR || exit 1
-    sh $T/rebuild_cardedge.sh "$H" > $HUBCORE_LOGDIR/hubcore_repro_rebuild.log 2>&1 || { grep "^FAIL" $HUBCORE_LOGDIR/hubcore_repro_rebuild.log | head -12; echo "build $i: rebuild failed ($HUBCORE_LOGDIR/hubcore_repro_rebuild.log)"; exit 1; }
+    sh $T/rebuild_cardedge.sh "$H" > $HUBCORE_LOGDIR/hubcore_repro_rebuild.log 2>&1 || { grep "^FAIL" $HUBCORE_LOGDIR/hubcore_repro_rebuild.log | head -12; echo "FAIL reproducibility gate: build $i: rebuild failed ($HUBCORE_LOGDIR/hubcore_repro_rebuild.log)"; exit 1; }
     echo "build $i: $(grep "^placement check" $HUBCORE_LOGDIR/hubcore_repro_rebuild.log)"
-    sh $T/route.sh $STAGES > $HUBCORE_LOGDIR/hubcore_repro_route.log 2>&1 || { echo "build $i: route.sh failed ($HUBCORE_LOGDIR/hubcore_repro_route.log)"; exit 1; }
+    sh $T/route.sh $STAGES > $HUBCORE_LOGDIR/hubcore_repro_route.log 2>&1 || { grep "^FAIL" $HUBCORE_LOGDIR/hubcore_repro_route.log | head -12; echo "FAIL reproducibility gate: build $i: route.sh failed ($HUBCORE_LOGDIR/hubcore_repro_route.log)"; exit 1; }
     got=$($PY $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)
     echo "build $i: $got (committed $want)"
-    [ "$got" = "$want" ] || rc=1
+    [ "$got" = "$want" ] || { echo "FAIL reproducibility gate: build $i gives board $got, not the committed $want"; rc=1; }
     # the board and the project file this build left are a pair (route.sh checked it too; here it is on the line)
     echo "build $i: $(python3 $T/exclusion_pairs.py $B | tail -1)"
-    python3 $T/exclusion_pairs.py $B > /dev/null || rc=1
+    python3 $T/exclusion_pairs.py $B > /dev/null || { echo "FAIL reproducibility gate: build $i: the project file's DRC exclusions do not name items of its board (exclusion_pairs.py)"; rc=1; }
     i=$((i + 1))
 done
-[ $rc = 0 ] && echo "reproducibility gate: ${1:-1} build(s) equal the committed board" || echo "reproducibility gate: FAILED"
+[ $rc = 0 ] && echo "reproducibility gate: ${1:-1} build(s) equal the committed board" || echo "FAIL reproducibility gate: FAILED"
 exit $rc

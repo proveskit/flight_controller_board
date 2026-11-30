@@ -114,7 +114,7 @@ def selftest():
     refused("a pad that is a pattern", (("feeds", "NARROW", "VSOLAR", "J.*", "0.5", "r"),))
     refused("an entry twice", (a, a))
     for b_ in bad:
-        print("narrow_gate selftest FAIL " + b_)
+        print("FAIL narrow_gate selftest: " + b_)
     print("narrow_gate selftest: %s" % ("%d FAILED" % len(bad) if bad else "pass"))
     return 1 if bad else 0
 
@@ -130,5 +130,5 @@ if __name__ == "__main__":
             narrow, thin, stale = judge(f.read())
         bad += ["not accepted: " + l[:200] for l in narrow + thin] + ["accepted, but not in %s: %s" % (p, s) for s in stale]
     for l in bad:
-        print(l)
+        print("FAIL narrow gate: " + l)
     sys.exit(1 if bad else 0)
