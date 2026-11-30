@@ -71,7 +71,7 @@ for z in b.Zones():
               keepout=z.GetIsRuleArea(), prio=z.GetAssignedPriority(), outline=polyset(z.Outline()),
               clearance=mm(z.GetLocalClearance().value()) if hasattr(z.GetLocalClearance(), "value") and z.GetLocalClearance().has_value() else None,
               minw=mm(z.GetMinThickness()), conn=int(z.GetPadConnection()), thermal_gap=mm(z.GetThermalReliefGap()),
-              spoke=mm(z.GetThermalReliefSpokeWidth()), fill={})
+              spoke=mm(z.GetThermalReliefSpokeWidth()), fill={}, rings={})
     if z.GetIsRuleArea():
         zd["ko"] = dict(tracks=z.GetDoNotAllowTracks(), vias=z.GetDoNotAllowVias(), pours=z.GetDoNotAllowZoneFills() if hasattr(z, "GetDoNotAllowZoneFills") else z.GetDoNotAllowCopperPour(),
                         pads=z.GetDoNotAllowPads(), fps=z.GetDoNotAllowFootprints())
@@ -79,6 +79,11 @@ for z in b.Zones():
         for l in z.GetLayerSet().Seq():
             if z.HasFilledPolysForLayer(l):
                 zd["fill"][b.GetLayerName(l)] = polyset(z.GetFilledPolysList(l))
+                if l in (pcbnew.In1_Cu, pcbnew.In3_Cu, pcbnew.In4_Cu):      # the planes as the plane gates read them (planes.py): holes as holes, nothing rounded
+                    ps = pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(l))
+                    ps.Unfracture()
+                    zd["rings"][b.GetLayerName(l)] = [[[(mm(c.CPoint(i).x), mm(c.CPoint(i).y)) for i in range(c.PointCount())] for c in [ps.Outline(o)] + [ps.Hole(o, h) for h in range(ps.HoleCount(o))]]
+                                                      for o in range(ps.OutlineCount())]
     d["zones"].append(zd)
 edge = pcbnew.SHAPE_POLY_SET()
 b.GetBoardPolygonOutlines(edge, True)

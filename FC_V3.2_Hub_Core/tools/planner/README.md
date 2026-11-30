@@ -5,7 +5,7 @@ links of the enable, fault, inhibit and current-monitor nets, and may lay review
 It writes no board: a plan becomes copper only through the recipe passes of `route.sh`.
 
 A plan is a claim until a build. The virtual board runs three of the repository's gates and the beside-rules, the angle gate and the via count as
-the build reads them; the build runs every gate.
+the build reads them, and the build's three plane gates on planes derived from the base's fill (`planes.py`); the build runs every gate.
 
 ## Steps
 
@@ -14,6 +14,7 @@ export PLANNER_WORK=<work folder outside the repository>
 sh tools/planner/mkbase.sh FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_pcb   # dumps, maps, slots (about 1 minute)
 sh tools/planner/plan.sh <tag> joint                                    # or frozen; about 20 minutes, one process
 sh tools/planner/vcheck.sh <tag>                                        # the plan on a virtual board, through the gates; last line VIRTUAL BOARD PASS or FAIL
+<KiCad python> tools/planner/kfill.py <board> $PLANNER_WORK/base0/now.json $PLANNER_WORK/vb/<tag>/vb.json tools   # optional: the plane gates on KiCad's own fill (in memory, 40 s)
 python3 tools/planner/gndv.py <tag>                                     # ground vias for the re-laid I2C nets; then vcheck.sh again
 python3 tools/planner/emit_recipes.py $PLANNER_WORK/runs/<tag>.rep.json <GROUP>   # with the planner's python and PLANNER_WORK set
 ```
@@ -34,6 +35,9 @@ and the search against made-up boards.
 | `f9nets.py`, `study.py`, `defq.py`, `defs.py`, `i2cdefs.py`, `via_bars.json`, `viabar.txt` | Net sets, link lists, reserved lanes and via bars. |
 | `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
 | `vcheck.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks. |
+| `planes.py` | The build's plane gates on the virtual board, by the gates' own code: `l5_leg_check.judge()`, `plane_slot_check.judge()`, `l5_whole.count()` (the count of `layer_plan.py --check`). |
+| `kfill.py` | The same three gates on KiCad's own fill: the virtual board's vias and tracks put on the base board in memory, the zones filled, nothing saved. The measure `planes.py` is held against. |
+| `pb_s7u.json` | Plan pb of run s7u as tracks and vias off and on: a case of `gates_test.py`. |
 | `planner_test.py` | Cases for the checks and the search (no board needed). |
 | `dropnet.py` | A plan with the new links of named nets taken out after the search. |
 | `gndv.py` | The ground vias beside the layer changes of long B.Cu runs of the re-laid I2C nets (`runs/<tag>.gnd.json`; `vb.py` and `emit_recipes.py` read it). |
@@ -64,7 +68,7 @@ gave back 11 of 35 reviewed nets inside their own copper, with these 35 of 35 (F
 | Crystal keep-out | Via land 1.0 mm, F.Cu track edge 0.8 mm from the courtyard | `crystal_keepout_check.py` KEEP 1.0 / 0.8 | `cal.GATEX` xtal |
 | Least run after a turn | 0.15 mm (3 nodes; 0.21 on a diagonal). A shorter piece only on a land (two nodes inside a pad, at a via); a line that goes straight on from a stub's end runs 3 nodes before it turns, from the end itself when that is off the grid | `routing_debt.py` angle gate: a piece under 0.12 mm next to a turn is an acute joint of near ends | `cal.GATEX` minrun; `astar.c` (goal bit 0x200); `planlib.find_tails` |
 | Via limit | 6 between two parts; SDA0 7, FACE4_ENABLE 8 | `buses.I2C_VIAS`, `I2C_VIA_WAIVER`, `SW_VIAS`, `SW_VIA_WAIVER` | `buses_lim.py`; `viacount.py` counts standing vias too |
-| L5 leg via bars | Named boxes shut to new vias. The last box (174.4..180.4, 130.6..133.8) is run s7u's: a via of `~{EFUSE_FLT}` at (177.50, 131.35) cut the VBUSP leg from Q38 to 2.6 mm in build b1 | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt` |
+| L5 leg via bars | Named boxes shut to new vias (`viabar.txt`, the list plan pa ran with: run s7u's box 174.4..180.4, 130.6..133.8 is off again). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `legbar()` in `f9joint.py` |
 | Thermal box at through-hole ground pads | No new F.Cu / B.Cu line within 0.85 mm of the pad's box | KiCad DRC starved_thermal (no distance in the gate) | `gridr.py` gndth |
 | Plane web between vias | Via centre 1.30 mm from another net's barrel | Stricter than DRC (0.80 mm): keeps `plane_slot_check.py` from finding a new slot under standing tracks | `cal.STOCK` web |
 | Board edge, RF corridor, fuses, reserved lanes, FIRE to FIRE 0.45 mm | Unchanged | Same reading as their gates | `grid.py`, `defq.py`, `f9joint.py` |
@@ -85,6 +89,26 @@ the beside-rules (`busgap.py`) and the angle gate (`joints.py`). A link that fai
 the way of that pad are measured by the gate on the plan as it stood before the link (`keepspots.py`), held from then on, and the link is
 searched once more. Every state the plan passes through holds 0 walled pads, 0 shared pockets, 0 bus breaches and 0 joints, so a rip-up for one
 net cannot wall another, and a line that is laid again cannot end up beside a line the plan never touches. `S7_ORACLE=0` turns the loop off.
+
+Since run s7v the same virtual board must also pass the build's plane gates (`planes.py`; `S7_PLANES=0` leaves them out): the L5 leg check, the
+plane slot check and the count of `layer_plan.py --check`. A link whose via cuts an L5 leg under the limit comes off and is searched again
+with its via barred from where it stood: a disc of 0.15 mm round the via, then 0.3 mm (`S7_LEGDISC`), and last the box of the cut as the gate
+prints it with 0.6 mm round it. The gate judges each new place. Every bar stays for the rest of the plan (`legbars` in the report). A link that
+fails the slot gate or splits a pour comes off and stays open.
+
+### The virtual planes
+
+The plane gates read filled zones. `planes.py` makes them from the base board's own fill (`dump.py` writes it as `rings`: holes as holes,
+nothing rounded): round every new via that is not of the zone's net it cuts the hole KiCad's filler leaves (24 sides round the land radius +
+0.25 mm + 0.0005 mm, read off the base's fill), then takes out copper narrower than the zone's least width within reach of those holes, as the
+filler prunes it. The antipad of a via the plan takes off is filled back where the void round it holds nothing but antipads of standing vias;
+elsewhere it stays open (less copper than the build, never more). A zone no new via touches keeps the base's polygons to the last digit.
+
+Measured against `kfill.py` (KiCad's filler on the same vias) for the bare board and plans pa and pb: the L5 leg lines and the pour counts are
+equal to the letter; pa reads build b1's own eleven leg lines. The slots are the same slots with areas within 0.01 mm2, but one that holds an
+antipad left open (0.99 mm2 more). Where two antipads merge through a pruned web, the void's edge on the web is within 0.011 mm of KiCad's (one
+case, F4_SDA by a ground via at (123.8, 157.75)). The slot gate samples a line every 0.02 mm against 0.05 mm, so a line along such a web can read
+on either side of the limit: `kfill.py` settles it.
 
 `plan.sh` also holds a start list (`keeps_j2.json`, `keeps_f1.json`): the spots the F9 replay kept after its trial plans. The lists guard
 nothing by themselves any more, because the gate has changed since they were made. They shape the plan: with `keeps_j2.json` 25 of 41 links
@@ -117,6 +141,24 @@ model the L5 legs, so the neck is now a box of `viabar.txt`. With it the link ha
 Plan pb is the board's copper (build b2, copper hash 247304436344e13b, 80 unconnected items; 86 before). The VBUSP leg reads 2.8 mm, as
 before the plan. `mkbase.sh` and `keepsrefresh.py` run again on this board before the next plan.
 
+## Run s7v: the plane gates on the virtual board (2026-11-30)
+
+Build b1 failed a gate the virtual board did not run. `planes.py` now runs the build's three plane gates there, `vcheck.sh` counts them in its
+verdict, and the loop holds every link to them. Plans pa and pb are run s7u's; pc and pd are pa's settings planned again with the gates in the
+loop (`viabar.txt` as pa had it). Build b2 of plan pb (run s7u) reads the same leg, pour and slot lines as the virtual planes of pb, but for the
+L5 slot area (303.5 mm2 built, 304.4 virtual: the antipad left open).
+
+| Plan | Links closed | New vias | New mm | L5 leg, virtual board | KiCad's fill (`kfill.py`) | Build |
+| --- | --- | --- | --- | --- | --- | --- |
+| pa | 25 of 41 | 31 | 538 | FAIL, 5 lines: VBUSP Q38 to U45, U49, U10, U12, U37 at 2.6 mm, box (175.4..179.4, 131.6..132.8) | the same 11 lines | b1: the same 11 lines |
+| pb | 24 of 41 | 25 | 498 | pass, 2.8 mm | pass, 2.8 mm | b2: pass, 2.8 mm |
+| pc: the loop bars the cut's box | 24 of 41 | 25 | 498 | pass, 2.8 mm (the plan is pb's, item for item) | pass, 2.8 mm | not built |
+| pd: the loop bars a disc round the via first | 25 of 41 | 31 | 538 | pass, 2.8 mm | pass, 2.8 mm | not built |
+
+In pd the link U43.6 to U18.84 comes off once (2.6 mm), a disc of 0.15 mm round (177.50, 131.35) is shut, and the link is laid again with
+its via at (177.50, 131.20). Every other net's copper is pa's. The leg then reads 2.8 mm against a limit of 2.8: no margin, as on the base
+board, where the same neck reads 2.8 before any plan. `~{EFUSE_FLT}` still needs its via entry (7 between U18 and U43), as in pa.
+
 What run s7j found, and what holds now (run s7jfix, 2026-11-30):
 
 | Defect of plan jg8 and its re-plans | Cause | Now |
@@ -127,12 +169,12 @@ What run s7j found, and what holds now (run s7jfix, 2026-11-30):
 
 ## Not modelled
 
-- KiCad DRC, plane slots, the L5 leg, tile rules and `bus_report.py` need the filled board.
+- KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.
 - The planner's own via count leaves out vias inside standing copper. `viacount.py` on the virtual board is the figure to read.
 - `via_bars.json` holds the via bars of the board the I2C plan was made on. A two-pad part moved since keeps its bar at the old place.
 - The ILM bar does not follow a movable line that is laid again, and the load-enable rule (`buses.SW_LOAD`) has no bar: the loop refuses the
   link that breaks either rule, it does not steer the search away.
 - Run jg8 of the F9 replay cannot be made again: its links lie on their own net's copper.
-- A link the loop refuses is not searched another way, but for the held spots: a refused link stays open.
-- The loop runs the escape gate, the beside-rules and the angle gate. The via and FIRE keep-outs and the clearance check run in `vcheck.sh` only
+- A link the loop refuses is not searched another way, but for the held spots and the L5 leg cuts: a refused link stays open.
+- The loop runs the escape gate, the beside-rules, the angle gate and the plane gates. The via and FIRE keep-outs and the clearance check run in `vcheck.sh` only
   (their bars held in every plan so far).
