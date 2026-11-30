@@ -14,7 +14,7 @@ from shapely.ops import unary_union
 from shapely.strtree import STRtree
 from rv import poly, pad_geom, seg_geom
 from grid import P, X0, Y0, NX, NY
-import f9nets
+import f9nets, viabar
 
 HERE = os.path.dirname(os.path.abspath(__file__)); WORK = os.environ["PLANNER_WORK"]; tag = sys.argv[1]
 MIN_RUN, REACH, NEAR, VR, GAP = 20.0, 3.0, 0.9, 0.3, 0.21
@@ -39,7 +39,7 @@ tree = STRtree(foreign)
 pours = unary_union([poly(z["outline"]) for z in d["zones"] if not z["keepout"] and sh(z["net"]) != "GND" and set(z["layers"]) & set(SIG)])
 l5 = unary_union([poly(z["outline"]) for z in d["zones"] if not z["keepout"] and sh(z["net"]) in ("VBUSP", "RF_VCC") and "L5_PWR" in z["layers"]])
 mcu = unary_union([poly(z["outline"]) for z in d["zones"] if z["keepout"] and z["name"] == "mcu_escape"])
-bars = unary_union([box(*[float(c) for c in q.split(",")]) for q in open(HERE + "/viabar.txt").read().strip().split(";")])
+bars = unary_union([box(*q) for q in viabar.boxes()])
 keeps = []
 for k in json.load(open(WORK + "/runs/%s.rep.json" % tag)).get("held", []) + (json.load(open(os.environ["SWQ_KEEPS"])) if os.environ.get("SWQ_KEEPS") else []):
     if "box" in k: keeps.append(box(*k["box"]).buffer(VR)); continue

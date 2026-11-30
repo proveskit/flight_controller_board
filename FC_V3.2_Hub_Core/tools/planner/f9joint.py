@@ -7,6 +7,7 @@ import sys, json, math, time, os, collections
 import study, f9nets as s7nets
 os.environ["SWQ_NETS"] = ",".join(s7nets.ALL)
 from planlib import *
+import viabar as _viabar
 import defq, defs
 tag = sys.argv[1]; spec = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}; NIT = int(os.environ.get("SWQ_NIT", "10"))
 LIM = int(os.environ.get("SWQ_LIM", "6")); HARD = int(os.environ.get("SWQ_HARD", "8")); P0 = float(os.environ.get("SWQ_P0", "0.6")); PG = float(os.environ.get("SWQ_PG", "1.5")); HINC = 0.7
@@ -29,7 +30,7 @@ res = [e for e in defq.RES_KEEP if not defq._LANE(e) and not own(e)]
 ROUND = [tuple(float(v) for v in q.split(",")) for q in os.environ.get("S7_ROUNDSPOT", "").split(";") if q]
 for q in ROUND:
     res = [e for e in res if not (abs(e[1][0] - (q[0] - 0.6)) < 1e-6 and abs(e[1][1] - (q[1] - 0.6)) < 1e-6 and abs(e[1][2] - (q[2] + 0.6)) < 1e-6) and not (abs(e[1][0] - (q[0] - 0.8)) < 1e-6 and abs(e[1][1] - (q[1] - 0.8)) < 1e-6 and abs(e[1][2] - (q[2] + 0.8)) < 1e-6)]
-os.environ["SWQ_VIABAR"] = open(HERE + "/viabar.txt").read().strip(); os.environ["SWQ_L5HARD"] = ""; os.environ.setdefault("SWQ_KEEPS", "")
+os.environ["SWQ_VIABAR"] = open(_viabar.FILE).read().strip(); os.environ["SWQ_L5HARD"] = ""; os.environ.setdefault("SWQ_KEEPS", "")
 pl = Plan(f, BASE + "/" + os.environ.get("F9_STATIC", "gate") + ".npz", BASE + "/slots.json", res); pl.avoid = 30.0; pl.RES = res
 for k_, bx_, ns_ in defq._ZLANES: pl.lane(k_, bx_, ns_); pl.lane_names.append("zlane")
 import indkeep, keepsapply; keepsapply.apply(pl)

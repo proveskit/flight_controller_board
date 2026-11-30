@@ -21,6 +21,7 @@ LOADSW = lambda n: ("FACE" in n and "ENABLE" in n) or n in ("PAYLOAD_PWR_ENABLE"
 DX = (1, 1, 0, -1, -1, -1, 0, 1); DY = (0, 1, 1, 1, 0, -1, -1, -1)
 RNAMES = ("reserve", "fid", "xtal", "viabar", "indcourt", "swnode", "hizvia", "keepspot", "keepway", "keepbox", "u50", "round", "firegap", "held"); RBIT = {n: np.uint32(1 << i) for i, n in enumerate(RNAMES)}
 import cal as _cal
+import viabar as _viabar
 CALX = _cal.STOCKX if _cal.MODE == "stock" else _cal.GATEX
 import f9nets as _f9
 GF_T = np.uint16(sum(1 << i for n, i in dict(trk=0, via=1, pad=2, zone=3, edge=4, xtal=5, u13=6, rf=7, gndth=8, hiz=9, finger=10, fuse=11).items() if "T:" + n in CALX["gf"]))
@@ -54,8 +55,7 @@ class Plan:
         for r_, kp_ in (("Y2", 1.0), ("Y3", 1.0), ("C89", 0.8), ("C90", 0.8), ("C91", 0.8), ("C92", 0.8)):
             g_ = poly(self.b.fp[r_]["court"]); stamp_poly(self.resV, g_.buffer(kp_ + VR + CALX["xtal"]), 0.0, RBIT["xtal"]); stamp_poly(self.resT[0], g_.buffer(kp_ + 0.1 + CALX["xtal"]), 0.0, RBIT["xtal"])
         # s6u: via bars named for this run (SWQ_VIABAR "x0,y0,x1,y1;..."): places where a via would neck an L5 pour leg (l5_leg_check.py on the trial board)
-        for s_ in [s for s in os.environ.get("SWQ_VIABAR", "").split(";") if s]:
-            x0, y0, x1, y1 = map(float, s_.split(",")); self.resV[iy(y0):iy(y1) + 1, ix(x0):ix(x1) + 1] |= RBIT["viabar"]
+        _viabar.stamp(self.resV, RBIT["viabar"], ix, iy, os.environ.get("SWQ_VIABAR", ""))
         self.taildir = {}
         self.lanes = []      # s6z: (layer or None for vias, mask, nets that may use it): a reserved lane, shut to every other planned net
         self.nets = {}; self.log = []; self.cls = {}; self.avoid = 8.0; self.bits_ctl = np.uint64(0); self.bits_ilm = np.uint64(0); self.bits_fast = np.uint64(0); self.bits_bus = np.uint64(0); self.bits_scl = np.uint64(0); self.bits_mov = np.uint64(0); self.blobw = float(os.environ.get("SWQ_BLOBW", "20")); self.pair = float(os.environ.get("SWQ_PAIR", "0")); self.pair_r = float(os.environ.get("SWQ_PAIRR", "0.56"))

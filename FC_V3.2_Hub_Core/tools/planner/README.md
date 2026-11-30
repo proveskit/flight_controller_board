@@ -33,6 +33,7 @@ and the search against made-up boards.
 | `plan.sh`, `f9joint.py`, `planlib.py`, `astar.c` | The plan: negotiation with rip-up over a 0.05 mm grid, 45 degree turns, three signal layers. |
 | `cal.py` | Every margin of the maps, with the gate it mirrors. `F9_CAL=stock` gives the old values back (for a replay only). |
 | `f9nets.py`, `study.py`, `defq.py`, `defs.py`, `i2cdefs.py`, `via_bars.json`, `viabar.txt` | Net sets, link lists, reserved lanes and via bars. |
+| `viabar.py`, `legprobe.py` | The boxes of `viabar.txt` as the plan and `gndv.py` read them; the point-by-point measure of where one more via cuts an L5 leg under the limit, and the boxes made from it. |
 | `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
 | `vcheck.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks. |
 | `planes.py` | The build's plane gates on the virtual board, by the gates' own code: `l5_leg_check.judge()`, `plane_slot_check.judge()`, `l5_whole.count()` (the count of `layer_plan.py --check`). |
@@ -68,7 +69,7 @@ gave back 11 of 35 reviewed nets inside their own copper, with these 35 of 35 (F
 | Crystal keep-out | Via land 1.0 mm, F.Cu track edge 0.8 mm from the courtyard | `crystal_keepout_check.py` KEEP 1.0 / 0.8 | `cal.GATEX` xtal |
 | Least run after a turn | 0.15 mm (3 nodes; 0.21 on a diagonal). A shorter piece only on a land (two nodes inside a pad, at a via); a line that goes straight on from a stub's end runs 3 nodes before it turns, from the end itself when that is off the grid | `routing_debt.py` angle gate: a piece under 0.12 mm next to a turn is an acute joint of near ends | `cal.GATEX` minrun; `astar.c` (goal bit 0x200); `planlib.find_tails` |
 | Via limit | 6 between two parts; SDA0 7, FACE4_ENABLE 8 | `buses.I2C_VIAS`, `I2C_VIA_WAIVER`, `SW_VIAS`, `SW_VIA_WAIVER` | `buses_lim.py`; `viacount.py` counts standing vias too |
-| L5 leg via bars | Named boxes shut to new vias (`viabar.txt`, the list plan pa ran with: run s7u's box 174.4..180.4, 130.6..133.8 is off again). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `legbar()` in `f9joint.py` |
+| L5 leg via bars | Named boxes shut to new vias (`viabar.txt`: the list plan pa ran with, and since run s7x the VBUSP neck north-west of Q38 as measured, 31 boxes, see below). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `legbar()` in `f9joint.py` |
 | Thermal box at through-hole ground pads | No new F.Cu / B.Cu line within 0.85 mm of the pad's box | KiCad DRC starved_thermal (no distance in the gate) | `gridr.py` gndth |
 | Plane web between vias | Via centre 1.30 mm from another net's barrel | Stricter than DRC (0.80 mm): keeps `plane_slot_check.py` from finding a new slot under standing tracks | `cal.STOCK` web |
 | Board edge, RF corridor, fuses, reserved lanes, FIRE to FIRE 0.45 mm | Unchanged | Same reading as their gates | `grid.py`, `defq.py`, `f9joint.py` |
@@ -179,6 +180,18 @@ The merge of run s7v into the board of plan pb (aa76790), then the one link plan
   (limit 2.8) at (175.4..179.4, 132.8), pours whole, 0 slot crossings. The build read the same line.
 - The link holds 7 vias from U18.84 to U43.6 (the MCU's escape via and six more): `buses.SW_VIA_WAIVER` names it with a bound of 7.
 - The leg has no margin. It reads 2.8 mm against a limit of 2.8 before and after this link, as on main.
+
+## Run s7x: the VBUSP neck is barred as measured (2026-11-30)
+
+Review L, L1: the leg from Q38 reads 2.8 mm of 2.8, the via of `~{EFUSE_FLT}` at (177.50, 131.20) stands in its minimum cut, and the loop finds
+a via's place by stepping 0.15 mm off a failure, so the next link through the neck would land on the limit again. `legprobe.py probe` put one
+0.6 mm via of another net at each point of a 0.25 mm grid over (172..183, 128..138) on the board of copper hash c5e1c7c34d828bce and read the
+leg Q38 to U37 with the leg gate's own `judge()` on the virtual planes: 476 of 1845 points leave it under 2.8 mm (1.4 mm at the least).
+`legprobe.py boxes` wrote them as 31 boxes with 0.25 mm round each point, and `viabar.txt` holds them after plan pa's ten. All 476 failing points
+are shut; so are 173 of the 1369 passing ones (the margin, and places inside standing antipads where no via fits). The neck's ends run on out
+of the window: west along y 131.75 and south along x 178.75 the leg is as narrow, and there the loop's leg gate still judges each via.
+The standing vias in the neck stand: a bar shuts new vias only. `planner_test.py` holds the list to build b1's place, to every node within
+0.15 mm of the standing via and to every node of the minimum cut.
 
 ## Not modelled
 

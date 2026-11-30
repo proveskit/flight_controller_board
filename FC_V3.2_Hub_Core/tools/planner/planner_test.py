@@ -119,6 +119,24 @@ case("planes: 0.4 mm apart the web stands, no slot, and the same line passes", r
 res, said = pgate(planes(), web(1.2), trk("X", [(20.0, 15), (21.2, 15)]))
 case("planes: a line of the slot's own net from barrel to barrel passes", res["slots"] == [], said)
 
+# the via bars (viabar.py, viabar.txt): the VBUSP neck on L5 reads 2.8 mm of 2.8, and the loop steps a via 0.15 mm off a failure (review L, L1)
+import viabar as VB
+vix = lambda x: int(round((x - 100.0) / 0.05)); viy = lambda y: int(round((y - 100.0) / 0.05))
+
+
+def shut(x, y, text=None):
+    m = np.zeros((1200, 2000), np.uint32); VB.stamp(m, np.uint32(8), vix, viy, text); return bool(m[viy(y), vix(x)])
+
+
+ring = [(177.50 + dx * 0.05, 131.20 + dy * 0.05) for dx in range(-3, 4) for dy in range(-3, 4)]      # every node within 0.15 mm of the standing via of ~{EFUSE_FLT}
+cutbox = [(175.4 + i * 0.05, 131.3 + j * 0.05) for i in range(81) for j in range(31)]                 # the leg's minimum cut as the 0.05 mm reading gives it
+case("via bars: viabar.txt shuts build b1's via place (177.50, 131.35) and every node within 0.15 mm of the standing via (177.50, 131.20)", shut(177.50, 131.35) and all(shut(x, y) for x, y in ring))
+case("via bars: every node of the VBUSP leg's minimum cut (175.4..179.4, 131.3..132.8) is shut", all(shut(x, y) for x, y in cutbox), [q for q in cutbox if not shut(*q)][:5])
+case("via bars: a node east of the neck (181.50, 131.20) and one north of it (177.50, 127.50) stay open", not shut(181.50, 131.20) and not shut(177.50, 127.50))
+pa_list = ";".join(open(VB.FILE).read().strip().split(";")[:10])
+case("via bars: with plan pa's ten boxes alone the same place is open (the list run s7w planned with)", len(VB.boxes()) == 41 and len(VB.boxes(pa_list)) == 10 and not shut(177.50, 131.35, pa_list))
+case("via bars: a box shuts its edge nodes and nothing a node outside", shut(110.0, 110.0, "110,110,111,111") and shut(111.0, 111.0, "110,110,111,111") and not shut(111.05, 111.0, "110,110,111,111") and not shut(110.0, 109.95, "110,110,111,111"))
+
 # the search (astar.c): a piece shorter than the least run only on a land
 work = tempfile.mkdtemp(prefix="planner_test_")
 try:
