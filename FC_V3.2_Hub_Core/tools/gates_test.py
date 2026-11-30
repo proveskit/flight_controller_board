@@ -39,8 +39,10 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 the keep zone 0.25 mm round a courtyard (review F, F1): FIRE_DEPLOY1_A's run 5 um outside L4's line is a named run, fails
                 without its entry, fails 0.1 mm closer, and 0.3 mm further off its entry is not needed; an antipad outside the courtyard
                 line beside the passing run fails it (review E, E1)
-  fault chain   ~{EFUSE_FLT} (group FAULT, review F, F5): listed with its links and its nine named open pads; a 9-via link fails, with a
-                waiver too; an 8-via link fails without a waiver and is held by one; a link drawn over copper of its own net is refused
+  fault chain   ~{EFUSE_FLT} (group FAULT, review F, F5): listed with its links, its named pieces and open pads and its entry of 7 vias (U18.84 to
+                U43.6, run s7w), and fails without that entry; a 9-via link fails, with an entry of 8 too; an 8-via link fails over the entry
+                of 7 and without an entry, and is held by one of 8; the entry fails as not needed once the chain's tracks are off; a link
+                drawn over copper of its own net is refused
                 (review G: such a link is joined part way and reads fewer vias than it holds)
   connectivity  bus_report.py holds the pads its via walk joins against KiCad's connectivity (review G, G2 / G3): the sound board agrees on
                 every net, the twin pads of U49 pins 1 and 4 taken as one land each; a pad joined only by the middle of a track (its track
@@ -438,12 +440,17 @@ def without_via_at(board, out, net, at):
     return out
 
 
+REMOVED = []      # items taken off a board stay referenced: once the wrappers of the fault line's 156 tracks were collected, every later LoadBoard of the process gave a bare SwigPyObject (run s7w)
+
+
 def without_tracks(board, out, net):
     """The board without the tracks of the named net (its vias stay)."""
     import pcbnew
     b = pcbnew.LoadBoard(board)
-    for t in [t for t in b.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname().split("/")[-1] == net]:
+    ts = [t for t in b.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname().split("/")[-1] == net]
+    for t in ts:
         b.Remove(t)
+    REMOVED.extend(ts)
     b.Save(out)
     return out
 
@@ -1094,7 +1101,7 @@ def main():
     piece = '"U39.6@F.Cu", "U42.6@F.Cu", "U45.6@F.Cu", "U46.6@F.Cu", "U47.6@F.Cu"'
     d = tools(work, "sw_open_piece", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece)])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U39.6@F.Cu U42.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), U18.84@F.Cu" in out, out + err)
+    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U39.6@F.Cu U42.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), (U18.84@F.Cu U43.6@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
     d = tools(work, "sw_open_short", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece.replace(', "U47.6@F.Cu"', ""))])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a named piece one pad short fails", rc == 1 and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
@@ -1130,16 +1137,22 @@ def main():
         d = tools(work, "sw_waiver_%d" % len(RESULTS), edits)
         rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
         case("sw: " + name, rc == 1 and want in out, out + err)
-    # review F, F5: the fault chain ~{EFUSE_FLT} is a net of group FAULT, so its via rule is gated per link of the chain. The fault boards join
-    # two of its loose pads (U43.6, U48.6, 43 mm apart: a joint every 4 mm) by a link of 9 and of 8 vias
+    # review F, F5: the fault chain ~{EFUSE_FLT} is a net of group FAULT, so its via rule is gated per link of the chain. Since run s7w the chain
+    # holds 7 vias from U18.84 to U43.6 by a named entry of 7. The fault boards join the loose pad U48.6 to the MCU's pin U18.84 by a link of 9
+    # and of 8 vias (U43.6 to U48.6, the pair used before, now crosses the laid link)
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: listed in group FAULT with 3 vias at most on a link, its second laid piece and its four pads named open, not failed",
-         rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "3 vias at most on a link of the chain (U39.6 to U45.6;" in out
-         and "(6 pieces; named open: (R186.2@F.Cu U40.6@F.Cu U41.6@F.Cu U44.6@F.Cu U49.4@F.Cu), U18.84@F.Cu, U38.6@F.Cu, U43.6@F.Cu, U48.6@F.Cu)" in out, out + err)
-    flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U43.6 to U48.6), over the " % n
-    w8 = [("buses.py", '    ' + w0, '    "~{EFUSE_FLT}": (8, 8, "test"),\n    ' + w0)]
-    f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 9)
-    f8 = chain_link(rb, copy_board(routed, os.path.join(work, "flt8.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 8)
+    case("fault chain: listed in group FAULT with 7 vias at most on a link under its named entry of 7, its two other laid pieces and its two pads named open, not failed",
+         rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "7 vias at most on a link of the chain (U18.84 to U43.6;" in out
+         and "via waiver ~{EFUSE_FLT}: 7 vias (bound 7, 8 when laid; limit 6 without it)" in out
+         and "(5 pieces; named open: (R186.2@F.Cu U40.6@F.Cu U41.6@F.Cu U44.6@F.Cu U49.4@F.Cu), (U18.84@F.Cu U43.6@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
+    flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U18.84 to U48.6), over the " % n
+    w7 = '"~{EFUSE_FLT}": (7, 8,'
+    w8 = [("buses.py", w7, '"~{EFUSE_FLT}": (8, 8,')]
+    src = open(os.path.join(sound, "buses.py")).read(); a_ = src.index("    # run s7w (plan pe on the board of plan pb)"); e_ = src.index('    ' + w0)
+    assert a_ < src.index(w7) < e_
+    noentry = tools(work, "flt_noentry", [("buses.py", src[a_:e_], "")])
+    f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U48.6", "U18.84", 9)
+    f8 = chain_link(rb, copy_board(routed, os.path.join(work, "flt8.kicad_pcb")), "~{EFUSE_FLT}", "U48.6", "U18.84", 8)
     try:      # review G: U38.6 holds a 4.2 mm F.Cu stub that runs back along the line to U48.6, so a link drawn there joins it part way
         chain_link(rb, copy_board(routed, os.path.join(work, "flt_touch.kicad_pcb")), "~{EFUSE_FLT}", "U48.6", "U38.6", 9)
         touch = "built: bus_report.py reads 6 vias on this 9-via link, the copper's least is 4"
@@ -1157,17 +1170,22 @@ def main():
          rc == 1 and "FACE0_ENABLE: whole" in out and "FAIL connectivity FACE0_ENABLE: the copper walk of path_vias and KiCad's connectivity join different pads; in pieces that differ: "
          "R174.1, U18.38, U38.2; the walk (track ends only): R174.1, U18.38 | U38.2; KiCad (pcbnew connectivity): R174.1, U18.38, U38.2." in out and out.count("\nFAIL ") == 1, out + err)
     rc, out, err = run([py, os.path.join(sound, br), f9, "--check"])
-    case("fault chain: a link of 9 vias fails", rc == 1 and "FAIL " + flt(9) + "6 it may" in out, out + err)
+    case("fault chain: a link of 9 vias fails over its entry of 7", rc == 1 and "FAIL " + flt(9) + "7 it may by its SW_VIA_WAIVER entry" in out, out + err)
     rc, out, err = run([py, os.path.join(sound, br), f8, "--check"])
+    case("fault chain: a link of 8 vias fails over its entry of 7", rc == 1 and "FAIL " + flt(8) + "7 it may by its SW_VIA_WAIVER entry" in out, out + err)
+    rc, out, err = run([py, os.path.join(noentry, br), f8, "--check"])
     case("fault chain: a link of 8 vias fails without a named entry", rc == 1 and "FAIL " + flt(8) + "6 it may" in out, out + err)
+    rc, out, err = run([py, os.path.join(noentry, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("fault chain: without its named entry the chain as laid (7 vias from U18.84 to U43.6) fails at the limit of 6",
+         rc == 1 and "FAIL ~{EFUSE_FLT} holds 7 vias on a link of its chain (U18.84 to U43.6), over the 6 it may" in out and out.count("\nFAIL ") == 1, out + err)
     d = tools(work, "flt_waiver", w8)
     rc, out, err = run([py, os.path.join(d, br), f9, "--check"])
     case("fault chain: a link of 9 vias fails with a named entry of 8 too", rc == 1 and "FAIL " + flt(9) + "8 it may by its SW_VIA_WAIVER entry" in out, out + err)
     rc, out, err = run([py, os.path.join(d, br), f8, "--check"])
     case("fault chain: a link of 8 vias is held by a named entry of 8 (the board still fails: the two pads are no longer loose)",
          rc == 1 and "via waiver ~{EFUSE_FLT}: 8 vias (bound 8" in out and "holds 8 vias" not in out and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
-    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: a named entry for the chain as laid (3 vias) fails as not needed", rc == 1 and "~{EFUSE_FLT} holds 3 vias at most: its SW_VIA_WAIVER entry is not needed" in out, out + err)
+    rc, out, err = run([py, os.path.join(sound, br), without_tracks(rb, copy_board(routed, os.path.join(work, "flt_notrk.kicad_pcb")), "~{EFUSE_FLT}"), "--check"])
+    case("fault chain: with the chain's tracks taken off (no link, 0 vias) its named entry fails as not needed", rc == 1 and "~{EFUSE_FLT} holds 0 vias at most: its SW_VIA_WAIVER entry is not needed" in out, out + err)
     d = tools(work, "sw_load", [("buses.py", 'SW_LOAD_QUIET = ("ILM", "SCL")', 'SW_LOAD_QUIET = ("ILM", "SCL", "F4_SDA")')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a load-switching enable beside a quiet line for more than 5 mm fails (FACE4_ENABLE beside F4_SDA, named quiet for the test)", rc == 1 and "FACE4_ENABLE (a load-switching enable) runs beside F4_SDA" in out, out + err)

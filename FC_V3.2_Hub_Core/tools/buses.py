@@ -370,6 +370,9 @@ SW_VIA_WAIVER = {
     # run s7q (placement proposal D): the solar-side inhibit gate Q9.1 joined to Q8.1 round the north-east of the board
     "INH_EN1": (8, 8, "slow logic, coordinator 00:42Z; placement proposal D. Q7.1 to Q9.1, 83.7 mm new: six vias of the link Q9.1 to Q8.1 and the two of "
                       "Q8.1 to Q7.1. A static inhibit drive (DC); routing debt, 8 vias; the 46 mm F.Cu way walls four SOL_G pads (run s7r, build b3)"),
+    # run s7w (plan pe on the board of plan pb): the MCU's pin U18.84 joined to the fault pin of the face 5 e-fuse U43.6, the first link of the chain's MCU end
+    "~{EFUSE_FLT}": (7, 8, "slow open-drain logic with a 10 k pull-up, coordinator 00:42Z. U18.84 to U43.6: 7 vias on the chain's worst link (measured, run s7u build b1 and "
+                           "run s7w), the MCU's escape via and six more; every other laid link of the chain holds 6 or fewer; routing debt, 7 vias"),
     "FACE4_ENABLE": (8, 8, "U18.60 to R178.1 / U42.2, 155.7 mm: the MCU's escape via and seven more, round the north of the board (the only way "
                            "within 8 the planner's maps hold). A static enable of the face 4 e-fuse; routing debt, 8 vias"),
 }
@@ -491,10 +494,10 @@ SW_OPEN = {
     "INH_EN1": (("J8.2@F.Cu",), "run s7r: the link from R134.1 to the inhibit connector J8.2 has no way within 8 vias on this copper (the crossing west of the MCU); "
                                 "run s7q: the link Q9.1 to Q8.1 is laid round the north-east (83.7 mm, SW_VIA_WAIVER)"),
     "INH_EN2": (("J29.2@F.Cu",), "run s7r: the link from R135.1 to the inhibit connector J29.2 has no way within 8 vias on this copper (the crossing west of the MCU)"),
-    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), "U18.84@F.Cu", "U38.6@F.Cu", "U43.6@F.Cu", "U48.6@F.Cu"),
+    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ("U18.84@F.Cu", "U43.6@F.Cu"), "U38.6@F.Cu", "U48.6@F.Cu"),
                      "runs s6z / s7r / s7q: the links U39.6 / U42.6 / U45.6 / U46.6 / U47.6 are laid (one piece); run s7u: the pull-up R186 with U40 / U41 / U44 / U49 is a second laid "
-                     "piece; the two pieces, the MCU's pin U18.84, U38.6, U43.6 and U48.6 are not joined yet (5 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6, U43.6 to U18.84, U39.6 to U43.6; "
-                     "the link U43.6 to U18.84 was laid in build b1 and its via at (177.50, 131.35) cut the VBUSP leg on L5 to 2.6 mm, so the neck is a via bar in planner/viabar.txt): "
+                     "piece; run s7w: the MCU's pin U18.84 with U43.6 is a third (its via stands at (177.50, 131.20): at (177.50, 131.35), build b1, it cut the VBUSP leg on L5 to 2.6 mm; the planner's "
+                     "loop now reads the leg gate). The three pieces, U38.6 and U48.6 are not joined yet (4 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6, U39.6 to U43.6): "
                      "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
     "INH_EN3": (("J15.2@F.Cu", "Q3.4@F.Cu", "Q11.1@F.Cu"), "run s7u: Q41.4 to R136.1 is laid; the links Q3.4 to Q41.4 and Q11.1 to R136.1 have no way on this copper, and J15.2 to Q3.4 "
                                                          "(item B of the placement packages) closes D20's pocket to one via site for three nets (review I F1; the planner's loop took it off again)"),

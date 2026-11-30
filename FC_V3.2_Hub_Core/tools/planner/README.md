@@ -167,6 +167,19 @@ What run s7j found, and what holds now (run s7jfix, 2026-11-30):
 | `ILM_F2` 10.6 mm beside `F5_SCL` in the build (`b2`) | The virtual board did not hold the beside-rules | `busgap.py` reads 10.6 mm on jg8, the build's figure |
 | Four re-plans walled R161.1 and left D20's three nets one via site | The kept spots were a list made from earlier trials. The kept core of R161.1 held 0.0036 mm2 once the gate refused a via in a pad; jg8 passed because R161.1 still reached D20.2 and a spot west of it, which BATT_SCL took in the re-plans | The gates in the loop. The same four settings, planned again, pass: the link that closed the pocket comes off, five spots are held, and the link is laid another way |
 
+## Run s7w: plan pb extended by one link (2026-11-30)
+
+The merge of run s7v into the board of plan pb (aa76790), then the one link plan pb left out, `~{EFUSE_FLT}` U43.6 to U18.84.
+
+- The plan (pe) is pb extended, not a new joint plan: `mkbase.sh` on the pb board, `plan.sh pe frozen` with `SWQ_ONLY='~{EFUSE_FLT}'`, the
+  fault line's link list cut to that one link in the spec, and the start list measured again on that base (`keepsrefresh.py`, 16 keeps).
+  No reviewed copper moves and no line of pb is touched. The emitter wrote it as its own group S7W, laid after S7U.
+- The loop laid the link with its via at (177.50, 131.35), read the L5 leg at 2.6 mm, took it off, barred 0.15 mm round that place and laid
+  it again with the via at (177.50, 131.20): 39.4 mm, 6 vias. The virtual board and `kfill.py` both read the VBUSP leg at 2.8 mm
+  (limit 2.8) at (175.4..179.4, 132.8), pours whole, 0 slot crossings. The build read the same line.
+- The link holds 7 vias from U18.84 to U43.6 (the MCU's escape via and six more): `buses.SW_VIA_WAIVER` names it with a bound of 7.
+- The leg has no margin. It reads 2.8 mm against a limit of 2.8 before and after this link, as on main.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.
