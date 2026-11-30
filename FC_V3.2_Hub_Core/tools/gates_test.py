@@ -67,6 +67,11 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   virtual planes  the build's L5 leg, plane slot and whole-pour gates on the planner's virtual board (planner/planes.py) of the routed board:
                 the bare board prints the leg gate's own lines; build b1's via of ~{EFUSE_FLT} at (177.50, 131.35) fails the VBUSP leg from Q38
                 under 2.8 mm; plan pb of run s7u passes; with the new vias' antipads left out the same via passes
+  plane gates   the three plane gates of route.sh themselves (l5_leg_check.py, plane_slot_check.py, layer_plan.py --check) on the routed board
+                and on fault boards KiCad's own filler filled (review L, L4): the board passes, and filled again unchanged it prints the same
+                lines; the via of ~{EFUSE_FLT} moved from (177.50, 131.20) to (177.50, 131.35) fails the VBUSP leg from Q38 to five loads under
+                2.8 mm and nothing else; a FACE5_ENABLE line on L5 across the neck fails the leg and the whole-pour count; a FACE1_ENABLE stub
+                on L3 into a VBUSP via row's slot fails the slot gate on L2 and L4; with the leg gate's loader giving back no hole the via passes
 """
 import collections
 import json
@@ -360,6 +365,52 @@ def track_past_pad(board, out, net, pad):
     (t.SetStart if k == 0 else t.SetEnd)(at(d))
     b.Save(out)
     return out
+
+
+def plane_fault(board, out, kind):
+    """The routed board with one fault for the plane gates, its zones filled by KiCad's own filler, saved with its project file. Every piece
+    added joins copper of its own net: KiCad gives a loose piece the net of what it lies on. Returns the number of items changed. kind:
+    "none"   filled again, nothing changed (the control)
+    "via"    the via of ~{EFUSE_FLT} at (177.50, 131.20) and the track ends on it moved to (177.50, 131.35): build b1's via (run s7u)
+    "l5line" a 0.3 mm line of FACE5_ENABLE on L5 through its own via (177.05, 132.65), x 168 to 186: it cuts the VBUSP pour in two
+    "slot"   a 0.2 mm stub of FACE1_ENABLE on L3 from its own line at (148.10, 148.10) to (148.10, 147.50), into the slot of the VBUSP via row"""
+    import pcbnew
+    copy_board(board, out)
+    mm_, b = pcbnew.FromMM, pcbnew.LoadBoard(board)
+    short = lambda t: t.GetNetname().split("/")[-1]
+    at = lambda p, x, y: abs(p.x - mm_(x)) < 2000 and abs(p.y - mm_(y)) < 2000
+
+    def line(layer, name, x0, y0, x1, y1, w):
+        t = pcbnew.PCB_TRACK(b)
+        t.SetStart(pcbnew.VECTOR2I(mm_(x0), mm_(y0)))
+        t.SetEnd(pcbnew.VECTOR2I(mm_(x1), mm_(y1)))
+        t.SetWidth(mm_(w))
+        t.SetLayer(layer)
+        t.SetNetCode(next(q.GetNetCode() for q in b.GetTracks() if short(q) == name))
+        b.Add(t)
+        return 1
+    n = 0
+    if kind == "via":
+        to = pcbnew.VECTOR2I(mm_(177.50), mm_(131.35))
+        for t in b.GetTracks():
+            if short(t) != "~{EFUSE_FLT}":
+                continue
+            if t.GetClass() == "PCB_VIA":
+                if at(t.GetPosition(), 177.50, 131.20):
+                    t.SetPosition(to)
+                    n += 1
+            else:
+                for end, put in ((t.GetStart(), t.SetStart), (t.GetEnd(), t.SetEnd)):
+                    if at(end, 177.50, 131.20):
+                        put(to)
+                        n += 1
+    elif kind == "l5line":
+        n = line(pcbnew.In4_Cu, "FACE5_ENABLE", 168.0, 132.65, 177.05, 132.65, 0.3) + line(pcbnew.In4_Cu, "FACE5_ENABLE", 177.05, 132.65, 186.0, 132.65, 0.3)
+    elif kind == "slot":
+        n = line(pcbnew.In2_Cu, "FACE1_ENABLE", 148.10, 148.10, 148.10, 147.50, 0.2)
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    b.Save(out)
+    return n
 
 
 def dump_with_via(dump, out, net, x, y):
@@ -1267,6 +1318,44 @@ def main():
     d = tools(work, "planes_noantipad", [("planner/planes.py", 'cut = [antipad(v) for v in new if sh(v["net"]) != net]', "cut = []")])
     rc, out, err = planes(d, now, b1via)
     case("virtual planes: with the new vias' antipads left out of the planes the same via passes", rc == 0 and "L5 leg 0 FAIL" in out, (out + err)[-300:])
+    # the three plane gates themselves on boards KiCad's filler filled (review L, L4): the cases above reach their FAIL paths through planes.py only
+    def plane_gates(tdir, board):
+        """(rc, lines) of the leg gate, the slot gate and the whole-pour count as route.sh runs them, with the lists on."""
+        res = []
+        for args in (["l5_leg_check.py", board, "--list"], ["plane_slot_check.py", board, "--list"], ["layer_plan.py", board, "--check"]):
+            rc, out, err = run([py, os.path.join(tdir, args[0])] + args[1:])
+            res.append((rc, [t for t in out.splitlines() if t.startswith(("L5", "FAIL", "WARN", "plane slot", "graze"))]))
+        return res
+    leg0, slot0, whole0 = plane_gates(sound, rb)
+    case("plane gates: the routed board passes the leg gate (VBUSP from Q38 at 2.8 mm), the slot gate and the whole-pour count",
+         (leg0[0], slot0[0], whole0[0]) == (0, 0, 0) and "L5 leg VBUSP: minimum cut Q38 to 6 loads 2.8 mm (limit 2.8)" in leg0[1]
+         and "plane slot check: 0 failures, 0 own-net crossings" in slot0[1] and any(t.startswith("L5 VBUSP: 1 pieces") for t in whole0[1]), str((leg0[1][-2:], slot0[1][-1:], whole0[1][-1:])))
+    fb = os.path.join(work, "plane_none.kicad_pcb")
+    n = plane_fault(rb, fb, "none")
+    case("plane gates: filled again by KiCad with nothing changed, the three gates print the board's own lines", n == 0 and plane_gates(sound, fb) == [leg0, slot0, whole0])
+    fb = os.path.join(work, "plane_via.kicad_pcb")
+    n = plane_fault(rb, fb, "via")
+    leg, slot, whole = plane_gates(sound, fb)
+    fails = [re.match(r"FAIL L5 leg VBUSP Q38 -> (\w+): minimum cut ([0-9.]+) mm at \(175\.4\.\.179\.4, 131\.6\.\.132\.8\)$", t) for t in leg[1] if t.startswith("FAIL")]
+    case("plane gates: the via of ~{EFUSE_FLT} moved to (177.50, 131.35) on a KiCad-filled board fails the VBUSP leg from Q38 to U45, U49, U10, U12 and U37 under 2.8 mm; the other two gates print the board's lines",
+         n == 3 and leg[0] == 1 and len(fails) == 5 and all(fails) and [m.group(1) for m in fails] == ["U45", "U49", "U10", "U12", "U37"] and all(float(m.group(2)) < 2.8 for m in fails)
+         and "L5 leg check: 5 failures" in leg[1] and slot == slot0 and whole == whole0, str([t for t in leg[1] if t.startswith("FAIL")][:1] + leg[1][-1:] + slot[1][-1:]))
+    d = tools(work, "leg_noholes", [("l5_leg_check.py", "for ring in [ps.Outline(i)] + [ps.Hole(i, k) for k in range(ps.HoleCount(i))]:", "for ring in [ps.Outline(i)]:")])
+    rc, out, err = run([py, os.path.join(d, "l5_leg_check.py"), fb, "--list"])
+    case("plane gates: with the leg gate's loader giving back the pours without their holes the same via passes", rc == 0 and "L5 leg check: 0 failures" in out, (out + err)[-300:])
+    fb = os.path.join(work, "plane_l5line.kicad_pcb")
+    n = plane_fault(rb, fb, "l5line")
+    leg, slot, whole = plane_gates(sound, fb)
+    case("plane gates: a FACE5_ENABLE line on L5 across the neck fails the leg gate (5 loads cut off) and the whole-pour count (VBUSP in 2 pieces, 6 in other pieces)",
+         n == 2 and leg[0] == 1 and "L5 leg check: 5 failures" in leg[1] and "FAIL L5 leg VBUSP Q38 -> U37: minimum cut 0.0 mm" in leg[1] and whole[0] == 1
+         and "FAIL L5 pour VBUSP: not whole: 6 vias and through-hole pads in other pieces, 0 outside the pour" in whole[1], str(leg[1][-1:] + whole[1][-1:]))
+    fb = os.path.join(work, "plane_slot.kicad_pcb")
+    n = plane_fault(rb, fb, "slot")
+    leg, slot, whole = plane_gates(sound, fb)
+    sf = [t for t in slot[1] if t.startswith("FAIL")]
+    case("plane gates: a FACE1_ENABLE stub on L3 into the slot of a VBUSP via row fails the slot gate on L2 and L4, and the other two gates pass",
+         n == 1 and slot[0] == 1 and len(sf) == 2 and all("[VBUSP]: L3 FACE1_ENABLE 0.20 mm track (148.10,148.10)-(148.10,147.50)" in t for t in sf) and sf[0].startswith("FAIL L2 slot")
+         and sf[1].startswith("FAIL L4 slot") and "plane slot check: 2 failures, 0 own-net crossings" in slot[1] and (leg[0], whole[0]) == (0, 0), str(sf[:1] + slot[1][-1:]))
     rc, out, err = run([ppy, "-B", os.path.join(sound, "planner", "planner_test.py")]) if os.path.exists(ppy) else (1, "", "no python with numpy and shapely at " + ppy)
     case("planner: its checks and its search pass their own cases (planner_test.py)", rc == 0 and ", 0 failed" in out, (out + err)[-600:])
 
