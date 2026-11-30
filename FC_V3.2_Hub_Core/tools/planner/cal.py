@@ -28,7 +28,8 @@ GATEX = dict(xtal=0.002,                           # crystal_keepout_check.py KE
              exits_open_only=True,                  # the 0.5 mm exit lane out of a pad is no gate: held only for pads of nets with an open link (escape_check.py judges the rest)
              occv=0.2 - 1e-7, occvia=0.2 - 1e-7,            # DRC 0.2 mm, via land to a planned line
              mcu_occ=True,                          # .kicad_dru: 0.15 / 0.15 between planned nets inside mcu_escape
-             minrun=2,                              # routing_debt.py angle gate: 45 degree corners, no least run (a 0.05 mm piece passes); 0.1 mm kept
+             minrun=3,                              # routing_debt.py angle gate, near-ends rule: a piece shorter than half a line + 0.02 mm (0.12) next to a
+                                                    # turn fails (build b3 of run s7j: the 0.05 to 0.1 mm pieces of minrun 2). 3 nodes: 0.15 mm straight, 0.21 on a diagonal
              keepspot=0.001, keepway=0.4,       # escape_check.py: via land 0.5 mm from foreign copper, a 0.2 mm line's centre 0.3 mm
              ind_all=False, ind_court=0.25 + 0.1 + 0.002,      # fire_keepout_check.py: FIRE_KEEP_NETS only; keep zone = courtyard + FIRE_COURT_MARGIN 0.25 (copper)
              hizvia=0.002,                         # tile_rule_check.py hiz track_keep 0.3 mm copper to copper

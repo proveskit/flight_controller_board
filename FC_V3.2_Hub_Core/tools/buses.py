@@ -468,7 +468,8 @@ SW_LOAD_QUIET = ("ILM", "SCL")
 # Nets of SW that are not whole: net -> (the pads left open, why), as I2C_OPEN: each named pad must stand alone and every other
 # pad of the net must be in one piece, so any other break fails (stage 6 review C-3: with the entry naming only the net, a
 # second break of ILM_ARM between U45.7 and R169.1 passed). An entry for a net that is whole fails. A pad is named
-# ref.pin@layer.
+# ref.pin@layer. A tuple of pads in place of a pad names a laid piece that is not joined to the rest yet (run s7j: the plan for the
+# fault chain and INH_EN3 holds several): those pads must be one piece by themselves, no more and no fewer. No entry uses it yet.
 # Empty since stage 6 step 5c: ILM_ARM, the one entry, is laid. It was open at U18.25 because at the e-fuse U45 it shared the
 # one 0.73 mm F.Cu lane north of R169 with U45.6 ~{EFUSE_FLT} (planned together the two did not close: review C-4, planner
 # run d3). R169 now stands 0.35 mm further west (tiles.R169_SHIFT, a late move; coordinator's ruling of 2026-11-28 22:04Z):

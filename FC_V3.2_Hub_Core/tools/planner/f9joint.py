@@ -57,6 +57,23 @@ if _pf and _fg:
     _mv = np.zeros((NY, NX), bool)
     for k in range(3): _mv |= ndimage.binary_dilation(_m[k], iterations=4)
     pl.lanes.append((None, _mv, set(s7nets.ALL) - set(_pf))); pl.lane_names.append("firegap")
+# an analog current-monitor line keeps S7_ILMGAP mm (copper to copper) from the lines bus_report.py takes as switching (buses.SW_NOISY: more than
+# SW_NOISY_MAX mm beside one fails; build b2 of run s7j: ILM_F2 10.6 mm beside F5_SCL). The copper is taken where it stands when the plan starts:
+# a movable line laid again is not followed, so vcheck.sh measures the rule after (fastgap.py). Free within 1.5 mm of an ILM pad (the way out of a pin).
+_ig = float(os.environ.get("S7_ILMGAP", "0.31")); _pi = [n for n in s7nets.ALL if "ILM" in n]
+if _pi and _ig:
+    sys.path.insert(0, os.path.dirname(HERE)); from buses import SW_NOISY as _NZ
+    _nz = lambda n: "ILM" not in n and (any(k in n for k in _NZ[0]) or n in _NZ[1])
+    _m = [np.zeros((NY, NX), bool) for _ in RL]; _g = 0.1 + _ig + 0.005
+    for t in pl.b.tracks:
+        if t["layer"] in RL and _nz(sh(t["net"])): stamp_seg(_m[RL.index(t["layer"])], (t["x1"], t["y1"]), (t["x2"], t["y2"]), t["w"] / 2 + _g)
+    for n_ in s7nets.MOVABLE:
+        for k, pts, w in (BL[n_]["tracks"] if _nz(n_) and n_ in BL else ()):
+            for a_, c_ in zip(pts, pts[1:]): stamp_seg(_m[k], tuple(a_), tuple(c_), w / 2 + _g)
+    _free = np.zeros((NY, NX), bool)
+    for p in pl.b.pads:
+        if sh(p["net"]) in _pi: stamp_seg(_free, (p["x"], p["y"]), (p["x"], p["y"]), 1.5)
+    for k in range(3): pl.lanes.append((k, _m[k] & ~_free, set(s7nets.ALL) - set(_pi))); pl.lane_names.append("ilmgap")
 pl.halos(); pl.fixed(); pl.hist = None
 for n in s7nets.MOVABLE: pl.bits_mov |= pl.nets[n]["bit"]
 

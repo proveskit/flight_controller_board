@@ -4,7 +4,9 @@
 #           again they came out at 7 vias between two parts, run jg7), two passes, kept via spots of keeps_j2.json
 #   frozen  no reviewed copper moves, one pass, kept via spots of keeps_f1.json
 # Both: D20.3's kept spot held by true distance (ROUNDSPOT), ILM_ARM local, FACE5_ENABLE dropped (it walls TP47.1 without the TP47 move).
-# The settings are those of runs jg8 and fg10 of the F9 replay (routing/stage6/f9replay), which this script gives back line for line.
+# The settings are those of runs jg8 and fg10 of the F9 replay (routing/stage6/f9replay); with S7_ILMGAP=0 F9_MINRUN=2 this script gives jg8 back (but for one
+# equal-length corner of ~{EFUSE_FLT} on L3). Since run s7j an ILM line also keeps 0.31 mm from switching lines (S7_ILMGAP, f9joint.py) and the
+# least run after a turn is 3 nodes (cal.py).
 # About 13 minutes (joint), one process.
 . "$(dirname "$0")/env.sh"; cd "$P" || exit 1
 SPEC=${3:-'{"drop":["ILM_ARM","FACE5_ENABLE"],"legs":{"ILM_F5":[["U18.58","R167.1",{}]]}}'}

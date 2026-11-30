@@ -1003,6 +1003,15 @@ def main():
     # a second break (its longest F.Cu line taken out) fails though the net is listed; an entry that names another pad than the loose one fails
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: INH_EN2 open at the one pad SW_OPEN names is listed, not failed", rc == 0 and "left open: J29.2@F.Cu (2 pieces; named open: J29.2@F.Cu)" in out, out + err)
+    # run s7j: SW_OPEN may name a laid piece (a tuple of pads) that is not joined to the rest yet. The fault chain's laid piece named so, with the
+    # pull-up's pad as the rest: listed; the piece named with one pad short fails
+    piece = '"U42.6@F.Cu", "U45.6@F.Cu", "U46.6@F.Cu", "U47.6@F.Cu"'
+    d = tools(work, "sw_open_piece", [("buses.py", '    "~{EFUSE_FLT}": (("R186.2@F.Cu", ', '    "~{EFUSE_FLT}": (((%s), ' % piece)])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U42.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), U18.84@F.Cu" in out, out + err)
+    d = tools(work, "sw_open_short", [("buses.py", '    "~{EFUSE_FLT}": (("R186.2@F.Cu", ', '    "~{EFUSE_FLT}": (((%s), ' % piece.replace(', "U47.6@F.Cu"', ""))])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a named piece one pad short fails", rc == 1 and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
     d = tools(work, "sw_open_none", [("buses.py", '    "INH_EN2": (("J29.2@F.Cu",), ', '    "FIRE_DEPLOY2_B": (("U18.5@F.Cu",), ')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a net of a group that is open and not named fails", rc == 1 and "FAIL INH_EN2 is not whole" in out, out + err)

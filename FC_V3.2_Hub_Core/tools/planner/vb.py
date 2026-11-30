@@ -31,6 +31,8 @@ for src, dst in (("esc.json", "vb.json"), ("now.json", "now.json")):
                     d["tracks"].append(dict(tmpl_t, net=full[n], layer=RL[k], w=w, x1=p0[0], y1=p0[1], x2=p1[0], y2=p1[1], arc=False)); nt += 1
         for x, y in e["vias"]:
             d["vias"].append(dict(tmpl_v, net=full[n], x=x, y=y, d=0.6, drill=0.3, top="F.Cu", bot="B.Cu")); nv += 1
+    gf = sys.argv[1].replace(".rep.json", ".gnd.json")      # gndv.py: the ground vias of the re-laid I2C nets
+    for x, y in (json.load(open(gf))["vias"] if os.path.exists(gf) else []): d["vias"].append(dict(tmpl_v, net="GND", x=x, y=y, d=0.6, drill=0.3, top="F.Cu", bot="B.Cu"))
     if dst == "vb.json": json.dump(d, open(out + "/vb.json", "w")); print("virtual board: %d segments and %d vias of %d re-laid reviewed nets off; %d segments and %d vias of %d planned nets on" % (off[0], off[1], len(relaid), nt, nv, len(plan)))
 json.dump(plan, open(out + "/plan.json", "w"))
 L = lambda trs: sum(math.dist(a, c) for t in trs for a, c in zip(t, t[1:]))
