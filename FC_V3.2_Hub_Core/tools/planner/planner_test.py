@@ -52,7 +52,8 @@ for fastnet in ("USB_DP", "SDMMC1_CK", "SPI0_MOSI", "FIRE_DEPLOY1_A", "SW1"):
     case("bus spacing: SCL0 8 mm beside %s fails" % fastnet, [b[:3] for b in got] == [("SCL0", "an I2C line beside a fast line", fastnet)], got)
 got = G.breaches(trk("ILM_F5", [(0, 0), (20, 0)]) + trk("FACE4_ENABLE", [(1, 0.4), (9, 0.4)]))[0]
 case("bus spacing: a load enable 8 mm beside an ILM line fails (both rules name it)", sorted(b[0] for b in got) == ["FACE4_ENABLE", "ILM_F5"], got)
-case("bus spacing: a planned net the tables do not hold yet is judged", beside("ILM_F2", 10.6, 0.2, planned=()) == [] and len(beside("ILM_F2", 10.6, 0.2)) == 1)
+# ILM_F1: ILM_F2 is in the tables since run s7u
+case("bus spacing: a planned net the tables do not hold yet is judged", beside("ILM_F1", 10.6, 0.2, planned=()) == [] and len(beside("ILM_F1", 10.6, 0.2, planned=("ILM_F1",))) == 1)
 
 # the held via spots on the virtual board (heldcheck.py)
 keep = dict(net="BIAS_SOL", pads=["R161.1"], core=[list(q) for q in box(10, 10, 10.3, 10.3).exterior.coords], way=[[10.15, 9.0], [10.15, 10.0]], wayk=0, mcu=False)

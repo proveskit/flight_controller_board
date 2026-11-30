@@ -316,7 +316,6 @@ _OWN_PAD = ("no via spot clear of its own pad on earlier copper: %s. Free on the
             "(%s); coordinator ruling 2026-11-29 04:27Z (a via spot on the net's own surface-mount pad does not count), no copper moved")
 WALLED_EARLIER = {
     "Q41.4": ("INH_EN3", 0.008, "late", _Q41_POCKET),
-    "R136.1": ("INH_EN3", 0.008, "late", _Q41_POCKET),
     "U31.1": ("PROT_DOUT", 0.008, "i2c", _OWN_PAD % ("the 0.775 mm2 spot it passed by needs the via's land on the pad; clear of the pad 0.0084 mm2 is left",
                                                      "BATT_SCL on B.Cu beside the B-, PACK_LS and BM copper round U31")),
     "R177.1": ("FACE3_ENABLE", 0.0, "i2c", _OWN_PAD % ("R177.1 and U41.2, joined, passed by a 0.18 mm2 spot that needs the via's land on a pad; clear of the pads none is left. Since run s7q "
@@ -387,7 +386,7 @@ SW_NOISY_MAX = 5.0
 # without a solid plane between); their plan keeps them out of every inductor's courtyard on all layers, so none needs a named entry.
 # INH_EN3, ~{CHG_INT} and ~{EFUSE_FLT} are held to it since run s7q3 (review I, F3; coordinator 2026-11-29 12:20Z): the fault line's link of run
 # s7q was planned with the inductor bar off and no gate saw it under L5. What they break today is named and bounded in FIRE_KEEP_NAMED.
-FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "FACE1_ENABLE", "FACE5_ENABLE", "ILM_PAY3V3", "ILM_F5", "ILM_F3", "INH_EN1", "INH_EN2", "INH_EN3", "~{CHG_INT}", "~{EFUSE_FLT}")
+FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "FACE1_ENABLE", "FACE5_ENABLE", "ILM_PAY3V3", "ILM_F5", "ILM_F3", "ILM_F2", "INH_EN1", "INH_EN2", "INH_EN3", "~{CHG_INT}", "~{EFUSE_FLT}")
 FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
@@ -461,11 +460,12 @@ SW = {
     "ENABLES": dict(nets=("FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "FACE1_ENABLE", "FACE5_ENABLE")),      # FACE5_ENABLE: run s7q, placement proposal A (TP47 beside R153, tiles.LATE_MOVE)
     # run s7r: the links of the inhibit drives that close beside their parts (Q7 / Q8 / R134; Q42 / Q43 / Q10 / R135); the long links to the
     # inhibit connectors J8.2 and J29.2 have no way within 8 vias yet (SW_OPEN)
-    "INH": dict(nets=("INH_EN1", "INH_EN2")),
+    # run s7u: INH_EN3 joins the group with its one laid link (Q41.4 to R136.1, inside the pocket both pads share); its other pads are named in SW_OPEN
+    "INH": dict(nets=("INH_EN1", "INH_EN2", "INH_EN3")),
     # runs s7a / s7r: the current-monitor lines that close whole within SW_VIAS. ILM_PAY3V3 with BATT_SDA's via moved and R168 moved 0.1 mm
     # (tiles.R168_IN); ILM_F5 from the MCU's PD11 (pin set B, tools/ilm_f5_pd11.py: FIRMWARE reads face 5's current on ADC4 channel 15).
-    # ILM_F2 closes within 6 vias only through the via spot kept for FACE2_ENABLE east of the B.Cu pour (133.4, 182.4) and walls R186.2: not laid.
-    "ILM": dict(nets=("ILM_PAY3V3", "ILM_F5", "ILM_F3")),      # ILM_F3: run s7q, placement proposal C (R165.1 to U50.2 by the L3 lane the fault link U41.6 to R186.2 would want)
+    # ILM_F2: run s7u (plan pa on Package 2, BATT_SCL, BATT_SDA and F4_SDA laid again for it): U50.1 to U40.7 with FACE2_ENABLE's via spot and R186.2's held.
+    "ILM": dict(nets=("ILM_PAY3V3", "ILM_F5", "ILM_F3", "ILM_F2")),      # ILM_F3: run s7q, placement proposal C (R165.1 to U50.2 by the L3 lane the fault link U41.6 to R186.2 would want)
     # review F, F5: the e-fuses' shared open-drain fault line, a chain (SW_CHAIN), in a group so that its via rule is held by the gate: at most
     # SW_VIAS vias on every link of the chain, up to SW_VIAS_MOST only with an entry of SW_VIA_WAIVER (coordinator, 2026-11-29 00:42Z). Its laid
     # links (U39 / U42 / U45 / U46 / U47) hold 3 vias at most (U39.6 to U45.6); the pads not yet joined are named in SW_OPEN.
@@ -491,7 +491,11 @@ SW_OPEN = {
     "INH_EN1": (("J8.2@F.Cu",), "run s7r: the link from R134.1 to the inhibit connector J8.2 has no way within 8 vias on this copper (the crossing west of the MCU); "
                                 "run s7q: the link Q9.1 to Q8.1 is laid round the north-east (83.7 mm, SW_VIA_WAIVER)"),
     "INH_EN2": (("J29.2@F.Cu",), "run s7r: the link from R135.1 to the inhibit connector J29.2 has no way within 8 vias on this copper (the crossing west of the MCU)"),
-    "~{EFUSE_FLT}": (("R186.2@F.Cu", "U18.84@F.Cu", "U38.6@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U43.6@F.Cu", "U44.6@F.Cu", "U48.6@F.Cu", "U49.4@F.Cu"),
-                     "runs s6z / s7r / s7q: the links U39.6 / U42.6 / U45.6 / U46.6 / U47.6 are laid (one piece); the MCU's pin, the pull-up R186 and the other seven parts are not joined yet: "
+    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), "U18.84@F.Cu", "U38.6@F.Cu", "U43.6@F.Cu", "U48.6@F.Cu"),
+                     "runs s6z / s7r / s7q: the links U39.6 / U42.6 / U45.6 / U46.6 / U47.6 are laid (one piece); run s7u: the pull-up R186 with U40 / U41 / U44 / U49 is a second laid "
+                     "piece; the two pieces, the MCU's pin U18.84, U38.6, U43.6 and U48.6 are not joined yet (5 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6, U43.6 to U18.84, U39.6 to U43.6; "
+                     "the link U43.6 to U18.84 was laid in build b1 and its via at (177.50, 131.35) cut the VBUSP leg on L5 to 2.6 mm, so the neck is a via bar in planner/viabar.txt): "
                      "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
+    "INH_EN3": (("J15.2@F.Cu", "Q3.4@F.Cu", "Q11.1@F.Cu"), "run s7u: Q41.4 to R136.1 is laid; the links Q3.4 to Q41.4 and Q11.1 to R136.1 have no way on this copper, and J15.2 to Q3.4 "
+                                                         "(item B of the placement packages) closes D20's pocket to one via site for three nets (review I F1; the planner's loop took it off again)"),
 }

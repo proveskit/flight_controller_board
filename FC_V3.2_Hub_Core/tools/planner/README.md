@@ -108,12 +108,14 @@ cores. `keeps_f1.json` is still the F9 replay's list. After a build that changes
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | ng (run s7jfix) | main | 25 of 41 (15 before) | 63 | 1282 | 7 | PASS | not built |
 | pa | Package 2 | 25 of 41 (18 before) | 31 | 538 | BATT_SCL, BATT_SDA, F4_SDA | PASS | b1: fails the L5 leg check only |
-| pb = pa with the via bar below | Package 2 | 24 of 41 | 25 | 498 | the same three, the same copper | PASS | not built |
+| pb = pa with the via bar below | Package 2 | 24 of 41 | 25 | 498 | the same three, the same copper | PASS | b2: every gate passes; two more builds give the same board |
 
 Build b1 of plan pa passed every gate but `l5_leg_check.py`: the VBUSP leg from Q38 to U45, U49, U10, U12 and U37 was cut to 2.6 mm (limit
 2.8) at (175.4..179.4, 131.6..132.8) by the new via of `~{EFUSE_FLT}` at (177.50, 131.35), on the link U43.6 to U18.84. The planner does not
-model the L5 legs, so the neck is now a box of `viabar.txt`. With it the link has no way and plan pb is plan pa without it. Nothing of either
-plan is committed as copper.
+model the L5 legs, so the neck is now a box of `viabar.txt`. With it the link has no way and plan pb is plan pa without it.
+
+Plan pb is the board's copper (build b2, copper hash 247304436344e13b, 80 unconnected items; 86 before). The VBUSP leg reads 2.8 mm, as
+before the plan. `mkbase.sh` and `keepsrefresh.py` run again on this board before the next plan.
 
 What run s7j found, and what holds now (run s7jfix, 2026-11-30):
 

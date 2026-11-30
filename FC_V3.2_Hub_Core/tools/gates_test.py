@@ -413,6 +413,16 @@ def without_via_at(board, out, net, at):
     return out
 
 
+def without_tracks(board, out, net):
+    """The board without the tracks of the named net (its vias stay)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    for t in [t for t in b.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname().split("/")[-1] == net]:
+        b.Remove(t)
+    b.Save(out)
+    return out
+
+
 def without_longest(board, out, net, layer):
     """The board without the longest track of the named net on one layer (a second break of the net)."""
     import pcbnew
@@ -804,8 +814,9 @@ def main():
     gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
     os.makedirs(os.path.join(work, "esc"), exist_ok=True)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: the routed board has no walled pad but the listed ones: INH_EN3's pocket at Q41, and two with no via spot clear of their own pad",
-         rc == 0 and " 0 walled in and not listed, 4 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 4, out + err)
+    case("escape: the routed board has no walled pad but the listed ones: INH_EN3's joined pads in the pocket at Q41, and two with no via spot clear of their own pad",
+         rc == 0 and " 0 walled in and not listed, 3 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 3
+         and "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3]" in out, out + err)
     # ruling 04:27Z: a via spot counts only with the via's land clear of the net's surface-mount pads
     d = tools(work, "esc_ownpad", [("buses.py", '    "U31.1": ("PROT_DOUT", 0.008, "i2c", ', '    "U31.0": ("PROT_DOUT", 0.008, "?", '), ("buses.py", '    "R177.1": ("FACE3_ENABLE", 0.0, "i2c", ', '    "R177.0": ("FACE3_ENABLE", 0.0, "?", ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
@@ -816,17 +827,23 @@ def main():
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
     case("escape: with via-in-pad spots counted again U31.1 passes and its entry fails as not needed; R177.1 with U41.2 stays walled and listed (run s7q)",
          rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "the WALLED_EARLIER entry R177.1 is not needed" not in out
-         and " 0 walled in and not listed, 3 walled in by earlier copper and listed" in out and ", 1 failures" in out, out + err)
-    # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot (0.0084 clear of their pads); each passed as the other's way out
+         and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and ", 1 failures" in out, out + err)
+    # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot (0.0084 clear of their pads); each passed as the other's way out.
+    # Run s7u laid the link between them (one cluster, one entry), so the two-pad case is read on the board with that 1.2 mm line taken off
     pocket = ['    "%s": ("INH_EN3", 0.008, "late", _Q41_POCKET),\n' % k for k in ("Q41.4", "R136.1")]
-    d = tools(work, "esc_pocket", [("buses.py", x, "") for x in pocket])
+    d = tools(work, "esc_pocket_joined", [("buses.py", pocket[0], "")])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    case("escape: the pocket's two joined pads fail as one cluster without their entry",
+         rc == 1 and "FAIL escape: Q41.4, R136.1 [INH_EN3]" in out and " 1 walled in and not listed" in out, out + err)
+    apart = without_tracks(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "inh3_apart.kicad_pcb"), "INH_EN3")
+    d = tools(work, "esc_pocket", [("buses.py", pocket[0], "")])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), apart, os.path.join(work, "esc")])
     case("escape: two pads that reach only each other in a closed pocket with no via spot fail without their entries",
          rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "it reaches only R136.1, walled in with it" in out and "FAIL escape: R136.1 [INH_EN3]" in out
          and "it reaches only Q41.4, walled in with it" in out and " 2 walled in and not listed" in out, out + err)
     d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.008", "0.009"))])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "worse than the bound 0.009 of its entry" in out, out + err)
+    case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4, R136.1 [INH_EN3]" in out and "worse than the bound 0.009 of its entry" in out, out + err)
     # review I, F1: pads of different nets that share a pocket are tested together. Item B laid again (INH_EN3 through the door at D20.3) leaves
     # D20's three pads 0.09 / 0.09 / 0.12 mm2 of via spot each, so each passes alone, in one 0.25 mm2 site that holds one via
     ib = with_item_b(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "item_b.kicad_pcb"))
@@ -877,7 +894,8 @@ def main():
     # 8 since run s7r (12 before): the three FIRE_KEEP_NAMED entries of FIRE_DEPLOY1_A and ILM_ARM's are gone with their runs; 9 with the
     # entry of FIRE_DEPLOY1_A's run in L4's keep zone (review F, F1)
     # 13 since run s7q3: the four FIRE_KEEP_NAMED entries of the fault line at L5 (stage sw) are not needed on this board either
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 13, out + err)
+    # 12 since run s7u: R136.1's WALLED_EARLIER entry is gone with the link Q41.4 to R136.1 laid
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 12, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
@@ -1047,12 +1065,12 @@ def main():
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: INH_EN2 open at the one pad SW_OPEN names is listed, not failed", rc == 0 and "left open: J29.2@F.Cu (2 pieces; named open: J29.2@F.Cu)" in out, out + err)
     # run s7j: SW_OPEN may name a laid piece (a tuple of pads) that is not joined to the rest yet. The fault chain's laid piece named so, with the
-    # pull-up's pad as the rest: listed; the piece named with one pad short fails
+    # pull-up's piece (run s7u: R186.2 with U40.6, U41.6, U44.6 and U49.4) as the rest: listed; the piece named with one pad short fails
     piece = '"U39.6@F.Cu", "U42.6@F.Cu", "U45.6@F.Cu", "U46.6@F.Cu", "U47.6@F.Cu"'
-    d = tools(work, "sw_open_piece", [("buses.py", '    "~{EFUSE_FLT}": (("R186.2@F.Cu", ', '    "~{EFUSE_FLT}": (((%s), ' % piece)])
+    d = tools(work, "sw_open_piece", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece)])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U39.6@F.Cu U42.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), U18.84@F.Cu" in out, out + err)
-    d = tools(work, "sw_open_short", [("buses.py", '    "~{EFUSE_FLT}": (("R186.2@F.Cu", ', '    "~{EFUSE_FLT}": (((%s), ' % piece.replace(', "U47.6@F.Cu"', ""))])
+    d = tools(work, "sw_open_short", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece.replace(', "U47.6@F.Cu"', ""))])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a named piece one pad short fails", rc == 1 and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
     d = tools(work, "sw_open_none", [("buses.py", '    "INH_EN2": (("J29.2@F.Cu",), ', '    "FIRE_DEPLOY2_B": (("U18.5@F.Cu",), ')])
@@ -1090,9 +1108,9 @@ def main():
     # review F, F5: the fault chain ~{EFUSE_FLT} is a net of group FAULT, so its via rule is gated per link of the chain. The fault boards join
     # two of its loose pads (U43.6, U48.6, 43 mm apart: a joint every 4 mm) by a link of 9 and of 8 vias
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: listed in group FAULT with 3 vias at most on a link and its nine named open pads, not failed",
+    case("fault chain: listed in group FAULT with 3 vias at most on a link, its second laid piece and its four pads named open, not failed",
          rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "3 vias at most on a link of the chain (U39.6 to U45.6;" in out
-         and "(10 pieces; named open: R186.2@F.Cu, U18.84@F.Cu, U38.6@F.Cu, U40.6@F.Cu," in out, out + err)
+         and "(6 pieces; named open: (R186.2@F.Cu U40.6@F.Cu U41.6@F.Cu U44.6@F.Cu U49.4@F.Cu), U18.84@F.Cu, U38.6@F.Cu, U43.6@F.Cu, U48.6@F.Cu)" in out, out + err)
     flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U43.6 to U48.6), over the " % n
     w8 = [("buses.py", '    ' + w0, '    "~{EFUSE_FLT}": (8, 8, "test"),\n    ' + w0)]
     f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U43.6", "U48.6", 9)
