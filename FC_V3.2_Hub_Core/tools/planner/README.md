@@ -216,6 +216,22 @@ Q41.4 / R136.1 a via spot of 0.0051 mm2, where its entry holds 0.008, and the es
 to Q43.3, SOL_G3 Q40.4 to R152.1 and to R150.2, BIAS_BAT R133.2 to D20.1, SW_COM J30.2 to D21.1 and J15.1 to D21.1, TS R159.2 to TH1.1 (no
 way within 6 vias on this copper).
 
+### Subsystem (b), switch control: no link closes on this copper
+
+The planner's own scope holds 16 open links on the board of build b1 (d43a86f5bf131c6b): FACE2_ENABLE U18.40 to R176.1, FACE3_ENABLE U18.59
+to R177.1, PAYLOAD_PWR_ENABLE U18.63 to R180.1, `~{EFUSE_FLT}` U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6 and U39.6 to U43.6, INH_EN1
+R134.1 to J8.2, INH_EN2 R135.1 to J29.2, INH_EN3 Q3.4 to Q41.4, J15.2 to Q3.4 and Q11.1 to R136.1, ILM_F0 U50.15 to U38.7, ILM_F1 U50.16
+to U39.7, ILM_F4 U50.3 to U42.7, ILM_HEATER U18.17 to U48.7.
+
+| Plan | Settings | Links closed | The planner's line for each of the 16 |
+| --- | --- | --- | --- |
+| b1 | frozen, the start list measured on the base (6 keeps), 6 vias then 8 | 0 of 16 | `no way`, and `no way even across other lines` |
+| b2 | frozen, no start list | 0 of 16 | the same |
+| bj, for the record only | joint: the reviewed I2C and FIRE copper free to be laid again | 0 of 16 | the same |
+
+Nothing was laid and nothing built for this subsystem. These are the 16 links plans pa to pe left open (25 of 41 closed): the copper of
+subsystem (a) changed none of them, and laying the I2C copper again opens no way either.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.
