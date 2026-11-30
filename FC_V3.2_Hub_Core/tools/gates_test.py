@@ -60,6 +60,8 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 "FAIL <gate>: exited 1 without a FAIL line", counts it and fails; a gate that prints its own gets no second line
   courtyard     a 20000 nm and a 40000 nm step in J24's courtyard (KiCad chains end points within 20000 nm, starting from a line it
                 picks by memory address: two polygons from the same lines); a 40001 nm step passes
+  planner       the planner's own cases (planner/planner_test.py, the planner's python): the angle gate and the own-copper measure of the virtual board,
+                the bus-spacing rules, the held via spots, the search's least run and its T lane
 """
 import collections
 import json
@@ -1044,6 +1046,15 @@ def main():
     # a second break (its longest F.Cu line taken out) fails though the net is listed; an entry that names another pad than the loose one fails
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: INH_EN2 open at the one pad SW_OPEN names is listed, not failed", rc == 0 and "left open: J29.2@F.Cu (2 pieces; named open: J29.2@F.Cu)" in out, out + err)
+    # run s7j: SW_OPEN may name a laid piece (a tuple of pads) that is not joined to the rest yet. The fault chain's laid piece named so, with the
+    # pull-up's pad as the rest: listed; the piece named with one pad short fails
+    piece = '"U39.6@F.Cu", "U42.6@F.Cu", "U45.6@F.Cu", "U46.6@F.Cu", "U47.6@F.Cu"'
+    d = tools(work, "sw_open_piece", [("buses.py", '    "~{EFUSE_FLT}": (("R186.2@F.Cu", ', '    "~{EFUSE_FLT}": (((%s), ' % piece)])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U39.6@F.Cu U42.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), U18.84@F.Cu" in out, out + err)
+    d = tools(work, "sw_open_short", [("buses.py", '    "~{EFUSE_FLT}": (("R186.2@F.Cu", ', '    "~{EFUSE_FLT}": (((%s), ' % piece.replace(', "U47.6@F.Cu"', ""))])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a named piece one pad short fails", rc == 1 and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
     d = tools(work, "sw_open_none", [("buses.py", '    "INH_EN2": (("J29.2@F.Cu",), ', '    "FIRE_DEPLOY2_B": (("U18.5@F.Cu",), ')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a net of a group that is open and not named fails", rc == 1 and "FAIL INH_EN2 is not whole" in out, out + err)
@@ -1170,6 +1181,11 @@ def main():
     d = tools(work, "feed_fileorder", [("rf_feed_check.py", "    line = path(segs, pads)\n", "    line = [((t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)) for t in segs]\n")])
     got = {figure(run([py, os.path.join(d, "rf_feed_check.py"), fb])[1]) for fb in boards}
     case("rf feed: counted in the file's order the same 6 boards give more than one figure", len(got) > 1, str(sorted(got)))
+
+    # the planner's checks of the virtual board and its search (tools/planner/planner_test.py: joints, own copper, bus spacing, held via spots, astar.c)
+    ppy = os.environ.get("HUBCORE_PLANNER_PY", os.path.expanduser("~/GitHut/router-bakeoff/.venv/bin/python3"))
+    rc, out, err = run([ppy, "-B", os.path.join(sound, "planner", "planner_test.py")]) if os.path.exists(ppy) else (1, "", "no python with numpy and shapely at " + ppy)
+    case("planner: its checks and its search pass their own cases (planner_test.py)", rc == 0 and ", 0 failed" in out, (out + err)[-600:])
 
     if "--keep" in sys.argv:
         print("kept: " + work)

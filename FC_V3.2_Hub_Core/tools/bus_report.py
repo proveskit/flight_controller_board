@@ -230,13 +230,20 @@ def pad_islands(n):
     return out
 
 
+def open_txt(named):
+    return ", ".join(x if isinstance(x, str) else "(" + " ".join(x) + ")" for x in named)
+
+
 def open_pads(n, named, table):
-    """A net that is listed open (buses.I2C_OPEN, buses.SW_OPEN): (its loose pads, pieces, the failure or None). Every named pad
-    must stand alone and every other pad of the net must be in one piece, so a second break anywhere fails."""
-    isl = sorted(pad_islands(n), key=len, reverse=True)
-    loose = sorted(p for i in isl[1:] for p in i)
-    if sorted(named) != loose or any(len(i) > 1 for i in isl[1:]):
-        return loose, len(isl), f"{n} is open at other pads than {table} names: pieces " + " | ".join(", ".join(sorted(i)) for i in isl[1:]) + f"; named {', '.join(named)}"
+    """A net that is listed open (buses.I2C_OPEN, buses.SW_OPEN): (its loose pads, pieces, the failure or None). An entry names a pad
+    that must stand alone, or a tuple of pads that must be one piece by themselves (a laid part of a chain not yet joined to the rest).
+    Every other pad of the net must be in ONE piece, so a break anywhere else fails."""
+    isl = [frozenset(i) for i in pad_islands(n)]
+    want = {frozenset((x,) if isinstance(x, str) else x) for x in named}
+    rest = [i for i in isl if i not in want]
+    loose = sorted(p for i in isl if i in want for p in i)
+    if len(rest) != 1 or want - set(isl):
+        return loose, len(isl), f"{n} is open at other pads than {table} names: pieces " + " | ".join(", ".join(sorted(i)) for i in sorted(isl, key=len, reverse=True)[1:]) + f"; named {open_txt(named)}"
     return loose, len(isl), None
 
 
@@ -717,7 +724,7 @@ for name, v in I2C.items():
         if not r["whole"] and n in I2C_OPEN:
             named, why = I2C_OPEN[n]
             loose, pieces, fail = open_pads(n, named, "I2C_OPEN")
-            print(f"    left open: {', '.join(loose)} ({pieces} pieces; named open: {', '.join(named)}): {why}")
+            print(f"    left open: {', '.join(loose)} ({pieces} pieces; named open: {open_txt(named)}): {why}")
             if fail:
                 bad.append(fail)
         elif not r["whole"]:
@@ -767,7 +774,7 @@ for name, v in SW.items():
         if not r["whole"] and n in SW_OPEN:
             named, why = SW_OPEN[n]
             loose, pieces, fail = open_pads(n, named, "SW_OPEN")
-            print(f"    left open: {', '.join(loose)} ({pieces} pieces; named open: {', '.join(named)}): {why}")
+            print(f"    left open: {', '.join(loose)} ({pieces} pieces; named open: {open_txt(named)}): {why}")
             if fail:
                 bad.append(fail)
         elif not r["whole"]:
