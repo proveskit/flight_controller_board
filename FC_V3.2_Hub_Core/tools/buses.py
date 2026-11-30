@@ -479,6 +479,9 @@ SW = {
     # between two parts is 4 (RBF_IN J30.1 to D20.3), then 3 (SW_COM), 2 (HS2_G, HS3_G, SOL_G2). Not laid, so in no group yet: BIAS_BAT, PROT_COUT, PROT_DOUT, TS.
     "SENSE": dict(nets=("BIAS_SOL", "HS1_G", "HS2_G", "HS3_G", "HS4_G", "PROT_VC", "PROT_VDD", "PROT_VM", "RBF_IN", "SOL_G", "SOL_G2", "SOL_G3", "SOL_PD", "SOL_PD2",
                         "SOL_PD3", "SW_COM")),
+    # run s7x (plan c1, every other net's copper frozen): FC_RESET from the button SW2 to the test point TP2 and the debug header J16.2, by the F.Cu way
+    # kept for it since review A5 (I2C_RESERVED) and 50.2 mm on L3. In a group so that the gate holds it to its one named open piece and to SW_VIAS.
+    "RESET": dict(nets=("FC_RESET",)),
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
 # An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than
@@ -511,6 +514,10 @@ SW_OPEN = {
                                  "of 0.0051 mm2 (its entry holds 0.008: the escape gate fails it; the planner's loop took the link off again)"),
     "SOL_G3": (("Q40.4@F.Cu", "R152.1@F.Cu"), "run s7x: R150.2 to D18.2 is laid; the links Q40.4 to R152.1 and Q40.4 to R150.2 (4.7 and 5.4 mm) have no way on this copper"),
     "SW_COM": (("D21.1@F.Cu", "J15.1@F.Cu"), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; the links J30.2 to D21.1 and J15.1 to D21.1 (22.9 and 26.4 mm) have no way on this copper"),
+    "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
+                 "run s7x: SW2.A, SW2.A', TP2.1 and J16.2 are one laid piece (2 vias between SW2 and TP2); the MCU's pin U18.14 with its pull-up R1 and capacitor C94 "
+                 "is the other. The link between them (40.9 mm apart, across the MCU's west side) has no way within 6 vias on this copper, and none within 8 "
+                 "(plans c1 and c2): THE BUTTON, THE TEST POINT AND THE HEADER DO NOT REACH THE MCU YET"),
     "INH_EN3": (("J15.2@F.Cu", "Q3.4@F.Cu", "Q11.1@F.Cu"), "run s7u: Q41.4 to R136.1 is laid; the links Q3.4 to Q41.4 and Q11.1 to R136.1 have no way on this copper, and J15.2 to Q3.4 "
                                                          "(item B of the placement packages) closes D20's pocket to one via site for three nets (review I F1; the planner's loop took it off again)"),
 }

@@ -232,6 +232,22 @@ to U39.7, ILM_F4 U50.3 to U42.7, ILM_HEATER U18.17 to U48.7.
 Nothing was laid and nothing built for this subsystem. These are the 16 links plans pa to pe left open (25 of 41 closed): the copper of
 subsystem (a) changed none of them, and laying the I2C copper again opens no way either.
 
+### Subsystem (c), FC_RESET: the button, the test point and the header are joined; the MCU is not
+
+FC_RESET planned alone (`F9_ALONE=1 F9_EXTRA=FC_RESET`) on the board of build b1, with the F.Cu way kept for it since review A5
+(`defs.RES_FCRESET`) opened in the spec. Four links: SW2.A to SW2.A', TP2.1 to J16.2, SW2.A to TP2.1, U18.14 to SW2.A'.
+
+| Plan | Settings | Links closed | New vias | New mm | Virtual board | KiCad's fill | Build |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| c1 | frozen, alone, 4 vias then 6 | 3 of 4 | 2 | 73 | PASS | leg 2.8 mm, slots 0 | b2: every gate passes, hash f3002d2cd0683f69, 52 unconnected items (55) |
+| c2, for the record | as c1 with 6 vias then 8 | 3 of 4 | 2 | 73 | not run | not run | not built |
+
+The link from the MCU's pin U18.14 (with R1 and C94) to the rest has `no way`, at 6 vias and at 8: it has to cross the MCU's west side. So
+the reset button does not reach the MCU yet; `buses.SW_OPEN` names the MCU's piece. The laid copper is group `S7XC` of `recipes_sw.py` and
+group `RESET` of `buses.SW`: 2 vias between SW2 and TP2 (50.2 mm of it on L3), and 9.6 mm beside USB_D- at under 0.31 mm in the kept lane.
+The first `vcheck.sh` of c1 counted 7 breaches, each FC_RESET's own line in the way kept for FC_RESET: `check.py` now leaves out a reserve
+the plan's spec opened.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.
