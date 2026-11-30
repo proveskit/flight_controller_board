@@ -29,7 +29,7 @@ res = [e for e in defq.RES_KEEP if not defq._LANE(e) and not own(e)]
 ROUND = [tuple(float(v) for v in q.split(",")) for q in os.environ.get("S7_ROUNDSPOT", "").split(";") if q]
 for q in ROUND:
     res = [e for e in res if not (abs(e[1][0] - (q[0] - 0.6)) < 1e-6 and abs(e[1][1] - (q[1] - 0.6)) < 1e-6 and abs(e[1][2] - (q[2] + 0.6)) < 1e-6) and not (abs(e[1][0] - (q[0] - 0.8)) < 1e-6 and abs(e[1][1] - (q[1] - 0.8)) < 1e-6 and abs(e[1][2] - (q[2] + 0.8)) < 1e-6)]
-os.environ["SWQ_VIABAR"] = open(HERE + "/viabar.txt").read().strip(); os.environ["SWQ_L5HARD"] = ""; os.environ.setdefault("SWQ_KEEPS", HERE + "/keeps_study.json")
+os.environ["SWQ_VIABAR"] = open(HERE + "/viabar.txt").read().strip(); os.environ["SWQ_L5HARD"] = ""; os.environ.setdefault("SWQ_KEEPS", "")
 pl = Plan(f, BASE + "/" + os.environ.get("F9_STATIC", "gate") + ".npz", BASE + "/slots.json", res); pl.avoid = 30.0; pl.RES = res
 for k_, bx_, ns_ in defq._ZLANES: pl.lane(k_, bx_, ns_); pl.lane_names.append("zlane")
 import indkeep, keepsapply; keepsapply.apply(pl)
@@ -59,7 +59,7 @@ if _pf and _fg:
     pl.lanes.append((None, _mv, set(s7nets.ALL) - set(_pf))); pl.lane_names.append("firegap")
 # an analog current-monitor line keeps S7_ILMGAP mm (copper to copper) from the lines bus_report.py takes as switching (buses.SW_NOISY: more than
 # SW_NOISY_MAX mm beside one fails; build b2 of run s7j: ILM_F2 10.6 mm beside F5_SCL). The copper is taken where it stands when the plan starts:
-# a movable line laid again is not followed, so vcheck.sh measures the rule after (fastgap.py). Free within 1.5 mm of an ILM pad (the way out of a pin).
+# a movable line laid again is not followed, so the rule is judged on the virtual board after every link (busgap.py). Free within 1.5 mm of an ILM pad (the way out of a pin).
 _ig = float(os.environ.get("S7_ILMGAP", "0.31")); _pi = [n for n in s7nets.ALL if "ILM" in n]
 if _pi and _ig:
     sys.path.insert(0, os.path.dirname(HERE)); from buses import SW_NOISY as _NZ
@@ -263,6 +263,42 @@ def place(leg, depth, locked, soft):
     return True
 
 
+# The gates in the loop (S7_ORACLE, on unless 0). A link is taken only when the VIRTUAL board of the plan as it then stands passes the escape gate
+# with its shared-pocket rule (escape_check.py itself), the bus-spacing rules of bus_report.py (busgap.py) and the angle gate (joints.py). A link
+# that walls a pad comes off again; the via spot and the way of that pad, as the gate measured them before the link, are held from then on
+# (keepspots.py, keepsapply.hold) and the link is searched once more. So no link and no rip-up can wall another net's pad, close a shared pocket
+# or lay a line beside a clock that was itself laid again: every state the plan passes through holds 0 of each. Run s7j: four re-plans walled
+# R161.1 and left D20's three nets one via site; the list of kept spots was made by hand from earlier trials, before the gate's rule "no via in a pad".
+ORACLE = os.environ.get("S7_ORACLE", "1") != "0"; NORACLE = collections.Counter(); BASEFAIL = set(); BASEBUS = set()
+HELD = json.load(open(os.environ["SWQ_KEEPS"])) if os.path.exists(os.environ.get("SWQ_KEEPS", "")) else []      # every spot the plan holds, in its record (heldcheck.py)
+if ORACLE:
+    import vb as _vb, keepspots as _ks, busgap as _bg, joints as _jt
+    _ESCS = open(B0 + "/esc.json").read()
+
+
+def virtual_now():
+    d_ = json.loads(_ESCS); plan = {n: dict(tracks=N["tracks"], vias=N["vias"]) for n, N in pl.nets.items() if n not in blob and (N["tracks"] or N["vias"])}
+    _vb.virtual(d_, plan, [n for n in plan if n in BL and n in s7nets.MOVABLE]); return d_, plan
+
+
+def oracle(base=False):
+    """None when the plan as it stands passes the three gates, else (the reason, the pads whose via spots are to be held)."""
+    d_, plan = virtual_now(); res, reg, said = _ks.gate(d_); w = _ks.walled(said); bad, _ = _bg.breaches(d_["tracks"], list(plan))
+    if base: BASEFAIL.update(x[0] for x in w); BASEBUS.update((b_[0], b_[2]) for b_ in bad); return None
+    w = [x for x in w if x[0] not in BASEFAIL]; bad = [b_ for b_ in bad if (b_[0], b_[2]) not in BASEBUS]
+    if w: return ("escape, " + w[0][0][len("FAIL escape: "):][:110], sorted({p for _, ps in w for p in ps}))
+    if bad: return ("bus spacing, %s %.1f mm beside %s" % (bad[0][0], bad[0][3], bad[0][2]), [])
+    j = _jt.joints(d_, plan) + _jt.beside_own(d_, plan)
+    return ("joint, " + j[0], []) if j else None
+
+
+def hold(pads):
+    """The via spots of these pads held from now on, as the gate measures them on the plan as it stands. Returns the new keeps."""
+    d_, plan = virtual_now(); have = {(h["net"], tuple(h["pads"])) for h in HELD}
+    ks = [k for k in _ks.keeps(d_, set(s7nets.ALL), only=set(pads), held=HELD) if (k["net"], tuple(k["pads"])) not in have]
+    keepsapply.hold(pl, ks); HELD.extend(ks); return ks
+
+
 def greedy():
     global blob
     order = [l for n in SC for l in LEGS[n] if not ONLY or n in ONLY]; FIRST = [x for x in os.environ.get("SWQ_FIRST", "").split(",") if x]; order.sort(key=lambda l: l[0] not in FIRST)
@@ -272,12 +308,18 @@ def greedy():
             if joined(leg): continue
             name = "%s %s-%s" % leg[:3]; ok = False; t1 = time.time()
             for soft in [0.0] + SOFTS:
-                s = pl.snap(); b0 = set(blob); nlog = len(pl.log)
-                ok = hard(leg) if not soft else place(leg, DEPTH, set(), soft)
-                if ok and soft:      # every reviewed net whole again, within its limit
-                    opn, worst = stats(); ok = not any(opn[m] or worst.get(m, 0) > GLIM(m) for m in s7nets.MOVABLE if m not in blob)
+                for again in (False, True):      # again: once more at this price after the via spots of the pads the link walled were held
+                    s = pl.snap(); b0 = set(blob); nlog = len(pl.log)
+                    ok = hard(leg) if not soft else place(leg, DEPTH, set(), soft)
+                    if ok and soft:      # every reviewed net whole again, within its limit
+                        opn, worst = stats(); ok = not any(opn[m] or worst.get(m, 0) > GLIM(m) for m in s7nets.MOVABLE if m not in blob)
+                    why = oracle() if (ok and ORACLE) else None
+                    if ok and not why: break
+                    pl.restore(s); blob.clear(); blob.update(b0); del pl.log[nlog:]; ok = False
+                    new = hold(why[1]) if (why and why[1] and not again) else []
+                    if why: NORACLE[why[0].split(",")[0]] += 1; print("  pass %d %s: taken off again (soft %.0f): %s; %d via spots held for %s" % (ps, name, soft, why[0], len(new), ", ".join(why[1]) or "none"), flush=True)
+                    if not new: break
                 if ok: break
-                pl.restore(s); blob.clear(); blob.update(b0); del pl.log[nlog:]
             got += ok
             print("  pass %d %s: %s%s, %.0f s" % (ps, name, "laid" if ok else "no way", "" if not ok or not soft else " with rip-up (soft %.0f); reviewed nets laid again so far %s" % (soft, sorted(set(s7nets.MOVABLE) - blob)), time.time() - t1), flush=True)
         opn, worst = stats(); print("PASS %d: %d links laid; scope open %d of %d; %.0f s" % (ps, got, sum(opn[n] for n in SC), NL, time.time() - t0), flush=True)
@@ -287,7 +329,9 @@ def greedy():
 
 if MODE == "greedy":
     opn, worst = stats(); print("base: %d movable nets held; open in scope %d of %d %s" % (len(blob), sum(opn[n] for n in SC), NL, {n: opn[n] for n in SC if opn[n]}), flush=True)
+    if ORACLE: oracle(base=True); print("gates in the loop: on the base the escape gate names %d failures of copper, the bus rules %d" % (len(BASEFAIL), len(BASEBUS)), flush=True)
     greedy()
+    if ORACLE: print("gates in the loop: links taken off again %s; via spots held %d: %s" % (dict(NORACLE), len(HELD), ", ".join("%s %s" % (h["net"], "/".join(h["pads"][:2])) for h in HELD)), flush=True)
 else:
     c0 = conflicts(0.0); print("base: %d movable nets held, conflicts among them and the board %s" % (len(blob), c0), flush=True)
     opn, worst = stats(); print("base: open in scope %d of %d %s" % (sum(opn[n] for n in SC), NL, {n: opn[n] for n in SC if opn[n]}), flush=True)
@@ -372,6 +416,6 @@ relaid = sorted(n for n in s7nets.MOVABLE if n not in blob)
 osc = sum(opn[n] for n in SC)
 print("DONE %s: scope open %d of %d, closed %d; movable nets laid again %s (all whole: %s); new len %.0f, new vias %d, %.0f s" % (tag, osc, NL, NL - osc, relaid, not any(opn[n] for n in relaid), L, nv, time.time() - t0), flush=True)
 rep = [dict(net=n, a=l[1], b=l[2], closed=bool(joined(l)), scope=n in SC) for n in LEGS for l in LEGS[n]]
-json.dump(dict(tag=tag, spec=spec, links=rep, worst=worst, open=opn, relaid=relaid, blob=sorted(blob),
+json.dump(dict(tag=tag, spec=spec, links=rep, worst=worst, open=opn, relaid=relaid, blob=sorted(blob), held=HELD,
                plan={n: dict(tracks=N["tracks"], vias=N["vias"], blob=n in blob) for n, N in pl.nets.items()}), open(WORK + "/runs/%s.rep.json" % tag, "w"))
 print("FIN", flush=True)

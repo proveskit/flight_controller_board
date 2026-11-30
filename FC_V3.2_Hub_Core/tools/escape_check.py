@@ -54,6 +54,7 @@ WINDOWS = (6.0, 12.0, 24.0)      # mm looked at round a cluster: the next one wh
 MIN_SPOT = 0.05   # mm2 a via spot must have in one piece (a 0.22 mm square of freedom for the via's centre)
 SITE_GAP = (0.8, 0.65)      # mm between the centres of two vias of different nets: land + clearance (0.6 + 0.2; 0.5 + 0.15 inside the mcu_escape area)
 SITE_STEP, SITE_POINTS, SITE_NODES = 0.025, 400, 200000      # the grid the sites are tried on (mm; coarser over SITE_POINTS points a region), the search's budget
+REGIONS = None      # a dict here is filled by main() with every cluster's regions: (net, ci) -> dict(own, got, vs, mcu), as measured (planner/keepspots.py holds them)
 
 
 def routing_tables(*names):
@@ -284,6 +285,8 @@ def main():
                     break      # a via spot, or a region that ends inside the window (another island alone is no way out: the group decides below)
             ext = 0.0 if tot.is_empty else max((allown.distance(Point(q)) for g in parts(tot) for q in g.exterior.coords[::3]), default=0.0)
             spots[net.split("/")[-1], ci] = vs
+            if REGIONS is not None:
+                REGIONS[net.split("/")[-1], ci] = dict(own=own, got=got, vs=vs, mcu=inm)
             res.append(dict(net=net.split("/")[-1], pads=sorted(o["ref"] + "." + o["pin"] for k, o, _ in c if k == "p"),
                             x=round(allown.centroid.x, 2), y=round(allown.centroid.y, 2), reach=round(tot.area - allown.area, 2),
                             via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), ci=ci, joins=sorted(reach), named=bool(named)))

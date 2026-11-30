@@ -6,7 +6,7 @@ A site is on the 0.05 mm grid, 0.9 to 3.0 mm from the end, nearest first, and ho
 crystal, radio, fingers, high-impedance tracks); land 0.21 mm from every pad and from other nets' lines and lands on F.Cu / L3 / B.Cu; centre 1.30 mm
 from another net's barrel and 0.9 mm from a ground barrel; land 0.5 mm from other nets' pours on the signal layers; centre 1.0 mm from the VBUSP and
 RF_VCC pours of L5 (l5_leg_check.py); outside the via bars of viabar.txt and the MCU's escape area; centre 0.81 mm from a kept via spot's core and
-0.63 mm from its way (keeps_j2.json). Running it twice gives the same file."""
+0.63 mm from its way (the spots the plan held, and SWQ_KEEPS). Running it twice gives the same file."""
 import sys, os, json, math
 import numpy as np
 from shapely.geometry import Point, LineString, Polygon, box
@@ -41,7 +41,7 @@ l5 = unary_union([poly(z["outline"]) for z in d["zones"] if not z["keepout"] and
 mcu = unary_union([poly(z["outline"]) for z in d["zones"] if z["keepout"] and z["name"] == "mcu_escape"])
 bars = unary_union([box(*[float(c) for c in q.split(",")]) for q in open(HERE + "/viabar.txt").read().strip().split(";")])
 keeps = []
-for k in json.load(open(HERE + "/keeps_j2.json")):
+for k in json.load(open(WORK + "/runs/%s.rep.json" % tag)).get("held", []) + (json.load(open(os.environ["SWQ_KEEPS"])) if os.environ.get("SWQ_KEEPS") else []):
     if "box" in k: keeps.append(box(*k["box"]).buffer(VR)); continue
     keeps.append(Polygon(k["core"]).buffer(0.81))
     if k.get("way"): keeps.append(LineString(k["way"]).buffer(0.63))

@@ -197,6 +197,8 @@ class Plan:
             for p in self.b.bynet[N["full"]]["pads"]:
                 for k, l in enumerate(RL):
                     if l in p["layers"]: stamp_poly(N["padland"][k], pad_geom(p, l))
+            # where a piece shorter than the least run may start or end in a pad: two nodes inside it, so the turn beside it lies in the pad too
+            N["shortland"] = [ndimage.binary_erosion(m, structure=np.ones((3, 3), bool), iterations=self.minrun - 1) for m in N["padland"]]
         out = [m[W].copy() for m in N["padland"]]; j0, i0 = W[0].start, W[1].start; ny, nx = out[0].shape; r_ = CALX["ownkeep"] * 1.42
         for x, y in {(v[0], v[1]) for c in N["comps"] for v in c["vias"]} | {(v[0], v[1]) for v in N["vias"]}:
             a0, a1, b0, b1 = max(ix(x - r_) - i0, 0), min(ix(x + r_) - i0 + 1, nx), max(iy(y - r_) - j0, 0), min(iy(y + r_) - j0 + 1, ny)
@@ -370,19 +372,20 @@ class Plan:
         goal = np.zeros((3, ny, nx), np.uint16); starts = []; LAND = 0x200      # astar.c: a piece shorter than the least run is laid only on a land
         def stub_free(x, y, k, td, ex):      # the nodes between a stub's end off the grid and its anchor (find_tails) are free
             return all(not foreign[k, iy(y) - j0 - DY[td] * m, ix(x) - i0 - DX[td] * m] for m in range(1, self.minrun + 1) if (x - DX[td] * P * m - ex[0]) * DX[td] + (y - DY[td] * P * m - ex[1]) * DY[td] > -1e-6)
-        for x, y, ks, ex, _ in sa:
+        short = lambda key, ks, k, x, y: (len(ks) == 3 and not isinstance(key, str)) or (isinstance(key, str) and bool(N["shortland"][k][iy(y), ix(x)]))      # a via of the net, or well inside a pad
+        for x, y, ks, ex, key in sa:
             for k in ks:
                 if k in lay:
                     td = self.taildir.get((x, y, k)) if len(ks) == 1 else None; a, e = ix(x) - i0, iy(y) - j0
                     if td is not None and ex and not stub_free(x, y, k, td, ex): continue
-                    if td is None and land[k][e, a]: goal[k, e, a] |= LAND
+                    if td is None and short(key, ks, k, x, y): goal[k, e, a] |= LAND
                     blocked[k, e, a] = 0; starts.append((k, a, e, 8 if td is None else td, 0))
-        for x, y, ks, ex, _ in sb:
+        for x, y, ks, ex, key in sb:
             for k in ks:
                 if k in lay:
                     td = self.taildir.get((x, y, k)) if len(ks) == 1 else None; a, e = ix(x) - i0, iy(y) - j0
                     if td is not None and ex and not stub_free(x, y, k, td, ex): continue
-                    blocked[k, e, a] = 0; goal[k, e, a] |= ((0x1FF | (LAND if land[k][e, a] else 0)) if td is None else ((1 << ((td + 4) % 8)) | (1 << ((td + 3) % 8)) | (1 << ((td + 5) % 8))))
+                    blocked[k, e, a] = 0; goal[k, e, a] |= ((0x1FF | (LAND if short(key, ks, k, x, y) else 0)) if td is None else ((1 << ((td + 4) % 8)) | (1 << ((td + 3) % 8)) | (1 << ((td + 5) % 8))))
         tee = {}
         for k, pl in (B["tracks"] if tees else ()):      # a via onto a line of the piece that is being joined
             ek = N["edge"].get((k, tuple(pl[0]), tuple(pl[-1])))
