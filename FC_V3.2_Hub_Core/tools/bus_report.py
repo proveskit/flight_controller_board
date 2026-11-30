@@ -28,6 +28,8 @@ beside a fast or switching line (buses.I2C_FAST) closer than I2C_FAST_GAP, and a
 its rise time with the fitted pull-up. --check fails on a net that is not whole (buses.I2C_OPEN and buses.SW_OPEN excepted, each by the pads it names: any other break fails), over
 I2C_VIAS vias (but for the named waivers of I2C_VIA_WAIVER, each gated by its bound and its pad pair), beside a fast line for more than I2C_FAST_MAX, closer to its
 partner than the gap's lower bound, inside a lane kept for later nets (I2C_RESERVED), or over I2C_PF_MAX.
+Double escapes (review I, F5): each net of buses.DOUBLE_ESCAPE keeps two escape barrels at its MCU pad, joined on the pad's layer and again
+off it; --check fails when a barrel or the second join is gone, and when a line hangs on one barrel without a named reason.
 Connectivity cross-check (review G, G2 / G3): the via walk joins a track by its ends only, so every net it walked is held against KiCad's
 own connectivity (the board's CONNECTIVITY_DATA): both must join the same pads, piece for piece, twin pads of one pin whose copper overlaps
 taken as one land. --check fails on a difference and prints the net, the pads and both sources.
@@ -40,7 +42,7 @@ import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
-from buses import SW, SW_OPEN, SW_VIAS, SW_VIAS_MOST, SW_VIA_WAIVER, SW_CHAIN, SW_LOAD, SW_LOAD_QUIET, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
+from buses import DOUBLE_ESCAPE, SW, SW_OPEN, SW_VIAS, SW_VIAS_MOST, SW_VIA_WAIVER, SW_CHAIN, SW_LOAD, SW_LOAD_QUIET, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
 from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED, reserved_hits  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -793,11 +795,60 @@ for name, v in SW.items():
         if "ILM" in n and nz[1] > SW_NOISY_MAX:
             bad.append(f"{n} (analog) runs beside the switching line {nz[0]} for {nz[1]:.1f} mm at under {SW_NOISY_GAP} mm, over {SW_NOISY_MAX:.0f} mm")
 bad += [f"SW_VIA_WAIVER names {n_}: no net of a group in buses.SW" for n_ in sorted(SW_VIA_WAIVER) if not any(n_ in v_["nets"] for v_ in SW.values())]
+
+
+def double_escape(n):
+    """(barrels, the barrels the line hangs on, failures) of a net of buses.DOUBLE_ESCAPE at its pad on buses.FAN. A barrel is a via the pad's
+    copper reaches on the pad's own layer without passing another via. The pad keeps two, joined a second time by copper off the pad's layer
+    (the strap), so a crack between the two joined layers does not open the line. Measured beside it: the barrels the line hangs on, that is
+    each one without which the pad no longer reaches every pad and every piece of copper on the other layers (the line leaves that barrel
+    beyond the strap). buses.DOUBLE_ESCAPE names the nets where that is so, with the reason; one that is not named fails, and so does a
+    named one that no longer hangs on a barrel."""
+    ps, nodes, adj = copper_graph(n)
+    if not ps or ps[0].GetParentFootprint().GetReference() != FAN:
+        return [], [], [f"double escape {n}: the net has no pad on {FAN}"]
+    name = f"{FAN}.{ps[0].GetNumber()}"
+    top = lambda i: nodes[i][0] == "pad" or (nodes[i][0] == "seg" and ps[0].IsOnLayer(nodes[i][1][4]))
+
+    def reached(start, skip=lambda j: False, stop=lambda j: False):
+        seen, todo = {start}, [start]
+        while todo:
+            i = todo.pop()
+            for j in adj[i]:
+                if j not in seen and not skip(j):
+                    seen.add(j)
+                    if not stop(j):
+                        todo.append(j)
+        return seen
+    barrels = sorted(i for i in reached(0, stop=lambda j: not top(j)) if nodes[i][0] == "via")
+    at = lambda i: "(%.2f, %.2f)" % nodes[i][1][:2]
+    strapped = [v for v in barrels if any(o != v and o in reached(v, skip=top) for o in barrels)]      # joined to another barrel off the pad's layer
+    fails, hangs = [], []
+    if len(strapped) < 2:
+        fails.append(f"double escape {n}: {name} holds {len(barrels)} escape barrel{'s' * (len(barrels) != 1)} ({', '.join(map(at, barrels)) or 'none'}), {len(strapped)} of them joined "
+                     f"a second time off the pad's layer: under the 2 of buses.DOUBLE_ESCAPE (tolerance to one cracked via)")
+    else:
+        far = lambda seen: {i for i in seen if nodes[i][0] == "pad" or (nodes[i][0] == "seg" and not top(i))}
+        whole = far(reached(0))
+        hangs = [v for v in barrels if whole - far(reached(0, skip=lambda j, v=v: j == v))]
+        if hangs and not DOUBLE_ESCAPE[n]:
+            fails.append(f"double escape {n}: the line hangs on the barrel at {', '.join(map(at, hangs))} (without it {name} no longer reaches all its copper) "
+                         f"and no reason in buses.DOUBLE_ESCAPE names that")
+        if DOUBLE_ESCAPE[n] and not hangs:
+            fails.append(f"double escape {n}: the reason in buses.DOUBLE_ESCAPE is not needed (either barrel alone carries the line)")
+    return [at(v) for v in barrels], [at(v) for v in hangs], fails
+
+
+for n in DOUBLE_ESCAPE:
+    barrels, hangs, fails = double_escape(n)
+    print(f"double escape {n}: {len(barrels)} barrels at its {FAN} pad ({', '.join(barrels) or 'none'}), {len(vias.get(n, []))} vias on the net"
+          + ("" if fails else f", the line hangs on the one at {', '.join(hangs)}: {DOUBLE_ESCAPE[n]}" if hangs else ", either barrel alone carries the line"))
+    bad += fails
 reach_bad, reach_nets, reach_twins = reach_check()
 print(f"connectivity: {reach_nets} nets walked for their vias, {reach_nets - len(reach_bad)} join the same pads as KiCad's connectivity, piece for piece"
       f" (twin pads taken as one land: {', '.join(reach_twins) or 'none'})")
 bad += reach_bad
 for l in bad:
     print("FAIL", l)
-print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(I2C)} I2C buses, {len(SW)} switch control groups, {len(bad)} failures")
+print(f"bus check: {len(BUSES)} buses, {len(PAIRS)} pairs, {len(I2C)} I2C buses, {len(SW)} switch control groups, {len(DOUBLE_ESCAPE)} double escapes, {len(bad)} failures")
 sys.exit(1 if bad and check else 0)

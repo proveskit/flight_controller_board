@@ -25,6 +25,10 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6);
                 pads whose one via spot needs the via's land on a pad of the net (ruling 04:27Z: U31.1, and R177.1 with U41.2) without
                 their entries; the same entries with via-in-pad spots counted again (not needed)
+  shared pocket item B laid again (INH_EN3 through the door at D20.3: one via site left for BIAS_BAT, BIAS_SOL and RBF_IN, review I F1); the same with
+                no room asked between two sites
+  double escape one barrel taken away at each of the four MCU pads; the L3 strap taken away; a line that hangs on one barrel without its reason
+  inductor rule ~{CHG_INT}'s run beside SW2 without its entry; ~{EFUSE_FLT}, INH_EN3 and ~{CHG_INT} inside a courtyard
   FIRE keep-out a FIRE track inside another inductor's courtyard; the named run past L4 longer than its bound; the runs under L4 on L3 and
                 B.Cu without their entries (three fail, FIRE_DEPLOY2_B's passes beyond planes solid near it); the same with L2 and L4
                 ground made solid under L4 (they pass); entries that a solid plane makes needless; one solid plane is enough
@@ -353,6 +357,51 @@ def dump_with_via(dump, out, net, x, y):
     full = next(p["net"] for p in d["pads"] if p["net"].split("/")[-1] == net)
     d["vias"].append(dict(net=full, x=x, y=y, d=0.6, drill=0.3, top="F.Cu", bot="B.Cu"))
     json.dump(d, open(out, "w"))
+    return out
+
+
+ITEM_B = (("F.Cu", [(13.8, 23.9), (10.65, 27.05), (-8.05, 27.05), (-9.7, 25.4), (-10.0, 25.4), (-10.65, 24.75), (-10.65, 23.6), (-9.8, 22.75), (-9.8, 21.15), (-10.55, 20.4),
+                     (-13.35, 20.4), (-13.9, 19.85), (-14.45, 19.85)]),
+          ("B.Cu", [(-14.45, 19.85), (-14.9, 19.4), (-19.1, 19.4), (-19.65, 18.85)]),
+          ("F.Cu", [(-19.65, 18.85), (-17.1, 16.3)]))
+
+
+def with_item_b(board, out):
+    """The board with item B of the placement proposal laid again as run s7q planned it: INH_EN3 from J15.2 to Q3.4 through the door at
+    D20.3, 0.2 mm lines and a via at each change of layer (ITEM_B, frame of U18). Legal copper that passed every gate of 743c7a7 and left
+    BIAS_BAT, BIAS_SOL and RBF_IN at D20 one shared via site (review I, F1)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    u = next(f for f in b.GetFootprints() if f.GetReference() == "U18").GetPosition()
+    net = next(p.GetNet() for f in b.GetFootprints() for p in f.Pads() if p.GetNetname().split("/")[-1] == "INH_EN3")
+    at = lambda q: pcbnew.VECTOR2I(u.x + pcbnew.FromMM(q[0]), u.y + pcbnew.FromMM(q[1]))
+    for layer, pts in ITEM_B:
+        for a, e in zip(pts, pts[1:]):
+            t = pcbnew.PCB_TRACK(b)
+            t.SetStart(at(a))
+            t.SetEnd(at(e))
+            t.SetWidth(pcbnew.FromMM(0.2))
+            t.SetLayer(b.GetLayerID(layer))
+            t.SetNet(net)
+            b.Add(t)
+    for q in (ITEM_B[1][1][0], ITEM_B[1][1][-1]):
+        v = pcbnew.PCB_VIA(b)
+        v.SetPosition(at(q))
+        v.SetWidth(pcbnew.F_Cu, pcbnew.FromMM(0.6))
+        v.SetDrill(pcbnew.FromMM(0.3))
+        v.SetNet(net)
+        b.Add(v)
+    b.Save(out)
+    return out
+
+
+def without_via_at(board, out, net, at):
+    """The board without the via of the named net that stands nearest to the point at (x, y) in mm."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    vs = [t for t in b.GetTracks() if t.Type() == pcbnew.PCB_VIA_T and t.GetNetname().split("/")[-1] == net]
+    b.Remove(min(vs, key=lambda v: (pcbnew.ToMM(v.GetPosition().x) - at[0]) ** 2 + (pcbnew.ToMM(v.GetPosition().y) - at[1]) ** 2))
+    b.Save(out)
     return out
 
 
@@ -751,6 +800,17 @@ def main():
     d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.008", "0.009"))])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
     case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "worse than the bound 0.009 of its entry" in out, out + err)
+    # review I, F1: pads of different nets that share a pocket are tested together. Item B laid again (INH_EN3 through the door at D20.3) leaves
+    # D20's three pads 0.09 / 0.09 / 0.12 mm2 of via spot each, so each passes alone, in one 0.25 mm2 site that holds one via
+    ib = with_item_b(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "item_b.kicad_pcb"))
+    rc, out, err = run(gate + [ib, os.path.join(work, "esc")])
+    case("escape: item B laid again fails for the pocket it leaves D20's three nets (one via site between them), though each pad passes alone",
+         rc == 1 and "FAIL escape: shared pocket: D20.1 [BIAS_BAT]; D20.2 [BIAS_SOL]; D20.3 [RBF_IN]" in out and "is found for 1 of them" in out
+         and " 0 walled in and not listed" in out and out.count("FAIL escape") == 1, out + err)
+    d = tools(work, "esc_site_gap", [("escape_check.py", "SITE_GAP = (0.8, 0.65)", "SITE_GAP = (0.05, 0.05)")])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), ib, os.path.join(work, "esc")])
+    case("escape: the same board passes when two vias may stand 0.05 mm apart (the failure is the room between the sites and nothing else)",
+         rc == 0 and "shared pocket" not in out, out + err)
     wp = walled_pad(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "walled.kicad_pcb"))
     rc, out, err = run(gate + [wp, os.path.join(work, "esc")])
     case("escape: a line that walls FACE2_ENABLE in fails", rc == 1 and "FAIL escape: R176.1, U40.2 [FACE2_ENABLE]" in out, out + err)
@@ -809,10 +869,23 @@ def main():
     # so is FIRE_DEPLOY1_A's, 5 um outside the courtyard line in the keep zone (review F, F1). The voids are measured 1.25 mm round the courtyard
     # (review E, E1): the third +3V3 antipad north of the line is part of the measure
     case("FIRE keep-out: the routed board passes with its two named runs at L4 (FIRE_DEPLOY1_A's 5 um outside the courtyard line); FIRE_DEPLOY2_B's B.Cu run passes beyond planes solid near it",
-         rc == 0 and "2 named runs, 0 failures" in out and out.count("NOT SOLID, 3 voids, 3.3538 mm2 open") == 2
+         rc == 0 and "3 named runs, 0 failures" in out and out.count("NOT SOLID, 3 voids, 3.3538 mm2 open") == 2
          and "named: FIRE_DEPLOY1_A: 8.18 mm of track and 0 vias inside the courtyard of inductor L4 on B.Cu or within 0.25 mm of it, 0.005 mm outside the courtyard line at the least "
              "(bounds 8.19 mm, 0 vias, 0.005 mm outside the courtyard line)" in out
          and "FIRE_DEPLOY2_B 3.70 mm on B.Cu, reaching inside it: passes, beyond L2_GND and L4_GND, solid within 1 mm of the run" in out, out + err)
+    # review I, F3: INH_EN3, ~{CHG_INT} and ~{EFUSE_FLT} are under the inductor rule. On this copper it counts one run: the charger's interrupt line
+    # beside SW2, named and bounded (pending the owner's call)
+    case("FIRE keep-out: ~{CHG_INT} beside SW2 passes by its named, bounded entry; no run of ~{EFUSE_FLT} or INH_EN3 is counted",
+         rc == 0 and "named: ~{CHG_INT}: 5.50 mm of track and 1 vias within 1 mm of SW2 copper, 0.243 mm from it at the least" in out
+         and "named: ~{EFUSE_FLT}" not in out and "named: INH_EN3" not in out, out + err)
+    d = tools(work, "fire_flt", [("buses.py", '    ("~{CHG_INT}", "switch node", "SW2"): dict(', '    ("~{CHG_INT}", "switch node", "SW2", "x"): dict(')])
+    rc, out, err = run([spy, os.path.join(d, fk), dump])
+    case("FIRE keep-out: without its entry ~{CHG_INT} fails once",
+         rc == 1 and "FAIL FIRE keep-out ~{CHG_INT}: 5.50 mm of track and 1 vias within 1 mm of SW2 copper" in out and out.count("(no entry of buses.FIRE_KEEP_NAMED names it)") == 1, out + err)
+    for net, ref in (("INH_EN3", "L4"), ("~{CHG_INT}", "L1"), ("~{EFUSE_FLT}", "L5")):
+        rc, out, err = run([spy, os.path.join(sound, fk), dump_with_fire_track(dump, os.path.join(work, "firefault.json"), net, ref)])
+        case("FIRE keep-out: a track of %s inside %s's courtyard fails (the net is under the rule and no entry names the run)" % (net, ref),
+             rc == 1 and "FAIL FIRE keep-out %s: 1.00 mm of track and 0 vias inside the courtyard of inductor %s on F.Cu" % (net, ref) in out and "(no entry of buses.FIRE_KEEP_NAMED names it)" in out, out + err)
     moved = os.path.join(work, "firemoved.json")
     rc, out, err = run([spy, os.path.join(sound, fk), dump_with_run_moved(dump, moved, "FIRE_DEPLOY1_A", "B.Cu", 132.0, -0.1)])
     case("FIRE keep-out: FIRE_DEPLOY1_A's run beside L4 moved 0.1 mm closer (0.095 mm inside the courtyard line) fails its entry's bound",
@@ -835,14 +908,14 @@ def main():
     # the plane check (coordinator rulings 2026-11-29 01:17Z, 02:33Z): a run on L3 / B.Cu under an inductor passes only beyond one ground plane the gate has measured as solid near the run
     under = ("FIRE_DEPLOY1_B", "B.Cu"), ("FIRE_DEPLOY2_B", "B.Cu"), ("FIRE_DEPLOY1_A", "B.Cu")
     fails = lambda out, ks: all(any(x.startswith("FAIL FIRE keep-out %s:" % n) and "inductor L4 on %s " % l in x and "no entry" in x for x in out.splitlines()) == ((n, l) in ks) for n, l in under)
-    d = tools(work, "fire_bare", [("buses.py", 'SW = {\n    "FIRE"', 'for _k in [k for k in FIRE_KEEP_NAMED if len(k) == 4 and k[3] != "F.Cu"]:\n    del FIRE_KEEP_NAMED[_k]\nSW = {\n    "FIRE"')])
+    d = tools(work, "fire_bare", [("buses.py", 'SW = {\n    "FIRE"', 'for _k in [k for k in FIRE_KEEP_NAMED if len(k) == 4 and k[2] == "L4"]:\n    del FIRE_KEEP_NAMED[_k]\nSW = {\n    "FIRE"')])
     rc, out, err = run([spy, os.path.join(d, fk), dump])
     case("FIRE keep-out: without their entries FIRE_DEPLOY1_B's run under L4 and FIRE_DEPLOY1_A's beside it fail (no plane solid near them), FIRE_DEPLOY2_B's does not",
          rc == 1 and fails(out, (under[0], under[2])) and ", 2 failures" in out, out + err)
     solid = dump_with_plane(dump, os.path.join(work, "firesolid.json"), "L4")
     rc, out, err = run([spy, os.path.join(d, fk), solid])
     case("FIRE keep-out: with L2 and L4 ground solid under L4 the same three runs pass with no entry",
-         rc == 0 and out.count("SOLID, 0 voids") == 2 and out.count(": passes, beyond ") == 3 and "0 named runs, 0 failures" in out, out + err)
+         rc == 0 and out.count("SOLID, 0 voids") == 2 and out.count(": passes, beyond ") == 3 and "1 named runs, 0 failures" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), solid])
     case("FIRE keep-out: an entry for a run that a solid plane now covers fails as not needed (both)", rc == 1 and out.count("is not needed (the run is gone, or beyond a solid plane)") == 2, out + err)
     # one solid plane between is enough (ruling 02:33Z), and it is the plane near the run that counts
@@ -851,7 +924,7 @@ def main():
     for layers, want in ((("L2_GND",), "beyond L4_GND, solid"), (("L4_GND",), "beyond L2_GND, solid")):
         rc, out, err = run([spy, os.path.join(sound, fk), dump_with_antipad(dump, cut, layers, bx, by)])
         case("FIRE keep-out: an antipad cut into %s alone under FIRE_DEPLOY2_B's B.Cu run passes (the other plane is solid there)" % layers[0],
-             rc == 0 and "FIRE_DEPLOY2_B 3.70 mm on B.Cu, reaching inside it: passes, " + want in out and "4 voids" in out and "2 named runs, 0 failures" in out, out + err)
+             rc == 0 and "FIRE_DEPLOY2_B 3.70 mm on B.Cu, reaching inside it: passes, " + want in out and "4 voids" in out and "3 named runs, 0 failures" in out, out + err)
     rc, out, err = run([spy, os.path.join(sound, fk), dump_with_antipad(dump, cut, ("L2_GND", "L4_GND"), bx, by)])
     case("FIRE keep-out: the antipad cut into L2 and L4 under the passing run fails it",
          rc == 1 and fails(out, under[1:2]) and "no solid plane between it and F.Cu: L2_GND open by" in out and ", 1 failures" in out, out + err)
@@ -903,6 +976,23 @@ def main():
         d = tools(work, "i2c_waiver_%d" % len(RESULTS), [("buses.py", "I2C_VIA_WAIVER = {" + wv + "}", "I2C_VIA_WAIVER = {" + new + "}")])
         rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
         case("i2c: " + name, rc == 1 and want in out, out + err)
+    # review I, F5: the double escapes (buses.DOUBLE_ESCAPE). Run s7q's first board (98c2627) had one barrel per pad and passed every gate
+    rc, out, err = run([py, os.path.join(sound, br), rb, "--check"])
+    case("double escape: the routed board holds two barrels at the MCU pads of the three FIRE lines and RF1_RST (7 / 7 / 6 / 5 vias on the net); FIRE_DEPLOY1_A / 1_B hang on the deeper one by name",
+         rc == 0 and all("double escape %s: 2 barrels at its U18 pad" % n in out and ", %d vias on the net" % v in next(x for x in out.splitlines() if x.startswith("double escape " + n))
+                         for n, v in (("FIRE_DEPLOY1_A", 7), ("FIRE_DEPLOY1_B", 7), ("FIRE_DEPLOY2_B", 6), ("RF1_RST", 5)))
+         and out.count("either barrel alone carries the line") == 2 and out.count("the line hangs on the one at") == 2 and "4 double escapes, 0 failures" in out, out + err)
+    for n, pin, at in (("RF1_RST", 2, (158.875, 155.25)), ("FIRE_DEPLOY1_A", 3, (156.875, 155.75)), ("FIRE_DEPLOY1_B", 4, (155.875, 156.25)), ("FIRE_DEPLOY2_B", 5, (156.875, 156.75))):
+        rc, out, err = run([py, os.path.join(sound, br), without_via_at(rb, os.path.join(work, "one_barrel.kicad_pcb"), n, at), "--check"])
+        case("double escape: %s with one barrel taken away fails" % n, rc == 1 and "FAIL double escape %s: U18.%d holds 1 escape barrel" % (n, pin) in out and "under the 2 of buses.DOUBLE_ESCAPE" in out, out + err)
+    rc, out, err = run([py, os.path.join(sound, br), without_track_at(rb, os.path.join(work, "no_strap.kicad_pcb"), "FIRE_DEPLOY2_B", "L3_SIG", (157.375, 156.75)), "--check"])
+    case("double escape: two barrels joined on F.Cu only (the L3 strap of FIRE_DEPLOY2_B taken away) fail",
+         rc == 1 and "FAIL double escape FIRE_DEPLOY2_B: U18.5 holds 2 escape barrels" in out and "0 of them joined a second time off the pad's layer" in out, out + err)
+    d = tools(work, "dbl_reason", [("buses.py", 'DOUBLE_ESCAPE = {"FIRE_DEPLOY1_A": _B_LEAVE, "FIRE_DEPLOY1_B": _B_LEAVE, "FIRE_DEPLOY2_B": None,', 'DOUBLE_ESCAPE = {"FIRE_DEPLOY1_A": None, "FIRE_DEPLOY1_B": _B_LEAVE, "FIRE_DEPLOY2_B": _B_LEAVE,')])
+    rc, out, err = run([py, os.path.join(d, br), rb, "--check"])
+    case("double escape: a line that hangs on one barrel fails without its named reason, and a reason for a line either barrel carries fails as not needed",
+         rc == 1 and "FAIL double escape FIRE_DEPLOY1_A: the line hangs on the barrel at (157.88, 155.75)" in out
+         and "FAIL double escape FIRE_DEPLOY2_B: the reason in buses.DOUBLE_ESCAPE is not needed" in out and ", 2 failures" in out, out + err)
     # the switch control groups (buses.SW): whole but for the named open nets, within SW_VIAS. Since run s7r the named open nets are INH_EN1 and
     # INH_EN2 (their long links to the inhibit connectors); ILM_ARM, the old subject of these cases, is a local net of no group
     named = 'SW_OPEN = {\n    "FIRE_DEPLOY2_B": (("U18.5@F.Cu",), "test"),\n'

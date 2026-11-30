@@ -381,7 +381,10 @@ SW_NOISY_MAX = 5.0
 # no more than FIRE_PLANE_VOID mm2 of it is open there (0: any antipad, slot or void counts).
 # The enables of run s6z are held to the same rule (coordinator's note of 2026-11-29 02:33Z: no new run under an inductor or by a switch node
 # without a solid plane between); their plan keeps them out of every inductor's courtyard on all layers, so none needs a named entry.
-FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "FACE1_ENABLE", "ILM_PAY3V3", "ILM_F5", "INH_EN1", "INH_EN2")
+# INH_EN3, ~{CHG_INT} and ~{EFUSE_FLT} are held to it since run s7q3 (review I, F3; coordinator 2026-11-29 12:20Z): a fault-line link of the
+# placement packages (side branch s7q) was planned with the inductor bar off and no gate saw it under L5. What they break on this copper is
+# named and bounded in FIRE_KEEP_NAMED (~{CHG_INT} beside SW2; the packages' own entries for the fault line at L5 are not carried here).
+FIRE_KEEP_NETS = ("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B", "FACE0_ENABLE", "ENABLE_Heater", "FACE4_ENABLE", "FACE1_ENABLE", "ILM_PAY3V3", "ILM_F5", "INH_EN1", "INH_EN2", "INH_EN3", "~{CHG_INT}", "~{EFUSE_FLT}")
 FIRE_SW_GAP = 1.0
 FIRE_PLANES = ("L2_GND", "L4_GND")
 FIRE_PLANE_VOID = 0.0
@@ -411,6 +414,13 @@ FIRE_KEEP_NAMED = {
     ("FIRE_DEPLOY1_A", "courtyard", "L4", "B.Cu"): dict(length=8.19, vias=0, court=0.005, stage="sw", why="FIRE_DEPLOY1_A's B.Cu run at y 132.0 clears L4's courtyard by 5 um "
                                                         "(courtyard edge y 131.895) with no solid ground plane between: L2 and L4 are both open 0.30 mm from it, at the antipads of two "
                                                         "F1_SCL vias; re-lay at the next FIRE re-plan"),
+    # review I, F3 (coordinator 2026-11-29 12:20Z): the inductor rule now holds INH_EN3, ~{CHG_INT} and ~{EFUSE_FLT} too. On this copper it counts
+    # one run: ~{CHG_INT}'s beside SW2. PENDING THE OWNER'S CALL (coordinator 12:20Z / 13:28Z, exception 2).
+    # The run the wider rule counts, on the reviewed copper of main and of every board since the charger tile was drawn: the charger's
+    # interrupt line leaves U37.21 beside the charger's own switch node SW2. Not accepted by anyone yet: named so the gate holds it where it is.
+    ("~{CHG_INT}", "switch node", "SW2"): dict(length=5.51, vias=1, gap=0.243, stage="power", why="the charger's open-drain interrupt line runs 5.50 mm and holds one via within 1 mm of "
+                                               "SW2 copper, 0.243 mm at the least, from U37.21 to its pull-up R153 inside the charger's tile (earlier, reviewed copper; counted since "
+                                               "the inductor rule was widened, review I F3; routing debt, pending the owner's call)"),
 }
 # ILM_ARM left the group on 2026-11-29: it stays local (U45.7 to R169.1, the tile's own 1.15 mm link) and no longer goes to the MCU (owner's
 # decision relayed 07:07Z, tools/ilm_arm_local.py). FIRE_DEPLOY1_A was planned again on the board without ILM_ARM's run (run s7r, plan
@@ -419,6 +429,19 @@ FIRE_KEEP_NAMED = {
 # lie within 0.25 mm of the line, and L2 / L4 have voids within 1 mm of it, so the gate counts it as a run in L4's keep zone (FIRE_KEEP_NAMED). It
 # also runs 9.2 mm beside the VSOLAR trunk at 0.25 mm (review F, F2): 146 mV onto the line when it is Hi-Z for an instant 20 V step of VSOLAR,
 # 7.8 times under the 1.13 V EN threshold (an estimate, by the field solver of the review).
+# The three FIRE lines and RF1_RST hold a double escape at their MCU pads (recipes.py, mcu_stm32u575: a second barrel joined on F.Cu and L3).
+# INTENTIONAL: tolerance to one cracked via (coordinator 2026-11-29 11:15Z). The loop at the pad is no fault and the second barrel is not to
+# be taken off; the vias on the net are 7 / 7 / 6 for the FIRE lines and 5 for RF1_RST.
+# Gate (review I, F5; bus_report.py --check, double_escape): each net here keeps two escape barrels at its MCU pad, joined on F.Cu and again
+# off it (the L3 strap). Run s7q's first board (98c2627) had taken the second barrel off all four and no gate saw it.
+# net -> None when either barrel alone carries the line, or the reason why the line hangs on one of them. Measured by the gate (run s7q3):
+# FIRE_DEPLOY2_B and RF1_RST run on from the strap's layer, so either barrel carries them. FIRE_DEPLOY1_A and FIRE_DEPLOY1_B leave on B.Cu
+# from the deeper barrel, below the strap: the pair covers a crack between F.Cu and L3, and a crack of the deeper barrel between L3 and
+# B.Cu opens the line. That is the reviewed copper of main (recipes.py), not a change of this run; whether the two lines should leave
+# on L3 or the first barrel be joined on B.Cu too is a call for the next FIRE re-plan.
+_B_LEAVE = ("the line leaves on B.Cu from the deeper barrel, below the L3 strap: the two barrels cover a crack between F.Cu and L3 only (reviewed copper of main; "
+            "open item for the next FIRE re-plan, review I F5)")
+DOUBLE_ESCAPE = {"FIRE_DEPLOY1_A": _B_LEAVE, "FIRE_DEPLOY1_B": _B_LEAVE, "FIRE_DEPLOY2_B": None, "RF1_RST": None}
 SW = {
     "FIRE": dict(nets=("FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B")),
     "PAYBATT": dict(nets=("PAYLOAD_BATT_ENABLE", "ILM_PAYBATT")),      # the nets of the payload battery switch U49 that share the MCU's west door with the FIRE lines: planned with them (review C-1)

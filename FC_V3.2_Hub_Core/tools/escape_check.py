@@ -28,7 +28,11 @@ A via spot counts only where the via's land is clear of every surface-mount pad 
 C2-1, a sliver on Q11's gate pad passed as a spot; coordinator ruling 2026-11-29 04:27Z, for every pad: R177.1 and
 U49.4 passed by a spot on their own pad). A through-hole pad is a via already and takes nothing away.
 A pad whose way out is named (maze_route.N_SPOT; read from the source, this python has no pcbnew) is held to that
-spot: only the piece of the via region that holds the named centre counts. A pad in
+spot: only the piece of the via region that holds the named centre counts.
+Pads of different nets that share a pocket are tested together (stage 6 review I, F1; shared_pockets()): where the via spots of several
+open nets lie nearer than a via's land and clearance (SITE_GAP), each net must get a site of its own at the same time, or the gate fails
+with one "shared pocket" line that names the pads. Not modelled: the track room a via of one net takes from the others' way to their sites.
+A pad in
 maze_route.N_PAD_KEEP has no track or via of another net within its distance on its layers (C2-6): one FAIL line each.
 """
 import ast
@@ -48,6 +52,8 @@ RL = ["F.Cu", "L3_SIG", "B.Cu"]
 LAYERS = ["F.Cu", "L2_GND", "L3_SIG", "L4_GND", "L5_PWR", "B.Cu"]
 WINDOWS = (6.0, 12.0, 24.0)      # mm looked at round a cluster: the next one when the region runs out of the window with no way out found
 MIN_SPOT = 0.05   # mm2 a via spot must have in one piece (a 0.22 mm square of freedom for the via's centre)
+SITE_GAP = (0.8, 0.65)      # mm between the centres of two vias of different nets: land + clearance (0.6 + 0.2; 0.5 + 0.15 inside the mcu_escape area)
+SITE_STEP, SITE_POINTS, SITE_NODES = 0.025, 400, 200000      # the grid the sites are tried on (mm; coarser over SITE_POINTS points a region), the search's budget
 
 
 def routing_tables(*names):
@@ -116,6 +122,71 @@ def clusters(tracks, vias, pads, zones):
     return list(comp.values())
 
 
+def shared_pockets(res, spots):
+    """[(the pads, the nets the search gave a via site at the same time)] for every set of open pads of different nets whose via spots cannot
+    hold one site each (stage 6 review I, F1: INH_EN3's link left BIAS_BAT, BIAS_SOL and RBF_IN at D20 one 0.25 mm2 site between them, and
+    each pad passed alone). A need is a group of islands that reach each other and are not the whole net: it wants one via, anywhere in the
+    spots (pieces of MIN_SPOT or more) of its islands. Two needs of different nets compete when their spots lie nearer than SITE_GAP. A need
+    whose spots are larger than the discs its competitors can shut (pi SITE_GAP^2 each) always finds a site and is set aside, again and again;
+    what is left is searched: one grid point per need, every pair SITE_GAP apart. A search that runs out of budget counts as not shown."""
+    need = {}
+    for r in res:
+        if r["spot"] >= MIN_SPOT and not r["whole"]:
+            n = need.setdefault((r["net"], r["group"]), dict(net=r["net"], pads=[], geoms=[], mcu=False))
+            n["pads"] += r["pads"]
+            n["geoms"] += [g for g in parts(spots[r["net"], r["ci"]]) if g.area >= MIN_SPOT]
+            n["mcu"] |= r["mcu"]
+    need = [n for _, n in sorted(need.items())]
+    for n in need:
+        n["geom"] = unary_union(n["geoms"])
+    gap = lambda a, b: SITE_GAP[1] if a["mcu"] and b["mcu"] else SITE_GAP[0]
+    tree = STRtree([n["geom"] for n in need])
+    adj = {i: {int(j) for j in tree.query(n["geom"].buffer(SITE_GAP[0])) if j != i and need[j]["net"] != n["net"] and n["geom"].distance(need[j]["geom"]) < gap(n, need[j])}
+           for i, n in enumerate(need)}
+    left = set(adj)
+    while True:      # set aside every need no choice of its competitors can shut
+        free = {i for i in left if need[i]["geom"].area > len(adj[i] & left) * 3.14159265 * SITE_GAP[0] ** 2}
+        if not free:
+            break
+        left -= free
+    out, seen = [], set()
+    for i in sorted(left):
+        if i in seen or not adj[i] & left:
+            continue
+        comp, todo = [], [i]
+        while todo:
+            a = todo.pop()
+            if a not in seen:
+                seen.add(a)
+                comp.append(a)
+                todo += sorted(adj[a] & left)
+        pts = {}
+        for a in comp:
+            g = need[a]["geom"]
+            step = max(SITE_STEP, (g.area / SITE_POINTS) ** 0.5)
+            x0, y0, x1, y1 = g.bounds
+            grid = [(round(x0 // step * step + ix * step, 4), round(y0 // step * step + iy * step, 4)) for ix in range(int((x1 - x0) / step) + 3) for iy in range(int((y1 - y0) / step) + 3)]
+            pts[a] = [q for q in grid if g.covers(Point(q))] or [g.representative_point().coords[0]]
+        order = sorted(comp, key=lambda a: (len(pts[a]), a))
+        best, nodes = [0], [0]
+
+        def fit(k, chosen):
+            best[0] = max(best[0], k)
+            if k == len(order):
+                return True
+            a = order[k]
+            for q in pts[a]:
+                nodes[0] += 1
+                if nodes[0] > SITE_NODES:
+                    return False
+                if all(b not in adj[a] or (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 >= gap(need[a], need[b]) ** 2 for b, c in chosen) and fit(k + 1, chosen + [(a, q)]):
+                    return True
+            return False
+        if not fit(0, []):
+            out.append((["%s [%s]" % (", ".join(sorted(need[a]["pads"])[:4]), need[a]["net"]) for a in sorted(comp, key=lambda a: need[a]["pads"])], best[0]))
+    return out
+
+
 def main():
     d = json.load(open(sys.argv[1]))
     edge = poly(d["edge"])
@@ -156,6 +227,7 @@ def main():
         return unary_union(gs) if gs else Polygon()
 
     res = []
+    spots = {}      # (net, ci) -> the cluster's via region, for shared_pockets()
     for net in sorted(bynet):
         if not net:
             continue
@@ -211,6 +283,7 @@ def main():
                 if spot >= MIN_SPOT or tot.is_empty or tot.distance(win.exterior) > 1e-3:
                     break      # a via spot, or a region that ends inside the window (another island alone is no way out: the group decides below)
             ext = 0.0 if tot.is_empty else max((allown.distance(Point(q)) for g in parts(tot) for q in g.exterior.coords[::3]), default=0.0)
+            spots[net.split("/")[-1], ci] = vs
             res.append(dict(net=net.split("/")[-1], pads=sorted(o["ref"] + "." + o["pin"] for k, o, _ in c if k == "p"),
                             x=round(allown.centroid.x, 2), y=round(allown.centroid.y, 2), reach=round(tot.area - allown.area, 2),
                             via=None if vs.is_empty else round(allown.distance(vs), 2), ext=round(ext, 2), mcu=inm, spot=round(spot, 4), ci=ci, joins=sorted(reach), named=bool(named)))
@@ -230,6 +303,7 @@ def main():
         for r in mine:
             group = [i for i in range(len(cs)) if find(i) == find(r["ci"])]
             r["island"] = len(group) > 1 and (len(group) == len(cs) or any(out.get(i, True) for i in group if i != r["ci"]))
+            r["group"], r["whole"] = find(r["ci"]), len(group) == len(cs)
             r["reach_pads"] = sorted(o["ref"] + "." + o["pin"] for i in group if i != r["ci"] for k, o, _ in cs[i] if k == "p")[:6]
     if len(sys.argv) > 2:
         json.dump(res, open(sys.argv[2], "w"), indent=0)
@@ -266,9 +340,14 @@ def main():
                     near.append("FAIL escape: %s.%s keeps %g mm from other nets' copper (maze_route.N_PAD_KEEP): a %s of %s on %s at (%.3f, %.3f) is %.3f mm from it"
                                 % (p["ref"], p["pin"], keep, kind, o["net"].split("/")[-1], l, o.get("x1", o.get("x")), o.get("y1", o.get("y")), g.distance(og)))
     print("\n".join(near), end="\n" if near else "")
+    shared = shared_pockets(res, spots)
+    for pads, sites in shared:
+        print("FAIL escape: shared pocket: %s reach via spots that hold no site for each of the %d nets at the same time: a via each, %g mm apart centre to centre (%g inside the mcu area), "
+              "is found for %d of them (tried on a %g mm grid). Each passes alone; laid together they do not all close"
+              % ("; ".join(pads), len(pads), SITE_GAP[0], SITE_GAP[1], sites, SITE_STEP))
     print("escape check: %d pad clusters with an open connection (%d of them open GND islands), %d walled in and not listed, %d walled in by earlier copper and listed (buses.WALLED_EARLIER), %d failures"
-          % (len(res), sum(r["net"] == "GND" for r in res), len(bad), earlier, len(bad) + len(stale) + len(near)))
-    return 1 if bad or stale or near else 0
+          % (len(res), sum(r["net"] == "GND" for r in res), len(bad), earlier, len(bad) + len(stale) + len(near) + len(shared)))
+    return 1 if bad or stale or near or shared else 0
 
 
 if __name__ == "__main__":
