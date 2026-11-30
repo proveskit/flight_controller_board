@@ -32,7 +32,7 @@ and the search against made-up boards.
 | `plan.sh`, `f9joint.py`, `planlib.py`, `astar.c` | The plan: negotiation with rip-up over a 0.05 mm grid, 45 degree turns, three signal layers. |
 | `cal.py` | Every margin of the maps, with the gate it mirrors. `F9_CAL=stock` gives the old values back (for a replay only). |
 | `f9nets.py`, `study.py`, `defq.py`, `defs.py`, `i2cdefs.py`, `via_bars.json`, `viabar.txt` | Net sets, link lists, reserved lanes and via bars. |
-| `keepspots.py`, `keepsapply.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
+| `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
 | `vcheck.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks. |
 | `planner_test.py` | Cases for the checks and the search (no board needed). |
 | `dropnet.py` | A plan with the new links of named nets taken out after the search. |
@@ -64,7 +64,7 @@ gave back 11 of 35 reviewed nets inside their own copper, with these 35 of 35 (F
 | Crystal keep-out | Via land 1.0 mm, F.Cu track edge 0.8 mm from the courtyard | `crystal_keepout_check.py` KEEP 1.0 / 0.8 | `cal.GATEX` xtal |
 | Least run after a turn | 0.15 mm (3 nodes; 0.21 on a diagonal). A shorter piece only on a land (two nodes inside a pad, at a via); a line that goes straight on from a stub's end runs 3 nodes before it turns, from the end itself when that is off the grid | `routing_debt.py` angle gate: a piece under 0.12 mm next to a turn is an acute joint of near ends | `cal.GATEX` minrun; `astar.c` (goal bit 0x200); `planlib.find_tails` |
 | Via limit | 6 between two parts; SDA0 7, FACE4_ENABLE 8 | `buses.I2C_VIAS`, `I2C_VIA_WAIVER`, `SW_VIAS`, `SW_VIA_WAIVER` | `buses_lim.py`; `viacount.py` counts standing vias too |
-| L5 leg via bars | Named boxes shut to new vias | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt` |
+| L5 leg via bars | Named boxes shut to new vias. The last box (174.4..180.4, 130.6..133.8) is run s7u's: a via of `~{EFUSE_FLT}` at (177.50, 131.35) cut the VBUSP leg from Q38 to 2.6 mm in build b1 | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt` |
 | Thermal box at through-hole ground pads | No new F.Cu / B.Cu line within 0.85 mm of the pad's box | KiCad DRC starved_thermal (no distance in the gate) | `gridr.py` gndth |
 | Plane web between vias | Via centre 1.30 mm from another net's barrel | Stricter than DRC (0.80 mm): keeps `plane_slot_check.py` from finding a new slot under standing tracks | `cal.STOCK` web |
 | Board edge, RF corridor, fuses, reserved lanes, FIRE to FIRE 0.45 mm | Unchanged | Same reading as their gates | `grid.py`, `defq.py`, `f9joint.py` |
@@ -94,6 +94,26 @@ start they cost links (24 of 41) and do not cover the pads of the plan's own net
 Plan ng of run s7jfix (`plan.sh ng joint`, then `gndv.py`) is the first plan that passes the virtual board with these checks: 25 of 41 links
 closed, 63 new vias, 1282 mm, 7 I2C nets laid again, 0 walled pads, 0 shared pockets, 0 bus breaches, 0 joints. It lays every link jg8 laid
 but `ILM_F2` U50.1 to U40.7, the link that broke the bus rule in build b2. It is not built: a plan is a claim until a build.
+
+## Run s7u on Package 2 (2026-11-30)
+
+`keeps_j2.json` is now measured on the Package 2 board (branch `claude/hub-core-s7q`, copper hash 5d172bc57f746753) by `keepsrefresh.py`:
+the pads of the old list, each core and way read from the escape gate's regions on that board. 16 keeps of the 18 old entries, the least core
+0.0812 mm2 inside its pad's via spot. On that board four old cores held nothing of today's spots (R161.1, Q3.4, R172.1 with U48.7, TP47.1) and
+one held 0.0465 mm2 (U31.2). FACE5_ENABLE's pads are whole there, and R186.2's spot of 0.058 mm2 holds no core 0.8 mm from the other nets'
+cores. `keeps_f1.json` is still the F9 replay's list. After a build that changes copper, run `mkbase.sh` and then
+`keepsrefresh.py base0/esc.json <old list> <new list>` (the gates' python) before `plan.sh`.
+
+| Plan | Board | Links closed | New vias | New mm | I2C nets laid again | Virtual board | Build |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| ng (run s7jfix) | main | 25 of 41 (15 before) | 63 | 1282 | 7 | PASS | not built |
+| pa | Package 2 | 25 of 41 (18 before) | 31 | 538 | BATT_SCL, BATT_SDA, F4_SDA | PASS | b1: fails the L5 leg check only |
+| pb = pa with the via bar below | Package 2 | 24 of 41 | 25 | 498 | the same three, the same copper | PASS | not built |
+
+Build b1 of plan pa passed every gate but `l5_leg_check.py`: the VBUSP leg from Q38 to U45, U49, U10, U12 and U37 was cut to 2.6 mm (limit
+2.8) at (175.4..179.4, 131.6..132.8) by the new via of `~{EFUSE_FLT}` at (177.50, 131.35), on the link U43.6 to U18.84. The planner does not
+model the L5 legs, so the neck is now a box of `viabar.txt`. With it the link has no way and plan pb is plan pa without it. Nothing of either
+plan is committed as copper.
 
 What run s7j found, and what holds now (run s7jfix, 2026-11-30):
 
