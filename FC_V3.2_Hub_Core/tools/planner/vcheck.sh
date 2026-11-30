@@ -1,0 +1,16 @@
+#!/bin/sh
+# vcheck.sh <tag>: the plan runs/<tag>.rep.json on a VIRTUAL board (JSON, no KiCad build), in $PLANNER_WORK/vb/<tag>/: the repository's own gates on
+# the edited escape dump (escape_check.py with the shared-pocket rule, via_keepout_check.py, fire_keepout_check.py; every named entry expected),
+# the exact clearance check (check.py), the I2C fast-line measure (fastgap.py) and the via count between two parts (viacount.py).
+# NOT run here (they need the filled board): KiCad DRC, plane slots, L5 leg, crystal, tile rules, bus_report.py. A plan is a claim until a build.
+. "$(dirname "$0")/env.sh"; cd "$P" || exit 1; O=$PLANNER_WORK/vb/$1; mkdir -p "$O"
+$V vb.py "$PLANNER_WORK/runs/$1.rep.json" "$O" > "$O.vb.log" 2>&1 || { tail -3 "$O.vb.log"; exit 1; }; cut -c1-200 "$O.vb.log"
+$SP -B "$T/escape_check.py" "$O/vb.json" "$O/esc.out.json" "?" > "$O/esc.log" 2>&1; $SP -B "$T/via_keepout_check.py" "$O/vb.json" "?" > "$O/via.log" 2>&1; $SP -B "$T/fire_keepout_check.py" "$O/vb.json" "?" > "$O/fire.log" 2>&1
+SWQ_NETS=x SWQ_BASE="$O" $V check.py "$O/plan.json" all 40 > "$O/check.log" 2>&1
+$V fastgap.py "$O" > "$O/fast.log" 2>&1; $V viacount.py "$O" > "$O/viacount.log" 2>&1
+echo "escape: $(grep -c '^FAIL' "$O/esc.log") FAIL; $(tail -1 "$O/esc.log" | cut -c1-200)"; grep '^FAIL' "$O/esc.log" | cut -c1-400 | head -12
+echo "via keep-clear: $(grep -c '^FAIL' "$O/via.log") FAIL"; grep '^FAIL' "$O/via.log" | cut -c1-200 | head -5
+echo "FIRE keep-out: $(grep -c '^FAIL' "$O/fire.log") FAIL"; grep '^FAIL' "$O/fire.log" | cut -c1-300 | head -8
+grep "min gap\|min hole\|min plane\|off H\|BREACHES" "$O/check.log" | cut -c1-200; grep -A8 "BREACHES" "$O/check.log" | tail -n +2 | cut -c1-200 | head -8
+tail -1 "$O/fast.log" | cut -c1-240; grep -v ": ok" "$O/viacount.log" | cut -c1-200
+echo VCHECKDONE

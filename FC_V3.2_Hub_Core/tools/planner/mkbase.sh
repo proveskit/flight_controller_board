@@ -1,0 +1,19 @@
+#!/bin/sh
+# mkbase.sh <routed board.kicad_pcb>: everything a plan starts from, read from the board (LoadBoard only, nothing saved), into $PLANNER_WORK:
+#   astar.dylib           the search (astar.c)
+#   base0/now.json        the board dump (dump.py); base0/esc.json the gates' dump (tools/escape_dump.py), the base of the virtual board
+#   base0/blobs.json      the plan-laid copper of every recipe net (mkblobs.py: recipes_i2c.I2C and every group of recipes_sw.GROUPS)
+#   basef/gate.npz        the static maps with the reason of every shut cell (gridr.py; bars at the gates' reading, cal.py)
+#   basef/slots.json      the merged-antipad slots of the planes (slots.py)
+# About 2 minutes. Run it again after any build that changes copper: a plan holds for the board it was made on.
+B=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
+. "$(dirname "$0")/env.sh"; cd "$P" || exit 1; W=$PLANNER_WORK
+cc -O2 -shared -o "$W/astar.dylib" astar.c || { echo "FAILED: astar.c"; exit 1; }
+$KP dump.py "$B" "$W/base0/now.json" > "$W/base0/dump.log" 2>&1 || { echo "FAILED: dump.py"; exit 1; }
+$KP "$T/escape_dump.py" "$B" "$W/base0/esc.json" > "$W/base0/escdump.log" 2>&1 || { echo "FAILED: escape_dump.py"; exit 1; }
+$KP mkblobs.py "$B" "$W/base0/now.json" "$W/base0/pre.json" "$W/base0/blobs.json" > "$W/base0/blobs.log" 2>&1 || { echo "FAILED: mkblobs.py"; exit 1; }
+rm -f "$W/base0/pre.json"; cp "$W/base0/now.json" "$W/basef/now.json"
+export SWQ_NETS="$($V -c "import f9nets; print(','.join(f9nets.ALL))")"
+$V gridr.py "$W/basef/now.json" "$W/basef/gate.npz" > "$W/basef/gate.log" 2>&1 || { echo "FAILED: gridr.py"; exit 1; }
+$V slots.py "$W/basef/now.json" "$W/basef/slots.json" > "$W/basef/slots.log" 2>&1 || { echo "FAILED: slots.py"; exit 1; }
+tail -1 "$W/base0/dump.log"; head -1 "$W/base0/blobs.log"; echo BASEDONE
