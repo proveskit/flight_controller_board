@@ -1,7 +1,9 @@
 // astar.c: A* on a 3-layer grid with 8 directions, 45-degree turns only, a turn being a jump of MINRUN cells.
 // State = ((l*ny + j)*nx + i)*9 + d, d 0..7 direction of travel, 8 = none (start or just after a via).
 // blocked[l][j*nx+i] != 0: no track centre there. mult[l][...]: cost factor per mm. viaok[...] != 0: via allowed;
-// viacost[...]: cost of a via there. goal[l][...]: bit mask of arrival directions that end the search (bit d; 0x100 for none).
+// viacost[...]: cost of a via there. goal[l][...]: bit mask of arrival directions that end the search (bit d; 0x100 for none); bit 0x200 marks a
+// land (the inside of a pad or a via of the net): only there may a piece be shorter than MINRUN, so a jump ends early at a goal only on a land and
+// a search that starts with no direction off a land lays MINRUN cells first. A new via is a land.
 // starts: n rows of (l, i, j, d, cost*1000). Returns the number of path states written to out (from goal back to start), 0 if no way.
 #include <stdlib.h>
 #include <string.h>
@@ -45,14 +47,14 @@ long search(int nx, int ny, const uint8_t *blocked, const float *mult, const uin
         if (++pops > maxpops) break;
         const uint8_t *bl = blocked + (long)l * N; const float *ml = mult + (long)l * N; const uint8_t *al = app + (long)l * N;
         for (int k = 0; k < 8; k++) {
-            int run = 1; float tc = 0;
+            int run = (d == 8 && par[s] < 0 && !(goal[(long)l * N + (long)j * nx + i] & 0x200)) ? minrun : 1; float tc = 0;
             if (d < 8) { int df = (k - d + 8) % 8; if (df == 0) run = 1; else if (df == 1 || df == 7) { run = minrun; tc = turn; } else continue; }
             int a = i, e = j; float cc = c + tc; int ok = 1; float sl = step * ((DX[k] && DY[k]) ? 1.41421356f : 1.0f) * lc[l];
             for (int q = 0; q < run; q++) {
                 a += DX[k]; e += DY[k];
                 if (a < 0 || e < 0 || a >= nx || e >= ny || (bl[(long)e * nx + a] && !(al[(long)e * nx + a] & (1 << k)))) { ok = 0; break; }
                 cc += sl * ml[(long)e * nx + a];
-                if (q < run - 1 && (goal[(long)l * N + (long)e * nx + a] & (1 << k))) break;      // a goal inside the jump ends it there
+                if (q < run - 1 && (goal[(long)l * N + (long)e * nx + a] & (1 << k)) && (goal[(long)l * N + (long)e * nx + a] & 0x200)) break;      // a goal on a land ends the jump there
             }
             if (!ok) continue;
             long s2 = (((long)l * ny + e) * nx + a) * 9 + k;

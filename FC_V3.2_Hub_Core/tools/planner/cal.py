@@ -22,7 +22,7 @@ def arcs(p, l):
     return MultiLineString(out) if out else None
 # dynamic bars of planlib / indkeep / keepsapply
 STOCKX = dict(xtal=0.01, padkeep=0.3025, padround=0.0, exits_open_only=False, occv=0.203, occvia=0.203, mcu_occ=False, grandfather=False, gf=(), minrun=6,
-              keepspot=0.01, keepway=0.43, ind_all=True, ind_court=0.06, hizvia=0.03)
+              keepspot=0.01, keepway=0.43, ind_all=True, ind_court=0.06, hizvia=0.03, ownkeep=0.26)
 GATEX = dict(xtal=0.002,                           # crystal_keepout_check.py KEEP 1.0 / 0.8 mm, land or track edge to the courtyard
              padkeep=0.3 - 1e-7, padround=0.006,        # DRC 0.2 mm to a pad of another planned net
              exits_open_only=True,                  # the 0.5 mm exit lane out of a pad is no gate: held only for pads of nets with an open link (escape_check.py judges the rest)
@@ -33,8 +33,10 @@ GATEX = dict(xtal=0.002,                           # crystal_keepout_check.py KE
              keepspot=0.001, keepway=0.4,       # escape_check.py: via land 0.5 mm from foreign copper, a 0.2 mm line's centre 0.3 mm
              ind_all=False, ind_court=0.25 + 0.1 + 0.002,      # fire_keepout_check.py: FIRE_KEEP_NETS only; keep zone = courtyard + FIRE_COURT_MARGIN 0.25 (copper)
              hizvia=0.002,                         # tile_rule_check.py hiz track_keep 0.3 mm copper to copper
+             ownkeep=0.26,                         # routing_debt.py angle gate: a line keeps 0.3 mm (centre to centre, 0.1 mm of air) from its own net's copper, but on a land or at a T
+                                                    # (build b3 of run s7j: 62 joints of links laid on top of or a grid step beside their own net's copper)
              # inside a reviewed net's own old copper (it passes every gate there, by measure or by a named entry) these bars are not asked again:
-             grandfather=True, gf=("R:indcourt", "R:swnode", "T:gndth", "R:viabar", "R:reserve", "V:u13", "R:keepspot", "R:keepway", "R:hizvia", "own", "padexit"))
+             grandfather=True, gf=("R:indcourt", "R:swnode", "T:gndth", "R:viabar", "R:reserve", "V:u13", "R:keepspot", "R:keepway", "R:hizvia", "padexit"))
 MODE = os.environ.get("F9_CAL", "gate"); C = STOCK if MODE == "stock" else GATE
 if os.environ.get("F9_GF") == "0": GATEX["grandfather"] = False; GATEX["gf"] = ()
 if os.environ.get("F9_MINRUN"): GATEX["minrun"] = STOCKX["minrun"] = int(os.environ["F9_MINRUN"])

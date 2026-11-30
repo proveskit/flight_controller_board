@@ -19,7 +19,7 @@ ongrid = lambda v, o: abs((v - o) / P - round((v - o) / P)) < 1e-6
 EXITS = {"U3": (0.0, 0.0), "U32": (0.0, 0.4), "U33": (0.0, 0.4), "U34": (0.0, 0.4), "U35": (0.0, 0.4), "U16": (0.0, 0.0)}      # lanes held out of a part's pads: (toward its centre, away from it), mm
 LOADSW = lambda n: ("FACE" in n and "ENABLE" in n) or n in ("PAYLOAD_PWR_ENABLE", "ENABLE_Heater")
 DX = (1, 1, 0, -1, -1, -1, 0, 1); DY = (0, 1, 1, 1, 0, -1, -1, -1)
-RNAMES = ("reserve", "fid", "xtal", "viabar", "indcourt", "swnode", "hizvia", "keepspot", "keepway", "keepbox", "u50", "round", "firegap"); RBIT = {n: np.uint32(1 << i) for i, n in enumerate(RNAMES)}
+RNAMES = ("reserve", "fid", "xtal", "viabar", "indcourt", "swnode", "hizvia", "keepspot", "keepway", "keepbox", "u50", "round", "firegap", "held"); RBIT = {n: np.uint32(1 << i) for i, n in enumerate(RNAMES)}
 import cal as _cal
 CALX = _cal.STOCKX if _cal.MODE == "stock" else _cal.GATEX
 import f9nets as _f9
@@ -134,6 +134,7 @@ class Plan:
                 key = sorted(c["names"])[0] if c["names"] else None
                 if key is None: continue
                 ex = None if math.dist(node, end) < 1e-6 else (round(end[0], 6), round(end[1], 6))
+                if ex: node = (round(node[0] + ux * P * self.minrun, 4), round(node[1] + uy * P * self.minrun, 4))      # an end off the grid: the line goes straight on for the least run before it may turn (no 0.03 mm piece next to a turn)
                 c.setdefault("tails", []).append((node[0], node[1], k, d, ex, key))
                 self.taildir[(node[0], node[1], k)] = d
 
@@ -144,7 +145,7 @@ class Plan:
     def stamp_track(self, N, k, a, e, w, new=True):
         dg = 0.0017 if (abs(a[0] - e[0]) > 1e-9 and abs(a[1] - e[1]) > 1e-9) else 0.0      # a diagonal is sampled at its nodes only: the margin covers the sag between them
         self._occ(k, a, e, w / 2, 0.1999 + dg, N["bit"], new); stamp_seg(self.occV, a, e, w / 2 + VR + CALX["occv"], N["bit"])
-        stamp_seg(self.own[k], a, e, 0.16, N["bit"])
+        stamp_seg(self.own[k], a, e, CALX["ownkeep"], N["bit"])
         if new: stamp_seg(self.fol[k], a, e, self.pair_r if (N["bit"] & self.bits_fast) else 0.56, N["bit"])      # s6w: SWQ_PAIRR widens the follow distance of a FIRE line (0.61: the next line keeps 0.45 mm)
 
     def stamp_via(self, N, x, y, d, new=True):
@@ -187,6 +188,22 @@ class Plan:
                 for k in {"L2_GND": (0, 1), "L4_GND": (1, 2), "L5_PWR": (2,)}[l]: stamp_poly(m[k], g)
             N["slot"] = m
         return N["slot"]
+
+    def lands(self, N, W):
+        """Per layer, where a line of the net may lie on the net's own copper: inside its pads and at its vias (a disc in which two lines 45 degrees
+        apart are still closer than the own-copper bar)."""
+        if "padland" not in N:
+            N["padland"] = [np.zeros((NY, NX), bool) for _ in RL]
+            for p in self.b.bynet[N["full"]]["pads"]:
+                for k, l in enumerate(RL):
+                    if l in p["layers"]: stamp_poly(N["padland"][k], pad_geom(p, l))
+        out = [m[W].copy() for m in N["padland"]]; j0, i0 = W[0].start, W[1].start; ny, nx = out[0].shape; r_ = CALX["ownkeep"] * 1.42
+        for x, y in {(v[0], v[1]) for c in N["comps"] for v in c["vias"]} | {(v[0], v[1]) for v in N["vias"]}:
+            a0, a1, b0, b1 = max(ix(x - r_) - i0, 0), min(ix(x + r_) - i0 + 1, nx), max(iy(y - r_) - j0, 0), min(iy(y + r_) - j0 + 1, ny)
+            if a0 >= a1 or b0 >= b1: continue
+            XX, YY = np.meshgrid(XS[i0 + a0:i0 + a1], YS[j0 + b0:j0 + b1]); m = np.hypot(XX - x, YY - y) <= r_
+            for o in out: o[b0:b1, a0:a1] |= m
+        return out
 
     def anchors(self, N, c, only=None):
         """[(x, y, layers, exact)] grid nodes a track of the net may start or end on in component c."""
@@ -326,12 +343,18 @@ class Plan:
             a0, a1, b0, b1 = max(ix(x0) - i0, 0), min(ix(x1) - i0 + 1, nx), max(iy(y0) - j0, 0), min(iy(y1) - j0 + 1, ny)
             if a0 < a1 and b0 < b1: blocked[k, b0:b1, a0:a1] = 1
         foreign = blocked.copy()
-        # the net's own copper is no way either, but for the anchors
-        clear = np.zeros((ny, nx), bool)
+        # The net's own copper is no way: a line keeps CALX["ownkeep"] from it (centre to centre) and meets it only on a land (inside a pad of the
+        # net, at a via of the net), straight on from the open end of a stub, or at a right-angle T (below). Never beside it, never on top of it.
+        land = self.lands(N, W)
         for x, y, ks, ex, _ in sa + sb:
-            a, e = ix(x) - i0, iy(y) - j0
-            clear[max(e - 7, 0):e + 8, max(a - 7, 0):a + 8] = True
-        for k in (range(3) if ("own" not in self.relax and not (gf and "own" in CALX["gf"])) else ()): blocked[k] |= (ownb[k] & ~clear).astype(np.uint8)
+            td = self.taildir.get((x, y, ks[0])) if len(ks) == 1 else None
+            if td is None: continue
+            ux, uy = DX[td], DY[td]; ex_, ey_ = ex if ex else (x, y); r_ = CALX["ownkeep"] + 0.06
+            a0, a1, b0, b1 = max(ix(ex_ - r_) - i0, 0), min(ix(ex_ + r_) - i0 + 1, nx), max(iy(ey_ - r_) - j0, 0), min(iy(ey_ + r_) - j0 + 1, ny)
+            if a0 >= a1 or b0 >= b1: continue
+            XX, YY = np.meshgrid(XS[i0 + a0:i0 + a1], YS[j0 + b0:j0 + b1])
+            land[ks[0]][b0:b1, a0:a1] |= ((XX - ex_) * ux + (YY - ey_) * uy > 1e-6) & (np.hypot(XX - ex_, YY - ey_) < r_)      # ahead of the stub's end
+        for k in (range(3) if "own" not in self.relax else ()): blocked[k] |= (ownb[k] & ~land[k]).astype(np.uint8)
         vo = (((self.occV[W] & nb) != 0) if "occV" not in self.relax else np.zeros((ny, nx), bool)) | (((self.Vd[W] != 0) if "vweb" not in self.relax else np.zeros((ny, nx), bool)) if "vwebown" not in self.relax else ((self.Vd[W] & nb) != 0))
         viacost = np.full((ny, nx), via, np.float32)
         if soft:
@@ -344,16 +367,22 @@ class Plan:
         if getattr(self, "corr", None) is not None: viaok &= self.corr[1][W].astype(np.uint8)
         for nm, m in self.l5.items(): viacost += np.where(m[W], 40.0 if nm == "VBUSP" else 1.5, 0.0).astype(np.float32)
         if mate: viacost = np.where((self.folV[W] & mbit) != 0, viacost * 0.35, viacost).astype(np.float32)
-        goal = np.zeros((3, ny, nx), np.uint16); starts = []
+        goal = np.zeros((3, ny, nx), np.uint16); starts = []; LAND = 0x200      # astar.c: a piece shorter than the least run is laid only on a land
+        def stub_free(x, y, k, td, ex):      # the nodes between a stub's end off the grid and its anchor (find_tails) are free
+            return all(not foreign[k, iy(y) - j0 - DY[td] * m, ix(x) - i0 - DX[td] * m] for m in range(1, self.minrun + 1) if (x - DX[td] * P * m - ex[0]) * DX[td] + (y - DY[td] * P * m - ex[1]) * DY[td] > -1e-6)
         for x, y, ks, ex, _ in sa:
             for k in ks:
                 if k in lay:
-                    blocked[k, iy(y) - j0, ix(x) - i0] = 0; starts.append((k, ix(x) - i0, iy(y) - j0, self.taildir.get((x, y, k), 8) if len(ks) == 1 else 8, 0))
+                    td = self.taildir.get((x, y, k)) if len(ks) == 1 else None; a, e = ix(x) - i0, iy(y) - j0
+                    if td is not None and ex and not stub_free(x, y, k, td, ex): continue
+                    if td is None and land[k][e, a]: goal[k, e, a] |= LAND
+                    blocked[k, e, a] = 0; starts.append((k, a, e, 8 if td is None else td, 0))
         for x, y, ks, ex, _ in sb:
             for k in ks:
                 if k in lay:
-                    td = self.taildir.get((x, y, k)) if len(ks) == 1 else None
-                    blocked[k, iy(y) - j0, ix(x) - i0] = 0; goal[k, iy(y) - j0, ix(x) - i0] = 0x1FF if td is None else ((1 << ((td + 4) % 8)) | (1 << ((td + 3) % 8)) | (1 << ((td + 5) % 8)))
+                    td = self.taildir.get((x, y, k)) if len(ks) == 1 else None; a, e = ix(x) - i0, iy(y) - j0
+                    if td is not None and ex and not stub_free(x, y, k, td, ex): continue
+                    blocked[k, e, a] = 0; goal[k, e, a] |= ((0x1FF | (LAND if land[k][e, a] else 0)) if td is None else ((1 << ((td + 4) % 8)) | (1 << ((td + 3) % 8)) | (1 << ((td + 5) % 8))))
         tee = {}
         for k, pl in (B["tracks"] if tees else ()):      # a via onto a line of the piece that is being joined
             ek = N["edge"].get((k, tuple(pl[0]), tuple(pl[-1])))
@@ -366,30 +395,31 @@ class Plan:
                     x, y = a_[0] + (c_[0] - a_[0]) * q / n_, a_[1] + (c_[1] - a_[1]) * q / n_
                     a, e = ix(x) - i0, iy(y) - j0
                     if 0 <= a < nx and 0 <= e < ny and viaok[e, a]:
-                        goal[k, e, a] |= 0x100; tee[(k, gx(a + i0), gy(e + j0))] = (pl, et, ek)
-        app = np.zeros((3, ny, nx), np.uint8); teeT = {}
-        for k, pl in (B["tracks"] if tees else ()):      # a T onto a line of that piece on its own layer, at a right angle
+                        goal[k, e, a] |= 0x100 | LAND; tee[(k, gx(a + i0), gy(e + j0))] = (pl, et, ek)
+        app = np.zeros((3, ny, nx), np.uint8); teeT = {}; TE = max(6, self.minrun)
+        for k, pl in (B["tracks"] if tees else ()):      # a T onto a straight line of that piece on its own layer, at a right angle, TE nodes or more from the line's corners
             ek = N["edge"].get((k, tuple(pl[0]), tuple(pl[-1])))
             if k not in lay or ek is None: continue
             et = max(self.ecc(N, ek[0]), self.ecc(N, ek[1]))
             if et > eg_max: continue
             for a_, c_ in zip(pl, pl[1:]):
                 n_ = int(round(max(abs(c_[0] - a_[0]), abs(c_[1] - a_[1])) / P))
-                if n_ < 24: continue
+                if n_ < 2 * TE or not (ongrid(a_[0], X0) and ongrid(a_[1], Y0) and ongrid(c_[0], X0) and ongrid(c_[1], Y0)): continue
                 sx, sy = int(round((c_[0] - a_[0]) / P / n_)), int(round((c_[1] - a_[1]) / P / n_))
-                dseg = [(DX[d_], DY[d_]) for d_ in range(8)].index((sx, sy)); p1, p2 = (dseg + 2) % 8, (dseg + 6) % 8
-                bits = (1 << p1) | (1 << p2)
-                for q in range(10, n_ - 9):
-                    a, e = ix(a_[0]) - i0 + sx * q, iy(a_[1]) - j0 + sy * q
-                    if not (4 <= a < nx - 4 and 4 <= e < ny - 4): continue
-                    okc = True
-                    for m in range(-4, 5):
-                        if foreign[k, e + DY[p1] * m, a + DX[p1] * m]: okc = False
-                    if not okc: continue
-                    for m in range(-4, 5): app[k, e + DY[p1] * m, a + DX[p1] * m] |= bits
-                    goal[k, e, a] |= bits; teeT[(k, gx(a + i0), gy(e + j0))] = (pl, et, ek)
-        if not starts or not goal.any(): return None
-        gj, gi = np.nonzero(goal.any(axis=0)); gxs = [int(gi.min()), int(gi.max())]; gys = [int(gj.min()), int(gj.max())]
+                dseg = [(DX[d_], DY[d_]) for d_ in range(8)].index((sx, sy)); qs = np.arange(TE, n_ - TE + 1)
+                ta, te = ix(a_[0]) - i0 + sx * qs, iy(a_[1]) - j0 + sy * qs
+                for p_ in ((dseg + 2) % 8, (dseg + 6) % 8):      # the line arrives going p_: its last nodes lie inside the own-copper bar, open to that direction only
+                    K = int(CALX["ownkeep"] / (P * (1.41421356 if DX[p_] and DY[p_] else 1.0)) - 1e-9)
+                    ok = (ta - DX[p_] * (K + 1) >= 0) & (ta - DX[p_] * (K + 1) < nx) & (te - DY[p_] * (K + 1) >= 0) & (te - DY[p_] * (K + 1) < ny) & (ta >= 0) & (ta < nx) & (te >= 0) & (te < ny)
+                    ta_, te_ = ta[ok], te[ok]; free = foreign[k, te_, ta_] == 0
+                    for m in range(1, K + 2): free &= foreign[k, te_ - DY[p_] * m, ta_ - DX[p_] * m] == 0
+                    free &= blocked[k, te_ - DY[p_] * (K + 1), ta_ - DX[p_] * (K + 1)] == 0      # the lane is entered at its far end
+                    ta_, te_ = ta_[free], te_[free]
+                    for m in range(0, K + 1): app[k, te_ - DY[p_] * m, ta_ - DX[p_] * m] |= np.uint8(1 << p_)
+                    goal[k, te_, ta_] |= np.uint16(1 << p_)
+                    for a, e in zip(ta_.tolist(), te_.tolist()): teeT[(k, gx(a + i0), gy(e + j0))] = (pl, et, ek)
+        if not starts or not (goal & 0x1FF).any(): return None
+        gj, gi = np.nonzero((goal & 0x1FF).any(axis=0)); gxs = [int(gi.min()), int(gi.max())]; gys = [int(gj.min()), int(gj.max())]
         st = np.array(starts, np.int32).ravel(); out = np.zeros(400000, np.int32); cost = ctypes.c_float(0)
         hmin = float(min(lc)) * (0.45 if mate else 1.0)
         self.dbg = dict(blocked=blocked, viaok=viaok, goal=goal, starts=starts, i0=i0, j0=j0, mult=mult, viacost=viacost, app=app, lc=lc, hmin=hmin, gxs=gxs, gys=gys, nx=nx, ny=ny)
