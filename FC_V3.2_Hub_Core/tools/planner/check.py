@@ -88,7 +88,9 @@ for nn in b.bynet:
         for t in b.bynet[nn]["tracks"]: rf.append(LineString([(t["x1"], t["y1"]), (t["x2"], t["y2"])]).buffer(1.3))
 rf = unary_union(rf); u13 = court("U13")
 slots = json.load(open(BASE + "/slots.json")); SL = {"L2_GND": (0, 1), "L4_GND": (1, 2), "L5_PWR": (2,)}
-reserve = GRP[res]["reserve"]
+# a reserve the plan's own spec opened (f9joint.py "open"; vb.py writes open.json) is a lane kept for a net this plan lays: no breach (run s7x, FC_RESET's F.Cu way)
+_of = os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "open.json"); _open = json.load(open(_of)) if os.path.exists(_of) else []
+reserve = [r for r in GRP[res]["reserve"] if not any(r[1][0] >= o[0] - 0.85 and r[1][1] >= o[1] - 0.85 and r[1][2] <= o[2] + 0.85 and r[1][3] <= o[3] + 0.85 for o in _open)]
 ko = collections.Counter()
 for n, e in nets.items():
     for x, y in e["vias"]:

@@ -7,7 +7,14 @@ I2C = ["SCL1", "SDA1", "SCL0", "SDA0", "BATT_SCL", "BATT_SDA", "F0_SCL", "F0_SDA
        "SCL_Top", "SDA_Top", "~{MUX_RESET}"]
 FIRE = ["FIRE_DEPLOY1_A", "FIRE_DEPLOY1_B", "FIRE_DEPLOY2_B"]
 SINCE = ["ENABLE_Heater", "FACE0_ENABLE", "FACE1_ENABLE", "FACE4_ENABLE", "ILM_F5", "ILM_PAY3V3", "ILM_PAYBATT", "INH_EN1", "INH_EN2", "PAYLOAD_BATT_ENABLE", "~{EFUSE_FLT}"]
-ALL = SCOPE + I2C + FIRE
+# Nets of another subsystem planned on the same maps (run s7x: the analog and sense nets of the pack, inhibit and solar sheets; FC_RESET): F9_EXTRA names
+# them for every step of one plan (mkbase.sh, keepsrefresh.py, plan.sh, vcheck.sh, emit_recipes.py). Their links come in the plan's spec ("legs").
+# F9_ALONE=1: the plan holds the F9_EXTRA nets and nothing else; every other net's copper is standing copper on the static maps (a plan holds at most
+# 64 nets: planlib gives each a bit of a 64-bit map).
+EXTRA = [x for x in _os.environ.get("F9_EXTRA", "").split(",") if x]
+if _os.environ.get("F9_ALONE") == "1": SCOPE, I2C, FIRE, SINCE = [], [], [], []
+ALL = SCOPE + I2C + FIRE + [x for x in EXTRA if x not in SCOPE + I2C + FIRE]
+assert len(ALL) <= 64, "%d planned nets: a plan holds 64 at most (F9_ALONE=1 plans the F9_EXTRA nets alone)" % len(ALL)
 MODE = _os.environ.get("F9_MOV", "replay")
 MOVABLE = {"replay": I2C + FIRE + SINCE, "joint": I2C + FIRE, "frozen": []}[MODE]
 if _os.environ.get("F9_MOVSET"): MOVABLE = [x for x in _os.environ["F9_MOVSET"].split(",") if x]

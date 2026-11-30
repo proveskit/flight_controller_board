@@ -473,6 +473,12 @@ SW = {
     # SW_VIAS vias on every link of the chain, up to SW_VIAS_MOST only with an entry of SW_VIA_WAIVER (coordinator, 2026-11-29 00:42Z). Its laid
     # links (U39 / U42 / U45 / U46 / U47) hold 3 vias at most (U39.6 to U45.6); the pads not yet joined are named in SW_OPEN.
     "FAULT": dict(nets=("~{EFUSE_FLT}",)),
+    # run s7x (plan a2 on the board of run s7w, that copper frozen): the gate, bias, sense and inhibit-switch nets of the pack, inhibit and solar sheets that
+    # the planner laid (stage 6 step 5, second half: PLAN.md). In a group so that the gate holds each to "whole, or open only at the pads SW_OPEN names" and to
+    # SW_VIAS between two parts; they are no switch control lines and none of the beside-rules names them. Laid: 24 links of 16 nets, 155 mm, 13 vias; the most
+    # between two parts is 4 (RBF_IN J30.1 to D20.3), then 3 (SW_COM), 2 (HS2_G, HS3_G, SOL_G2). Not laid, so in no group yet: BIAS_BAT, PROT_COUT, PROT_DOUT, TS.
+    "SENSE": dict(nets=("BIAS_SOL", "HS1_G", "HS2_G", "HS3_G", "HS4_G", "PROT_VC", "PROT_VDD", "PROT_VM", "RBF_IN", "SOL_G", "SOL_G2", "SOL_G3", "SOL_PD", "SOL_PD2",
+                        "SOL_PD3", "SW_COM")),
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
 # An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than
@@ -499,6 +505,12 @@ SW_OPEN = {
                      "piece; run s7w: the MCU's pin U18.84 with U43.6 is a third (its via stands at (177.50, 131.20): at (177.50, 131.35), build b1, it cut the VBUSP leg on L5 to 2.6 mm; the planner's "
                      "loop now reads the leg gate). The three pieces, U38.6 and U48.6 are not joined yet (4 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6, U39.6 to U43.6): "
                      "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
+    # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most)
+    "HS4_G": (("Q43.3@F.Cu",), "run s7x: Q38.4 to R148.2 is laid; the link Q38.4 to Q43.3 (5.0 mm apart) has no way on this copper"),
+    "PROT_VM": (("U31.3@F.Cu",), "run s7x: R132.2 to C83.1 is laid; the link U31.3 to C83.1 (1.8 mm) leaves INH_EN3's pocket Q41.4 / R136.1 a via spot "
+                                 "of 0.0051 mm2 (its entry holds 0.008: the escape gate fails it; the planner's loop took the link off again)"),
+    "SOL_G3": (("Q40.4@F.Cu", "R152.1@F.Cu"), "run s7x: R150.2 to D18.2 is laid; the links Q40.4 to R152.1 and Q40.4 to R150.2 (4.7 and 5.4 mm) have no way on this copper"),
+    "SW_COM": (("D21.1@F.Cu", "J15.1@F.Cu"), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; the links J30.2 to D21.1 and J15.1 to D21.1 (22.9 and 26.4 mm) have no way on this copper"),
     "INH_EN3": (("J15.2@F.Cu", "Q3.4@F.Cu", "Q11.1@F.Cu"), "run s7u: Q41.4 to R136.1 is laid; the links Q3.4 to Q41.4 and Q11.1 to R136.1 have no way on this copper, and J15.2 to Q3.4 "
                                                          "(item B of the placement packages) closes D20's pocket to one via site for three nets (review I F1; the planner's loop took it off again)"),
 }

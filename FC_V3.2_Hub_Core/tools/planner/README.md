@@ -193,6 +193,29 @@ of the window: west along y 131.75 and south along x 178.75 the leg is as narrow
 The standing vias in the neck stand: a bar shuts new vias only. `planner_test.py` holds the list to build b1's place, to every node within
 0.15 mm of the standing via and to every node of the minimum cut.
 
+## Run s7x: nets outside the planner's own scope (2026-11-30)
+
+The planner's scope was the enable, fault, inhibit and current-monitor nets. Two settings open it to another subsystem, on frozen copper:
+
+- `F9_EXTRA=<nets>` names more planned nets for every step of one plan (`mkbase.sh`, `keepsrefresh.py`, `plan.sh`, `vcheck.sh`,
+  `emit_recipes.py`); `F9_ALONE=1` plans those nets alone, every other net being standing copper on the static maps. A plan holds 64 nets at
+  most (one bit each), and the scope, the I2C plan and the FIRE lines are 47.
+- The spec takes the links (`"legs"`), reserves of `defq.RES_KEEP` opened to this plan (`"open"`: boxes) and lanes held for named nets
+  (`"lanes"`). `vb.py` writes the opened boxes as `open.json` and `check.py` does not count a line in one as a breach.
+
+Links come from a spanning tree over each net's pieces, nearest pads first. `SWQ_LIM` and `SWQ_HARD` are the via limits tried in turn.
+
+| Plan | Nets | Settings | Links closed | New vias | New mm | Virtual board | KiCad's fill | Build |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| a1 | the 20 gate, bias and sense nets of the pack, inhibit and solar sheets (34 links) | frozen, alone, 2 vias then 6, the start list measured on the base (16 keeps) | 23 of 34 | 11 | 126 | PASS | leg 2.8 mm, slots 0 | not built |
+| a2 | the same | as a1 without the 11 keeps of the planned nets' own pads, two passes | 24 of 34 | 13 | 155 | PASS | leg 2.8 mm, slots 0 | b1: every gate passes, hash d43a86f5bf131c6b, 55 unconnected items (79) |
+
+Plan a2 is a1 and HS2_G Q2.4 to Q8.3 (29 mm, 2 vias). It is group `S7XA` of `recipes_sw.py` and group `SENSE` of `buses.SW`. Left open, each
+by the planner's own line: PROT_VM U31.3 to C83.1, PROT_COUT U31.2 to Q6.4 and PROT_DOUT U31.1 to Q5.4 (laid, each leaves INH_EN3's pocket
+Q41.4 / R136.1 a via spot of 0.0051 mm2, where its entry holds 0.008, and the escape gate fails it; the loop took them off again); HS4_G Q38.4
+to Q43.3, SOL_G3 Q40.4 to R152.1 and to R150.2, BIAS_BAT R133.2 to D20.1, SW_COM J30.2 to D21.1 and J15.1 to D21.1, TS R159.2 to TH1.1 (no
+way within 6 vias on this copper).
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

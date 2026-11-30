@@ -42,7 +42,7 @@ if __name__ == "__main__":
     d = json.load(open(S + "/base0/now.json")); virtual(d, {}, relaid); json.dump(d, open(out + "/now.json", "w"))      # check.py's board: without the plan
     d = json.load(open(S + "/base0/esc.json")); off = virtual(d, plan, relaid, gnd); json.dump(d, open(out + "/vb.json", "w"))
     print("virtual board: %d segments and %d vias of %d re-laid reviewed nets off; %d segments and %d vias of %d planned nets on" % (off[0], off[1], len(relaid), off[2], off[3], len(plan)))
-    json.dump(plan, open(out + "/plan.json", "w")); json.dump(rep.get("held", []), open(out + "/held.json", "w")); moved = {}
+    json.dump(plan, open(out + "/plan.json", "w")); json.dump(rep.get("held", []), open(out + "/held.json", "w")); json.dump((rep.get("spec") or {}).get("open", []), open(out + "/open.json", "w")); moved = {}
     L = lambda trs: sum(math.dist(a, c) for t in trs for a, c in zip(t, t[1:]))
     for n in relaid:
         old = [(k, [tuple(q) for q in pts]) for k, pts, w in BL[n]["tracks"]]; new = [(k, [tuple(q) for q in pts]) for k, pts in plan[n]["tracks"]]

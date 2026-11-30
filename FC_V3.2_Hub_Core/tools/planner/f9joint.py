@@ -23,7 +23,10 @@ _n0 = len(d["tracks"]), len(d["vias"])
 d["tracks"] = [t for t in d["tracks"] if (t["net"], t["layer"], _r4(t["x1"]), _r4(t["y1"]), _r4(t["x2"]), _r4(t["y2"])) not in _kt]; d["vias"] = [v for v in d["vias"] if (v["net"], _r4(v["x"]), _r4(v["y"])) not in _kv]
 print("pre board: %d segments and %d vias of %d movable nets off" % (_n0[0] - len(d["tracks"]), _n0[1] - len(d["vias"]), len(s7nets.MOVABLE)), flush=True)
 os.makedirs(WORK + "/var", exist_ok=True); os.makedirs(WORK + "/runs", exist_ok=True); f = WORK + "/var/%s.json" % tag; json.dump(d, open(f, "w"))
-own = lambda e: defq._ISOWN(e) or any(e[1][0] >= o[0] - 0.85 and e[1][1] >= o[1] - 0.85 and e[1][2] <= o[2] + 0.85 and e[1][3] <= o[3] + 0.85 for o in study.OWN2)
+# spec "open": reserves of defq.RES_KEEP opened to this plan, as boxes (x0, y0, x1, y1); spec "lanes": [layer index or null for vias, box, nets] held
+# as a lane for those nets only (run s7x: FC_RESET's reserved F.Cu way is its own lane when FC_RESET is planned)
+_OPEN = list(study.OWN2) + [tuple(o) for o in spec.get("open", ())]
+own = lambda e: defq._ISOWN(e) or any(e[1][0] >= o[0] - 0.85 and e[1][1] >= o[1] - 0.85 and e[1][2] <= o[2] + 0.85 and e[1][3] <= o[3] + 0.85 for o in _OPEN)
 if os.environ.get("S7_KEEPALL") == "1": own = lambda e: False      # the spots kept for pads of scope nets stay kept: only some of those nets are laid
 res = [e for e in defq.RES_KEEP if not defq._LANE(e) and not own(e)]
 # s7p: a kept via spot held by its true distance (0.6 mm for a line, 0.8 mm for a via, round corners) instead of the grown box
@@ -32,7 +35,7 @@ for q in ROUND:
     res = [e for e in res if not (abs(e[1][0] - (q[0] - 0.6)) < 1e-6 and abs(e[1][1] - (q[1] - 0.6)) < 1e-6 and abs(e[1][2] - (q[2] + 0.6)) < 1e-6) and not (abs(e[1][0] - (q[0] - 0.8)) < 1e-6 and abs(e[1][1] - (q[1] - 0.8)) < 1e-6 and abs(e[1][2] - (q[2] + 0.8)) < 1e-6)]
 os.environ["SWQ_VIABAR"] = open(_viabar.FILE).read().strip(); os.environ["SWQ_L5HARD"] = ""; os.environ.setdefault("SWQ_KEEPS", "")
 pl = Plan(f, BASE + "/" + os.environ.get("F9_STATIC", "gate") + ".npz", BASE + "/slots.json", res); pl.avoid = 30.0; pl.RES = res
-for k_, bx_, ns_ in defq._ZLANES: pl.lane(k_, bx_, ns_); pl.lane_names.append("zlane")
+for k_, bx_, ns_ in defq._ZLANES + [(l_[0], tuple(l_[1]), tuple(l_[2])) for l_ in spec.get("lanes", ())]: pl.lane(k_, bx_, ns_); pl.lane_names.append("zlane")
 import indkeep, keepsapply; keepsapply.apply(pl)
 if os.environ.get("SWQ_INDKEEP", "1") == "1": indkeep.apply(pl)
 from shapely.geometry import box as _sbox
@@ -105,7 +108,7 @@ def rip(n):
     blob.discard(n); _rip0(n)
 pl.rip = rip
 
-_L = study.legs(dict(study.TODAY))
+_L = {n_: l_ for n_, l_ in study.legs(dict(study.TODAY)).items() if n_ in s7nets.ALL}      # F9_ALONE: the scope's own nets are standing copper
 for n_, (old_, new_) in (spec.get("moves") or {}).items(): _L[n_] = [((new_ if a_ == old_ else a_), (new_ if b_ == old_ else b_), o_) for a_, b_, o_ in _L[n_]]
 for key, (scl, sda, ls, ld) in (defs.ALL.items() if s7nets.I2C else ()):
     _L[scl] = [tuple(l) + (({},) if len(l) == 2 else ()) for l in ls]
@@ -113,6 +116,7 @@ for key, (scl, sda, ls, ld) in (defs.ALL.items() if s7nets.I2C else ()):
 for n in s7nets.FIRE: _L[n] = [tuple(l) for l in defq.G["g1"]["nets"][n]]
 for n_, ls_ in (spec.get("legs") or {}).items(): _L[n_] = [tuple(l) + (({},) if len(l) == 2 else ()) for l in ls_]
 for n_ in spec.get("drop", ()): _L.pop(n_, None)
+assert all(n_ in s7nets.ALL for n_ in _L), "links of nets the plan does not hold: %s" % [n_ for n_ in _L if n_ not in s7nets.ALL]
 LEGS = collections.OrderedDict()
 for n, legs in _L.items():
     keep = []

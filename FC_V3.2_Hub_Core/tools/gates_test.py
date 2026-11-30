@@ -494,11 +494,11 @@ def without_via_at(board, out, net, at):
 REMOVED = []      # items taken off a board stay referenced: once the wrappers of the fault line's 156 tracks were collected, every later LoadBoard of the process gave a bare SwigPyObject (run s7w)
 
 
-def without_tracks(board, out, net):
-    """The board without the tracks of the named net (its vias stay)."""
+def without_tracks(board, out, net, vias=False):
+    """The board without the tracks of the named net (its vias stay unless vias is set)."""
     import pcbnew
     b = pcbnew.LoadBoard(board)
-    ts = [t for t in b.GetTracks() if t.Type() != pcbnew.PCB_VIA_T and t.GetNetname().split("/")[-1] == net]
+    ts = [t for t in b.GetTracks() if (vias or t.Type() != pcbnew.PCB_VIA_T) and t.GetNetname().split("/")[-1] == net]
     for t in ts:
         b.Remove(t)
     REMOVED.extend(ts)
@@ -929,7 +929,11 @@ def main():
     case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4, R136.1 [INH_EN3]" in out and "worse than the bound 0.009 of its entry" in out, out + err)
     # review I, F1: pads of different nets that share a pocket are tested together. Item B laid again (INH_EN3 through the door at D20.3) leaves
     # D20's three pads 0.09 / 0.09 / 0.12 mm2 of via spot each, so each passes alone, in one 0.25 mm2 site that holds one via
-    ib = with_item_b(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "item_b.kicad_pcb"))
+    # Run s7x laid BIAS_SOL (D20.2 to R161.1) and RBF_IN (J30.1 to D20.3): those two pads need no via spot any more, so the case is read on the
+    # board with the copper of the two nets taken off, tracks and vias (RBF_IN's own via stands in the pocket)
+    d20 = without_tracks(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "d20_a.kicad_pcb"), "BIAS_SOL", vias=True)
+    d20 = without_tracks(d20, os.path.join(work, "d20_open.kicad_pcb"), "RBF_IN", vias=True)
+    ib = with_item_b(d20, os.path.join(work, "item_b.kicad_pcb"))
     rc, out, err = run(gate + [ib, os.path.join(work, "esc")])
     case("escape: item B laid again fails for the pocket it leaves D20's three nets (one via site between them), though each pad passes alone",
          rc == 1 and "FAIL escape: shared pocket: D20.1 [BIAS_BAT]; D20.2 [BIAS_SOL]; D20.3 [RBF_IN]" in out and "is found for 1 of them" in out
