@@ -134,8 +134,57 @@ case("via bars: viabar.txt shuts build b1's via place (177.50, 131.35) and every
 case("via bars: every node of the VBUSP leg's minimum cut (175.4..179.4, 131.3..132.8) is shut", all(shut(x, y) for x, y in cutbox), [q for q in cutbox if not shut(*q)][:5])
 case("via bars: a node east of the neck (181.50, 131.20) and one north of it (177.50, 127.50) stay open", not shut(181.50, 131.20) and not shut(177.50, 127.50))
 pa_list = ";".join(open(VB.FILE).read().strip().split(";")[:10])
-case("via bars: with plan pa's ten boxes alone the same place is open (the list run s7w planned with)", len(VB.boxes()) == 41 and len(VB.boxes(pa_list)) == 10 and not shut(177.50, 131.35, pa_list))
+case("via bars: with plan pa's ten boxes alone the same place is open (the list run s7w planned with)", len(VB.boxes()) > VB.PLAN_PA == len(VB.boxes(pa_list)) == 10 and not shut(177.50, 131.35, pa_list))
+m2 = [(180.60, 152.75), (182.70, 152.75), (181.50, 157.50), (182.00, 155.00)]      # review M, M2: one more via at each leaves the leg Q38 to U48 1.7, 1.9, 2.0 and 2.6 mm
+u48cut = [(179.4 + i * 0.05, 152.7 + j * 0.05) for i in range(81) for j in range(3)]      # that leg's minimum cut as the gate prints it, HS2_G's via in it
+case("via bars: viabar.txt shuts review M's four places in the VBUSP leg from Q38 to U48 and every node of that leg's minimum cut (179.4..183.4, 152.7..152.8)",
+     all(shut(x, y) for x, y in m2 + u48cut), [q for q in m2 + u48cut if not shut(*q)][:5])
+case("via bars: plan pa's ten boxes alone leave those four places open", not any(shut(x, y, pa_list) for x, y in m2))
+strays = [(107.70, 128.40), (123.55, 132.15), (132.15, 136.60), (143.10, 127.65), (151.55, 135.70)]      # run s7y: failing nodes between passing points of the 0.25 mm grid
+case("via bars: viabar.txt shuts five failing nodes that the 0.25 mm grid's boxes leave open (lines one node wide, found by legprobe.py nodes and outside)", all(shut(x, y) for x, y in strays), [q for q in strays if not shut(*q)])
 case("via bars: a box shuts its edge nodes and nothing a node outside", shut(110.0, 110.0, "110,110,111,111") and shut(111.0, 111.0, "110,110,111,111") and not shut(111.05, 111.0, "110,110,111,111") and not shut(110.0, 109.95, "110,110,111,111"))
+
+# the leg probe (legprobe.py): review M, M2. The probe of run s7x read one leg at one hand-named place, and the second leg (Q38 to U48) stayed open
+# to a via that leaves it 1.7 mm. Run s7y: a 0.25 mm grid cannot see the lines one node wide along which a leg at the limit fails
+import legprobe as LP
+
+
+def legboard(outline, parts, standing):
+    return dict(zones=[dict(name="plan:L5 VBUSP 1", net="VBUSP", keepout=False, minw=0.2, rings={"L5_PWR": [[outline] + [list(PL.antipad(v).exterior.coords)[:-1] for v in standing]]})],
+                pads=[dict(ref=r, net="VBUSP", x=x, y=y, drill=0.0) for r, x, y in parts], vias=[via("VBUSP", x + dx, y) for r, x, y in parts for dx in (-0.5, 0.5)] + list(standing), tracks=[])
+
+
+# a source island, a leg east and a leg north, each 4.4 mm wide; a standing via of another net in the north leg alone leaves 3.3 mm there
+fork = [(0, 0), (5, 0), (5, 0.8), (9, 0.8), (9, 0), (14, 0), (14, 6), (9, 6), (9, 5.2), (5, 5.2), (5, 6), (4.7, 6), (4.7, 10), (5, 10), (5, 15), (0, 15), (0, 10), (0.3, 10), (0.3, 6), (0, 6)]
+fnow = legboard(fork, (("S", 2.5, 3), ("E", 11.5, 3), ("N", 2.5, 12.5)), [via("X", 3.4, 8.0)]); ffeed = {"VBUSP": ("S", ("E", "N"), ())}
+fast = LP.measure(fnow, feed=ffeed); slow = LP.measure(fnow, gate=True, feed=ffeed)
+spots = [(1.4, 8.0), (1.45, 8.05), (7.0, 3.0), (7.0, 1.2), (3.4, 9.0), (2.5, 1.0), (20.0, 3.0), (4.8, 8.0)]
+got = {q: fast(*q) for q in spots}; own = {q: slow(*q) for q in spots}
+case("leg probe: the cut by gridflow.c on the row-wise grid is the gate's own min_cut on the gate's own grid at every spot, leg by leg, and for four vias at once",
+     got == own and fast.base == slow.base and fast.at(spots[:4]) == slow.at(spots[:4]) and PL.LEG.min_cut is LP.GATE[1] and PL.LEG.grid is LP.GATE[0], [(q, got[q], own[q]) for q in spots if got[q] != own[q]])
+case("leg probe: a via beside the standing one fails the north leg and not the east one; one in the east leg, which holds no via, passes both",
+     got[(1.4, 8.0)][0][2] == 1 and got[(1.4, 8.0)][0][3]["N"] < 2.8 <= got[(1.4, 8.0)][0][3]["E"] and got[(7.0, 3.0)][0][2] == 0 and min(got[(7.0, 3.0)][0][3].values()) >= 2.8, got)
+case("leg probe: a via that reaches no fed pour is no row", got[(20.0, 3.0)] == [], got[(20.0, 3.0)])
+# one leg 4.0 mm wide with a standing via: one more via leaves it at the limit or under it, with its place
+neck = [(0, 0), (5, 0), (5, 3), (4.5, 3), (4.5, 6), (5, 6), (5, 9), (0, 9), (0, 6), (0.5, 6), (0.5, 3), (0, 3)]
+nnow = legboard(neck, (("S", 2.5, 1.5), ("N", 2.5, 7.5)), [via("X", 3.4, 4.5)]); nfeed = {"VBUSP": ("S", ("N",), ())}
+work = tempfile.mkdtemp(prefix="planner_test_")
+try:
+    quiet = sys.stdout; sys.stdout = open(os.devnull, "w")
+    try:
+        LP.probe(nnow, work + "/c.tsv", 0.25, feed=nfeed); coarse = [tuple(map(float, q.split(","))) for q in LP.boxes([work + "/c.tsv"]).split(";") if q]
+        n_open, n_block, n_single, n_bad = LP.fill(nnow, work + "/f.tsv", feed=nfeed, bars=coarse)
+    finally: sys.stdout = quiet
+    fine = [tuple(map(float, q.split(","))) for q in LP.boxes([work + "/f.tsv"], 0.02, 0.05).split(";") if q]
+    lg = {(net, load): (c, n, nb) for net, load, (c, x, y), n, nb in LP.legs([work + "/c.tsv"], coarse)}; nfast = LP.measure(nnow, feed=nfeed)
+    case("leg probe: the grid over the pour's own bounds finds the leg's failures with no place named, and its boxes shut every failing point of the grid",
+         lg[("VBUSP", "N")][1] > 0 and lg[("VBUSP", "N")][0] < 2.8 and all(LP.inbox(x, y, coarse) for (x, y), rs in LP.rows_of([work + "/c.tsv"]).items() if any(r[1] for r in rs)), lg)
+    case("leg probe: the 0.25 mm grid's boxes leave failing nodes open (lines one node wide), and fill finds them", n_bad > 0 and len(fine) > 0 and n_block > 0, (n_open, n_block, n_single, n_bad))
+    nodes = [(round(i * 0.05, 2), round(j * 0.05, 2)) for i in range(-12, 113) for j in range(-12, 193)]; open_ = [q for q in nodes if not LP.inbox(q[0], q[1], coarse + fine)]
+    miss = [q for q in open_[::5] if any(r[2] for r in nfast(*q))]
+    case("leg probe: with fill's boxes no open node takes the leg under the limit (every 5th open node of the board, one by one)", miss == [] and len(open_) > 1000, miss[:5])
+    case("leg probe: fill's boxes shut failing nodes alone (each box is a run of them, 0.02 mm round it)", all(any(r[2] for r in nfast(round(x0 + 0.02, 2), round(y0 + 0.02, 2))) and any(r[2] for r in nfast(round(x1 - 0.02, 2), round(y1 - 0.02, 2))) for x0, y0, x1, y1 in fine))
+finally: shutil.rmtree(work, ignore_errors=True)
 
 # the search (astar.c): a piece shorter than the least run only on a land
 work = tempfile.mkdtemp(prefix="planner_test_")

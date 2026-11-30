@@ -67,6 +67,9 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   virtual planes  the build's L5 leg, plane slot and whole-pour gates on the planner's virtual board (planner/planes.py) of the routed board:
                 the bare board prints the leg gate's own lines; build b1's via of ~{EFUSE_FLT} at (177.50, 131.35) fails the VBUSP leg from Q38
                 under 2.8 mm; plan pb of run s7u passes; with the new vias' antipads left out the same via passes
+                review M's four places in the second VBUSP leg (Q38 to U48) fail it with one more via, and viabar.txt shuts each
+  leg boxes     one more via 0.2 mm outside the leg boxes of planner/viabar.txt (planner/legprobe.py outside) leaves every leg of tiles.L5_FEED
+                its 2.8 mm; with each box 0.3 mm smaller the check finds vias that do not
   plane gates   the three plane gates of route.sh themselves (l5_leg_check.py, plane_slot_check.py, layer_plan.py --check) on the routed board
                 and on fault boards KiCad's own filler filled (review L, L4): the board passes, and filled again unchanged it prints the same
                 lines; the via of ~{EFUSE_FLT} moved from (177.50, 131.20) to (177.50, 131.35) fails the VBUSP leg from Q38 to five loads under
@@ -1322,6 +1325,26 @@ def main():
     d = tools(work, "planes_noantipad", [("planner/planes.py", 'cut = [antipad(v) for v in new if sh(v["net"]) != net]', "cut = []")])
     rc, out, err = planes(d, now, b1via)
     case("virtual planes: with the new vias' antipads left out of the planes the same via passes", rc == 0 and "L5 leg 0 FAIL" in out, (out + err)[-300:])
+    # review M, M2: the bars of run s7x covered one hand-named neck, and the second VBUSP leg (Q38 to U48) stood open to a via that leaves it 1.7 mm.
+    # The leg boxes of planner/viabar.txt are now measured over every leg the gate judges (planner/legprobe.py)
+    sys.path.insert(0, os.path.join(sound, "planner"))
+    import viabar
+    shut = lambda x, y, bx: any(x0 - 1e-9 <= x <= x1 + 1e-9 and y0 - 1e-9 <= y <= y1 + 1e-9 for x0, y0, x1, y1 in bx)
+    for x, y in ((180.60, 152.75), (182.70, 152.75), (181.50, 157.50), (182.00, 155.00)):
+        rc, out, err = planes(sound, now, dump_with_via(now, os.path.join(work, "planes_m2.json"), "GND", x, y))
+        cut = re.search(r"^FAIL L5 leg VBUSP Q38 -> U48: minimum cut ([0-9.]+) mm", out, re.M)
+        case("virtual planes: one more via at (%.2f, %.2f) fails the VBUSP leg from Q38 to U48 under 2.8 mm (review M's probe), and viabar.txt shuts the place" % (x, y),
+             rc == 1 and cut is not None and float(cut.group(1)) < 2.8 and shut(x, y, viabar.boxes()) and not shut(x, y, viabar.boxes()[:viabar.PLAN_PA]), (out + err)[-300:])
+    lp = os.path.join("planner", "legprobe.py")
+    rc, out, err = run([ppy, "-B", os.path.join(sound, lp), "outside", now, "0.2", "5"])
+    n_out = re.search(r"^legprobe outside: (\d+) points 0.2 mm outside the (\d+) leg boxes \(\d+ reach a fed pour\), 0 take a leg under", out, re.M)
+    case("leg boxes: one more via 0.2 mm outside the boxes of viabar.txt (every 5th of the points off their sides and corners) leaves every leg its 2.8 mm",
+         rc == 0 and n_out is not None and int(n_out.group(1)) >= 40, (out + err)[-300:])
+    text = open(viabar.FILE).read().strip().split(";")
+    small = ";".join(text[:viabar.PLAN_PA] + ["%g,%g,%g,%g" % (q[0] + 0.3, q[1] + 0.3, q[2] - 0.3, q[3] - 0.3) for q in viabar.boxes()[viabar.PLAN_PA:] if q[2] - q[0] >= 1.0 and q[3] - q[1] >= 1.0])
+    d = tools(work, "planes_smallbox", files=[("planner/viabar.txt", small)])
+    rc, out, err = run([ppy, "-B", os.path.join(d, lp), "outside", now, "0.2", "5"])
+    case("leg boxes: with each box 0.3 mm smaller the same check finds vias that take a leg under the limit", rc == 1 and "FAIL legprobe outside: a via at" in out, (out + err)[-300:])
     # the three plane gates themselves on boards KiCad's filler filled (review L, L4): the cases above reach their FAIL paths through planes.py only
     def plane_gates(tdir, board):
         """(rc, lines) of the leg gate, the slot gate and the whole-pour count as route.sh runs them, with the lists on."""

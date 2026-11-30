@@ -1,11 +1,13 @@
 """viabar.py: the named boxes of viabar.txt, shut to every new via ("x0,y0,x1,y1;..." in mm, one line). A via stands at a grid node, and a
 node is shut when it lies in a box, edges included. planlib.Plan stamps them into its via map; gndv.py keeps its ground vias out of them.
-The first ten boxes are the list plan pa ran with (run s7u). The 31 after them are the VBUSP neck on L5 north-west of Q38 (review L, L1; run
-s7x): every place where one more 0.6 mm via of another net leaves the leg from Q38 under the leg gate's 2.8 mm, measured point by point on a
-0.25 mm grid over (172..183, 128..138) on the board of copper hash c5e1c7c34d828bce by legprobe.py, with 0.25 mm round each such point. The
-leg reads 2.8 mm of 2.8 there, so the neck has no via left to give; the standing vias in it stand (a bar shuts new vias only)."""
+The first PLAN_PA boxes are the list plan pa ran with (run s7u). Those after them are the L5 legs (review L, L1; review M, M2): every place
+where one more 0.6 mm via of another net leaves a leg the leg gate judges (tiles.L5_FEED: each pour from its source to each gated load) under
+the gate's 2.8 mm, as legprobe.py measures it on the routed board. The VBUSP legs read 2.8 mm of 2.8, so they have no via left to give; the
+standing vias in the boxes stand (a bar shuts new vias only). The leg boxes hold for the copper they were measured on (README, "Leg boxes"):
+measure them again after a build that puts a via into a fed pour or moves one there."""
 import os
 FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "viabar.txt")
+PLAN_PA = 10      # the boxes of plan pa; the leg boxes of legprobe.py follow them
 
 
 def boxes(text=None):

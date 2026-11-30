@@ -33,7 +33,7 @@ and the search against made-up boards.
 | `plan.sh`, `f9joint.py`, `planlib.py`, `astar.c` | The plan: negotiation with rip-up over a 0.05 mm grid, 45 degree turns, three signal layers. |
 | `cal.py` | Every margin of the maps, with the gate it mirrors. `F9_CAL=stock` gives the old values back (for a replay only). |
 | `f9nets.py`, `study.py`, `defq.py`, `defs.py`, `i2cdefs.py`, `via_bars.json`, `viabar.txt` | Net sets, link lists, reserved lanes and via bars. |
-| `viabar.py`, `legprobe.py` | The boxes of `viabar.txt` as the plan and `gndv.py` read them; the point-by-point measure of where one more via cuts an L5 leg under the limit, and the boxes made from it. |
+| `viabar.py`, `legprobe.py`, `gridflow.c` | The boxes of `viabar.txt` as the plan and `gndv.py` read them; the point-by-point measure of where one more via cuts any L5 leg of `tiles.L5_FEED` under the limit, the boxes made from it, and the checks of those boxes ("Leg boxes" below). |
 | `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
 | `vcheck.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks. |
 | `planes.py` | The build's plane gates on the virtual board, by the gates' own code: `l5_leg_check.judge()`, `plane_slot_check.judge()`, `l5_whole.count()` (the count of `layer_plan.py --check`). |
@@ -69,7 +69,7 @@ gave back 11 of 35 reviewed nets inside their own copper, with these 35 of 35 (F
 | Crystal keep-out | Via land 1.0 mm, F.Cu track edge 0.8 mm from the courtyard | `crystal_keepout_check.py` KEEP 1.0 / 0.8 | `cal.GATEX` xtal |
 | Least run after a turn | 0.15 mm (3 nodes; 0.21 on a diagonal). A shorter piece only on a land (two nodes inside a pad, at a via); a line that goes straight on from a stub's end runs 3 nodes before it turns, from the end itself when that is off the grid | `routing_debt.py` angle gate: a piece under 0.12 mm next to a turn is an acute joint of near ends | `cal.GATEX` minrun; `astar.c` (goal bit 0x200); `planlib.find_tails` |
 | Via limit | 6 between two parts; SDA0 7, FACE4_ENABLE 8 | `buses.I2C_VIAS`, `I2C_VIA_WAIVER`, `SW_VIAS`, `SW_VIA_WAIVER` | `buses_lim.py`; `viacount.py` counts standing vias too |
-| L5 leg via bars | Named boxes shut to new vias (`viabar.txt`: the list plan pa ran with, and since run s7x the VBUSP neck north-west of Q38 as measured, 31 boxes, see below). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `legbar()` in `f9joint.py` |
+| L5 leg via bars | Named boxes shut to new vias (`viabar.txt`: the list plan pa ran with, and since run s7y every place where one more via takes a leg of `tiles.L5_FEED` under the limit, as measured, 400 boxes, see "Leg boxes"). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `legbar()` in `f9joint.py` |
 | Thermal box at through-hole ground pads | No new F.Cu / B.Cu line within 0.85 mm of the pad's box | KiCad DRC starved_thermal (no distance in the gate) | `gridr.py` gndth |
 | Plane web between vias | Via centre 1.30 mm from another net's barrel | Stricter than DRC (0.80 mm): keeps `plane_slot_check.py` from finding a new slot under standing tracks | `cal.STOCK` web |
 | Board edge, RF corridor, fuses, reserved lanes, FIRE to FIRE 0.45 mm | Unchanged | Same reading as their gates | `grid.py`, `defq.py`, `f9joint.py` |
@@ -192,6 +192,60 @@ are shut; so are 173 of the 1369 passing ones (the margin, and places inside sta
 of the window: west along y 131.75 and south along x 178.75 the leg is as narrow, and there the loop's leg gate still judges each via.
 The standing vias in the neck stand: a bar shuts new vias only. `planner_test.py` holds the list to build b1's place, to every node within
 0.15 mm of the standing via and to every node of the minimum cut.
+
+## Leg boxes: every L5 leg is barred as measured (run s7y, 2026-11-30)
+
+Review M, M2: the 31 boxes of run s7x came from one leg (Q38 to U37) probed over one hand-named window. The second VBUSP leg, Q38 to U48, stood
+open: HS2_G's via (181.75, 152.80) and HS3_G's (182.95, 150.05) had taken 1.495 mm2 of it, and one more via leaves as little as 1.7 mm.
+`legprobe.py` now names no place and no leg. It reads `tiles.L5_FEED`, the leg gate's own table, and `l5_leg_check.judge()` reads every gated
+leg of a pour, on the virtual planes, with one more 0.6 mm via of another net. Two passes make the boxes:
+
+```sh
+sh tools/planner/mkbase.sh <routed board>                                                # base0/now.json
+N=$PLANNER_WORK/base0/now.json; L=tools/planner/legprobe.py                              # the planner's python below
+for k in 0 1 2 3; do python3 $L probe $N c$k.tsv 0.25 $k 4 & done; wait                  # pass 1: a 0.25 mm grid over each fed pour
+python3 $L boxes c?.tsv                                                                  # its boxes: put them after the first ten of viabar.txt
+for k in 0 1 2 3; do python3 $L fill $N f$k.tsv $k 4 & done; wait                        # pass 2: every planner node the list leaves open (15 minutes)
+python3 $L boxes f?.tsv 0.02 0.05                                                        # its boxes: add them at the end of viabar.txt
+python3 $L legs c?.tsv f?.tsv                                                            # per leg: least cut, points under the limit, boxes
+python3 $L outside $N 0.2; python3 $L nodes $N 0.5 6000                                  # vias outside the boxes: none may fail a leg
+python3 $L check $N 60 c?.tsv f?.tsv                                                     # judge() with nothing replaced, at the points nearest the limit
+```
+
+Pass 2 is there because pass 1 is not enough. The gate rasters a pour at 0.1 mm and an antipad is 1.101 mm wide, so a via takes 11 rows of
+cells where its centre lies on a cell centre (a coordinate ending .x0) and 12 between two (.x5). The VBUSP legs read 2.8 mm of 2.8, so the
+twelfth row fails them: along lines ONE planner node wide (a row at y 132.15 between passing rows at 132.10 and 132.20, a column at
+x 132.15, diagonals). A 0.25 mm grid passes over them: with pass 1's boxes alone, 9 of 3000 nodes drawn near the boxes and 1 of 860 points
+0.2 mm outside them failed a leg (2.5 to 2.7 mm), and the 31 boxes of run s7x had the same gap. Pass 2 reads the nodes four at a time
+(2 x 2, the four vias at once: a pour that keeps its cut with all four antipads out keeps it with any one), and the nodes of a failing block
+and those within 1.5 mm of a leg's feed vias one by one.
+
+On the board of copper hash f3002d2cd0683f69 (9dba783):
+
+| Pass | Points read | Reach a fed pour | Take a leg under 2.8 mm | Boxes | Area |
+| --- | --- | --- | --- | --- | --- |
+| 1, 0.25 mm grid | 70840 | 22888 | 4002 | 353, 0.25 mm round each point | 314.1 mm2 |
+| 2, every open node (0.05 mm) | 1562532 (37869 one by one) | | 626 | 47, 0.02 mm round each run of nodes | 1.3 mm2 |
+
+The 31 boxes of run s7x (35.8 mm2) lie inside pass 1's node for node. Pass 1's margin shuts 1944 of its 18886 passing points too.
+
+| Leg | Cut on the board | Least cut with one more via | Points under the limit | Boxes that hold them |
+| --- | --- | --- | --- | --- |
+| VBUSP Q38 to U45 | 2.8 mm | 1.4 mm at (178.75, 131.00) | 3231 | 298 |
+| VBUSP Q38 to U49 | 2.8 mm | 1.4 mm at (178.75, 131.00) | 1787 | 177 |
+| VBUSP Q38 to U48 | 2.8 mm | 1.4 mm at (182.50, 158.00) | 1114 | 72 |
+| VBUSP Q38 to U10 | 2.8 mm | 1.4 mm at (178.75, 131.00) | 2382 | 219 |
+| VBUSP Q38 to U12 | 2.8 mm | 1.4 mm at (178.75, 131.00) | 2042 | 191 |
+| VBUSP Q38 to U37 | 2.8 mm | 1.4 mm at (178.75, 131.00) | 1547 | 150 |
+| RF_VCC L5 to U13 | 3.4 mm | 1.7 mm at (144.50, 130.00) | 187 | 26 |
+
+A box may hold points of several legs: 400 leg boxes in all, 4628 points. The boxes hold for the copper they were measured on. A build that
+puts a via of another net into a fed pour, or takes one out, moves the failing places: run both passes again on its board. The loop's own
+leg gate still judges every via the plan sets, so a stale list costs tries, not a failed build.
+
+The measure is `judge()` with two of its functions replaced, each held to the gate's own by `legprobe.py check` and by `planner_test.py`: the
+cut's value comes from `gridflow.c` (the gate's solver in python takes 2.5 s a leg and gave 19 s a point; now 0.012 s), and the grid is
+rastered again only in the rows a changed edge spans. A leg whose flow on the base runs through no cell the via takes is not solved again.
 
 ## Run s7x: nets outside the planner's own scope (2026-11-30)
 
