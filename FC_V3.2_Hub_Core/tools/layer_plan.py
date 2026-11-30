@@ -20,6 +20,7 @@ import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import tiles as T  # noqa: E402
+import l5_whole  # noqa: E402
 
 # net, priority over the +3V3 background. RF_VCC goes first: its run from the 5 V buck to the radio is short, and VBUSP,
 # which reaches everywhere, then finds its way around it instead of forcing RF_VCC into a ring
@@ -264,25 +265,7 @@ for net in L5_NETS:
         if z.GetLayer() == pcbnew.In4_Cu and short(z.GetNetname()) == net and z.IsFilled():
             u.BooleanAdd(z.GetFilledPolysList(pcbnew.In4_Cu))
     u.Simplify()
-    held = {}
-    out = []
-    for q in access.get(net, []):
-        if q in lone:
-            continue
-        # a through-hole pad sits in its thermal relief: test a ring around it as well as the centre
-        probe = [q] + [(q[0] + 1.3 * math.cos(a_), q[1] + 1.3 * math.sin(a_)) for a_ in (0.4, 1.2, 2.0, 2.8, 3.6, 4.4, 5.2, 6.0)]
-        k = next((i for i in range(u.OutlineCount()) for x, y in probe if u.Contains(pcbnew.VECTOR2I(MM(x), MM(y)), i)), None)
-        if k is None:
-            out.append(q)
-        else:
-            held[k] = held.get(k, 0) + 1
-    main = max(held.values()) if held else 0
-    stray = sum(held.values()) - main
-    bad += stray + len(out)
-    print(f"L5 {net}: {u.OutlineCount()} pieces; {len(access.get(net, []))} vias and through-hole pads, {main} in the main piece, "
-          f"{stray} in other pieces, {len(out)} outside the pour" + (": " + " ".join(f"({x:.1f},{y:.1f})" for x, y in out[:8]) if out else ""))
-    if stray + len(out):
-        print(f"FAIL L5 pour {net}: not whole: {stray} vias and through-hole pads in other pieces, {len(out)} outside the pour")
+    bad += l5_whole.count(net, u.OutlineCount(), lambda i, x, y: u.Contains(pcbnew.VECTOR2I(MM(x), MM(y)), i), access.get(net, []), lone)
 if not CHECK:
     print(f"layer plan F zones: {sum(1 for z in b.Zones() if z.GetZoneName().startswith('plan:'))} (GND L2/L4/L6, L5 power)")
 sys.exit(1 if bad else 0)     # a split pour fails the rebuild as well as the check

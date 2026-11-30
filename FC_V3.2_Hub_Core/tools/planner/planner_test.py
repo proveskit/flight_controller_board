@@ -73,6 +73,51 @@ case("kept way: found through a 0.02 mm neck, and inside the region", w is not N
 case("kept way: a core that touches the copper needs none", K.way_in(region, box(0, 0, 0.2, 1), box(0.22, 0.2, 0.5, 0.8)) == [] and len(K.way_in(region, box(0, 0, 0.2, 1), box(0.26, 0.2, 0.5, 0.8))) < 3)
 case("kept way: none through a wall", K.way_in(box(0, 0, 1, 1).union(box(2, 0, 3, 1)), box(0, 0, 0.2, 1), box(2.6, 0.2, 2.9, 0.8)) is None)
 
+# the build's plane gates on virtual planes (planes.py runs l5_leg_check.judge, plane_slot_check.judge and l5_whole.count). Build b1 of plan pa: a
+# via of ~{EFUSE_FLT} in the VBUSP leg from Q38 left 2.6 mm of the 2.8 the leg gate asks, and the virtual board had no such check
+import planes as PL
+dumb = [(0, 0), (10, 0), (10, 2.8), (30, 2.8), (30, 0), (40, 0), (40, 10), (30, 10), (30, 7.2), (10, 7.2), (10, 10), (0, 10)]      # two islands and a leg 4.4 mm wide
+via = lambda net, x, y: dict(net=net, x=x, y=y, d=0.6, drill=0.3)
+feed = [via("VBUSP", 4, 5), via("VBUSP", 6, 5), via("VBUSP", 34, 5), via("VBUSP", 36, 5)]
+pads = [dict(ref="S", net="VBUSP", x=5, y=5, drill=0.0), dict(ref="LD", net="VBUSP", x=35, y=5, drill=0.0)]
+
+
+def planes(base_vias=(), holes=()):
+    zones = [dict(name="plan:L5 VBUSP 1", net="VBUSP", keepout=False, minw=0.2, rings={"L5_PWR": [[dumb] + [list(PL.antipad(v).exterior.coords)[:-1] for v in holes]]}),
+             dict(name="plan:L2 GND", net="GND", keepout=False, minw=0.2, rings={"L2_GND": [[[(0, 0), (40, 0), (40, 20), (0, 20)]]]})]
+    return PL.Planes(dict(zones=zones, pads=pads, vias=feed + list(base_vias)), cuts={"VBUSP": ("S", ("LD",), ())})
+
+
+def pgate(P, vias, tracks=()):
+    said = []; res = P.check(dict(vias=feed + list(vias), tracks=list(tracks)), say=said.append); return res, said
+
+
+cutmm = lambda res: [float(t.split("minimum cut ")[1].split(" mm")[0]) for t in res["leg"]]
+res, said = pgate(planes(), [])
+case("planes: a 4.4 mm leg with no via in it passes the L5 leg gate at 4.4 mm", res["leg"] == [] and any("to 1 loads 4.4 mm" in t for t in said), said)
+res, said = pgate(planes(), [via("X", 20, 5)])
+case("planes: one new via in the leg leaves 3.2 mm or more and passes", res["leg"] == [] and any("to 1 loads 3.%d mm" % k in t for t in said for k in (2, 3)), said)
+res, said = pgate(planes(), [via("X", 20, 4.0), via("Y", 20, 6.0)])
+case("planes: two new vias across the leg fail it, by name, under 2.8 mm (build b1's neck)", len(res["leg"]) == 1 and res["leg"][0].startswith("FAIL L5 leg VBUSP S -> LD: minimum cut") and cutmm(res)[0] < 2.8, said)
+res, said = pgate(planes(), [via("X", 20, 9.0), via("Y", 21, 9.5)])
+case("planes: the same two vias beside the leg change nothing", res["leg"] == [] and any("to 1 loads 4.4 mm" in t for t in said), said)
+res, said = pgate(planes(), [via("VBUSP", 20, 4.0), via("VBUSP", 20, 6.0)])
+case("planes: vias of the pour's own net cut no antipad", res["leg"] == [] and any("to 1 loads 4.4 mm" in t for t in said), said)
+old = [via("X", 20, 4.0), via("Y", 20, 6.0)]; P_ = planes(old, old)
+res, said = pgate(P_, old)
+case("planes: a base whose fill holds the two antipads reads the same failure", len(res["leg"]) == 1 and cutmm(res)[0] < 2.8, said)
+res, said = pgate(P_, old[:1])
+case("planes: one of them taken off, its antipad is filled back and the leg passes", res["leg"] == [] and "1 vias taken off, the antipads of 0 stay open" in said[0], said)
+res, said = pgate(planes(), [via("X", 20, y) for y in (2.6, 3.6, 4.6, 5.6, 6.6, 7.4)])
+case("planes: a row of vias through the leg leaves the pour in two pieces (the count of layer_plan.py --check)", any(t.startswith("FAIL L5 pour VBUSP: not whole") for t in res["whole"]), said)
+over = trk("Z", [(20.6, 13), (20.6, 17)]); web = lambda dx: [via("X", 20, 15), via("Y", 20 + dx, 15)]
+res, said = pgate(planes(), web(1.2), over)
+case("planes: two new antipads 0.1 mm apart merge (the filler prunes the web) and a line of a third net over the slot fails the slot gate", len(res["slots"]) == 1 and "L2 slot" in res["slots"][0] and " Z " in res["slots"][0], said)
+res, said = pgate(planes(), web(1.5), over)
+case("planes: 0.4 mm apart the web stands, no slot, and the same line passes", res["slots"] == [], said)
+res, said = pgate(planes(), web(1.2), trk("X", [(20.0, 15), (21.2, 15)]))
+case("planes: a line of the slot's own net from barrel to barrel passes", res["slots"] == [], said)
+
 # the search (astar.c): a piece shorter than the least run only on a land
 work = tempfile.mkdtemp(prefix="planner_test_")
 try:

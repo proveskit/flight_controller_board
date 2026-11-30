@@ -61,7 +61,10 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   courtyard     a 20000 nm and a 40000 nm step in J24's courtyard (KiCad chains end points within 20000 nm, starting from a line it
                 picks by memory address: two polygons from the same lines); a 40001 nm step passes
   planner       the planner's own cases (planner/planner_test.py, the planner's python): the angle gate and the own-copper measure of the virtual board,
-                the bus-spacing rules, the held via spots, the search's least run and its T lane
+                the bus-spacing rules, the held via spots, the search's least run and its T lane, the plane gates on made-up planes
+  virtual planes  the build's L5 leg, plane slot and whole-pour gates on the planner's virtual board (planner/planes.py) of the routed board:
+                the bare board prints the leg gate's own lines; build b1's via of ~{EFUSE_FLT} at (177.50, 131.35) fails the VBUSP leg from Q38
+                under 2.8 mm; plan pb of run s7u passes; with the new vias' antipads left out the same via passes
 """
 import collections
 import json
@@ -364,6 +367,28 @@ def dump_with_via(dump, out, net, x, y):
     d = json.load(open(dump))
     full = next(p["net"] for p in d["pads"] if p["net"].split("/")[-1] == net)
     d["vias"].append(dict(net=full, x=x, y=y, d=0.6, drill=0.3, top="F.Cu", bot="B.Cu"))
+    json.dump(d, open(out, "w"))
+    return out
+
+
+def dump_with_plan(dump, out, fixture):
+    """The board dump with a plan's change laid on it (planner/pb_s7u.json: tracks and vias off, tracks and vias on). Every item is keyed by net,
+    layer and place, so a board that already holds the plan comes out as it is."""
+    import json
+    d, fx = json.load(open(dump)), json.load(open(fixture))
+    r4 = lambda v: round(v, 4)
+    tk = lambda t: (t["net"], t["layer"], r4(t["x1"]), r4(t["y1"]), r4(t["x2"]), r4(t["y2"]))
+    vk = lambda v: (v["net"], r4(v["x"]), r4(v["y"]))
+    off_t, off_v = {tuple(t) for t in fx["off"]["tracks"]}, {tuple(v) for v in fx["off"]["vias"]}
+    d["tracks"] = [t for t in d["tracks"] if tk(t) not in off_t]
+    d["vias"] = [v for v in d["vias"] if vk(v) not in off_v]
+    have_t, have_v = {tk(t) for t in d["tracks"]}, {vk(v) for v in d["vias"]}
+    for net, layer, x1, y1, x2, y2, w in fx["on"]["tracks"]:
+        if (net, layer, x1, y1, x2, y2) not in have_t:
+            d["tracks"].append(dict(net=net, layer=layer, w=w, x1=x1, y1=y1, x2=x2, y2=y2, arc=False))
+    for net, x, y, dia, drill in fx["on"]["vias"]:
+        if (net, x, y) not in have_v:
+            d["vias"].append(dict(net=net, x=x, y=y, d=dia, drill=drill, top="F.Cu", bot="B.Cu"))
     json.dump(d, open(out, "w"))
     return out
 
@@ -1184,6 +1209,28 @@ def main():
 
     # the planner's checks of the virtual board and its search (tools/planner/planner_test.py: joints, own copper, bus spacing, held via spots, astar.c)
     ppy = os.environ.get("HUBCORE_PLANNER_PY", os.path.expanduser("~/GitHut/router-bakeoff/.venv/bin/python3"))
+
+    # the build's plane gates on the planner's virtual board (planner/planes.py; run s7v). Build b1 of plan pa passed every check of the virtual board
+    # and failed the L5 leg gate: a via of ~{EFUSE_FLT} at (177.50, 131.35) left the VBUSP leg from Q38 2.6 mm of 2.8
+    planes = lambda tdir, now, board: run([ppy, "-B", os.path.join(tdir, "planner", "planes.py"), now, board, "--list"])
+    legs = lambda text: [t for t in text.splitlines() if t.startswith(("L5 leg", "FAIL L5 leg"))]
+    now = os.path.join(work, "planes_now.json")
+    rc, out, err = run([py, os.path.join(sound, "planner", "dump.py"), rb, now])
+    rc_real, real, err = run([py, os.path.join(sound, "l5_leg_check.py"), rb, "--list"])
+    rc, out, err = planes(sound, now, now)
+    case("virtual planes: the bare board passes, and its L5 leg lines are the leg gate's own on the board",
+         rc == 0 and rc_real == 0 and legs(real) and legs(out) == legs(real) and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL" in out, (out + err)[-300:])
+    b1via = dump_with_via(now, os.path.join(work, "planes_b1via.json"), "~{EFUSE_FLT}", 177.50, 131.35)
+    rc, out, err = planes(sound, now, b1via)
+    cut = re.search(r"^FAIL L5 leg VBUSP Q38 -> U45: minimum cut ([0-9.]+) mm", out, re.M)
+    case("virtual planes: build b1's via of ~{EFUSE_FLT} at (177.50, 131.35) fails the VBUSP leg from Q38 under 2.8 mm",
+         rc == 1 and cut is not None and float(cut.group(1)) < 2.8 and "L5 pours whole 0 FAIL, plane slots 0 FAIL" in out, (out + err)[-300:])
+    rc, out, err = planes(sound, now, dump_with_plan(now, os.path.join(work, "planes_pb.json"), os.path.join(sound, "planner", "pb_s7u.json")))
+    case("virtual planes: plan pb of run s7u (pa without that via) passes the three plane gates",
+         rc == 0 and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL" in out and "new vias cut their antipads" in out, (out + err)[-300:])
+    d = tools(work, "planes_noantipad", [("planner/planes.py", 'cut = [antipad(v) for v in new if sh(v["net"]) != net]', "cut = []")])
+    rc, out, err = planes(d, now, b1via)
+    case("virtual planes: with the new vias' antipads left out of the planes the same via passes", rc == 0 and "L5 leg 0 FAIL" in out, (out + err)[-300:])
     rc, out, err = run([ppy, "-B", os.path.join(sound, "planner", "planner_test.py")]) if os.path.exists(ppy) else (1, "", "no python with numpy and shapely at " + ppy)
     case("planner: its checks and its search pass their own cases (planner_test.py)", rc == 0 and ", 0 failed" in out, (out + err)[-600:])
 
