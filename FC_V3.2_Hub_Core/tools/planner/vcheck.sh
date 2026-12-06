@@ -6,7 +6,8 @@
 #   plan held (heldcheck.py); the build's plane gates by their own code on planes made from the base's fill (planes.py): the L5 leg check
 #   (l5_leg_check.py), the plane slot check with its size bounds (plane_slot_check.py) and the count of layer_plan.py --check (every L5 pour whole).
 # The last line is the verdict: VIRTUAL BOARD PASS when no pad is walled, no pocket shared, and the clearance, bus, angle, own-copper, held-spot
-# and plane gate counts are 0 (exit 1 otherwise). An escape entry that is no longer needed and a via count that needs a named entry are printed and left to the emitter.
+# and plane gate counts are 0 (exit 1 otherwise). An escape entry or a named plane slot entry that is no longer needed, and a via count that needs a
+# named entry, are printed and left to the emitter.
 # NOT run here (they need the filled board): KiCad DRC, crystal, tile rules. The plane gates read planes that planes.py derives; kfill.py reads
 # them on KiCad's own fill of the same vias and tracks (in memory, about 40 s). A plan is a claim until a build.
 . "$(dirname "$0")/env.sh"; cd "$P" || exit 1; O=$PLANNER_WORK/vb/$1; mkdir -p "$O"
@@ -26,7 +27,10 @@ grep "^FAIL\|(limit\|^plane slot check\|^virtual planes" "$O/planes.log" | cut -
 W=$(grep '^FAIL' "$O/esc.log" | grep -vc 'is not needed'); BU=$(grep -c '^FAIL' "$O/bus.log")
 HE=$(grep -c '^FAIL' "$O/held.log"); BR=$(grep '^BREACHES' "$O/check.log" | awk '{print $2}'); VK=$(grep -c '^FAIL' "$O/via.log"); FI=$(grep '^FAIL' "$O/fire.log" | grep -vc 'is not needed')
 J=$(grep -o '[0-9]* acute' "$O/joints.log" | awk '{print $1}'); OW=$(grep -o '[0-9]* pairs' "$O/joints.log" | awk '{print $1}')
-LG=$(grep -c '^FAIL L5 leg' "$O/planes.log"); WH=$(grep -c '^FAIL L5 pour' "$O/planes.log"); PS=$(grep -c '^FAIL L[245] slot' "$O/planes.log"); grep -q '^virtual planes: L5 leg' "$O/planes.log" || LG=unread
+# the plane counts are planes.py's own, from its last line: what the loop takes a link off for (review P, P3: a pattern of this script's own missed
+# "the NAMED entry ... gives ... more than the board holds", so a plan the loop and route.sh fail passed here). No such line: nothing was read, FAIL
+pl() { sed -n "s/^virtual planes: L5 leg \([0-9]*\) FAIL, L5 pours whole \([0-9]*\) FAIL, plane slots \([0-9]*\) FAIL\$/\\$1/p" "$O/planes.log"; }
+LG=$(pl 1); WH=$(pl 2); PS=$(pl 3); [ -n "$LG" ] || LG=unread
 V_=PASS; [ "$W" = 0 ] && [ "$BU" = 0 ] && [ "$J" = 0 ] && [ "$OW" = 0 ] && [ "$HE" = 0 ] && [ "$BR" = 0 ] && [ "$VK" = 0 ] && [ "$FI" = 0 ] && [ "$LG" = 0 ] && [ "$WH" = 0 ] && [ "$PS" = 0 ] || V_=FAIL
 echo "VIRTUAL BOARD $V_: walled pads and shared pockets $W, bus spacing $BU, angle joints $J, lines on own copper $OW, held spots taken $HE, clearance breaches $BR, via keep-clear $VK, FIRE keep-out $FI, L5 legs under the limit $LG, L5 pours not whole $WH, plane slot crossings and slots or rows over a bound $PS"
 echo VCHECKDONE; [ $V_ = PASS ]

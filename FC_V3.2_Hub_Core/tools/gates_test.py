@@ -80,6 +80,9 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 the bounds left out of the report both pass; the routed board without its named entries; an entry that gives more than the
                 board holds; an entry that is not needed; review P's three rows (P1: 8 vias from the plane's edge, 39 vias along y 187.00,
                 6 vias beside a through-hole void) fail on both readings by the same lines
+  vcheck        the planner's verdict on a virtual board (planner/vcheck.sh after mkbase.sh, an empty plan on the routed board): PASS; with a named
+                plane slot entry that gives more than the board holds FAIL, as the loop and route.sh (review P, P3); with an entry that is not
+                needed PASS, the line printed
 """
 import collections
 import json
@@ -1478,10 +1481,10 @@ def main():
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
     case("plane bounds: without its named entries the routed board fails fourteen times (the +3V3 column, the SDA column and the diagonal row on L2 and L4; five slots and three rows on L5)",
          rc == 1 and len(bfail(out.splitlines())) == 14 and "plane slot check: 14 failures" in out, (out + err)[-300:])
-    d = tools(work, "bounds_loose", [("plane_slot_check.py", '(("L5",), "slot", (164.45, 140.55), 6.71, 6.56,', '(("L5",), "slot", (164.45, 140.55), 7.21, 6.56,')])
+    d = d_loose = tools(work, "bounds_loose", [("plane_slot_check.py", '(("L5",), "slot", (164.45, 140.55), 6.71, 6.56,', '(("L5",), "slot", (164.45, 140.55), 7.21, 6.56,')])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
     case("plane bounds: an entry that gives 0.5 mm2 more than its slot holds fails", rc == 1 and "gives 7.21 mm2 and 6.56 mm, more than the board holds (6.71 mm2, 6.55 mm)" in out and "plane slot check: 1 failures" in out, (out + err)[-300:])
-    d = tools(work, "bounds_stale", [("plane_slot_check.py", "NAMED = (\n", 'NAMED = (\n    (("L2",), "slot", (140.80, 121.00), 2.84, 2.41, "a slot within the bounds"),\n')])
+    d = d_stale = tools(work, "bounds_stale", [("plane_slot_check.py", "NAMED = (\n", 'NAMED = (\n    (("L2",), "slot", (140.80, 121.00), 2.84, 2.41, "a slot within the bounds"),\n')])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
     case("plane bounds: an entry for a slot within the bounds is not needed and fails", rc == 1 and "for the slot at (140.80, 121.00) on L2 is not needed (3 vias whose antipads merge into one cut of 2.83 mm2" in out and "plane slot check: 1 failures" in out, (out + err)[-300:])
     # review P, P1: the bounds read the vias' merged antipads, not the hole they end up in. His three rows passed every plane gate on both readings
@@ -1501,6 +1504,27 @@ def main():
          "through-hole void as a row 7.85 mm long, on L2, L4 and L5, and nothing else fails", rc == 1 and len(vfail) == 9 and bfail(vfail) == sorted(pwant), str(vfail[:3]) + (out + err)[-200:])
     kfail = [t for t in slot_gate_filled(rb, PROWS) if t.startswith("FAIL")]
     case("plane bounds: on KiCad's fill of the same 53 vias the slot gate prints the same nine FAIL lines", len(kfail) == 9 and bfail(kfail) == sorted(pwant), str(kfail[:3]))
+    # review P, P3: vcheck.sh counted the plane slot failures by a pattern of its own, which missed "the NAMED entry ... gives ... more than the board
+    # holds": the loop took such a link off (planes.py) and route.sh failed such a board, and vcheck.sh printed PASS. It reads planes.py's own count now
+    pw = os.path.join(work, "pw")
+    os.makedirs(os.path.join(work, "vbase"))
+    os.symlink(sound, os.path.join(work, "vbase", "tools"))      # mkblobs.py reads the recipes from tools/ beside the board
+    rc, out, err = run(["sh", os.path.join(sound, "planner", "mkbase.sh"), copy_board(rb, os.path.join(work, "vbase", "routed.kicad_pcb"))], PLANNER_WORK=pw)
+    based = rc == 0 and "BASEDONE" in out
+    with open(os.path.join(pw, "runs", "bare.rep.json"), "w") as fh:
+        json.dump({"plan": {}, "relaid": []}, fh)
+    vcheck = lambda tdir: run(["sh", os.path.join(tdir, "planner", "vcheck.sh"), "bare"], PLANNER_WORK=pw)
+    rc, out, err = vcheck(sound)
+    case("vcheck: the routed board with an empty plan is VIRTUAL BOARD PASS, every count 0",
+         based and rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "L5 legs under the limit 0, L5 pours not whole 0, plane slot crossings and slots or rows over a bound 0\n" in out, (out + err)[-400:])
+    rc, out, err = vcheck(d_loose)
+    case("vcheck: with a named entry that gives 0.5 mm2 more than its slot holds the verdict is FAIL with one plane slot failure, as in the loop and in route.sh",
+         rc == 1 and "\nVIRTUAL BOARD FAIL: " in out and "slots or rows over a bound 1\n" in out and "gives 7.21 mm2 and 6.56 mm, more than the board holds" in out, (out + err)[-400:])
+    rc, out, err = vcheck(d_stale)
+    case("vcheck: an entry that is not needed is printed and left to the emitter (PASS)",
+         rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "is not needed (3 vias whose antipads merge" in out, (out + err)[-400:])
+    rc, out, err = run(["sh", os.path.join(tools(work, "vcheck_noplanes", files=[("planner/planes.py", "import sys\nsys.exit(3)\n")]), "planner", "vcheck.sh"), "bare"], PLANNER_WORK=pw)
+    case("vcheck: when planes.py prints no count the verdict is FAIL (L5 legs unread)", rc == 1 and "\nVIRTUAL BOARD FAIL: " in out and "L5 legs under the limit unread" in out, (out + err)[-400:])
     rc, out, err = run([ppy, "-B", os.path.join(sound, "planner", "planner_test.py")])
     case("planner: its checks and its search pass their own cases (planner_test.py)", rc == 0 and ", 0 failed" in out, (out + err)[-600:])
 
