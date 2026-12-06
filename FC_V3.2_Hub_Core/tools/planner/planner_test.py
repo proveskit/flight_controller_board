@@ -83,9 +83,9 @@ feed = [via("VBUSP", 4, 5), via("VBUSP", 6, 5), via("VBUSP", 34, 5), via("VBUSP"
 pads = [dict(ref="S", net="VBUSP", x=5, y=5, drill=0.0), dict(ref="LD", net="VBUSP", x=35, y=5, drill=0.0)]
 
 
-def planes(base_vias=(), holes=()):
+def planes(base_vias=(), holes=(), l2holes=()):
     zones = [dict(name="plan:L5 VBUSP 1", net="VBUSP", keepout=False, minw=0.2, rings={"L5_PWR": [[dumb] + [list(PL.antipad(v).exterior.coords)[:-1] for v in holes]]}),
-             dict(name="plan:L2 GND", net="GND", keepout=False, minw=0.2, rings={"L2_GND": [[[(0, 0), (40, 0), (40, 20), (0, 20)]]]})]
+             dict(name="plan:L2 GND", net="GND", keepout=False, minw=0.2, rings={"L2_GND": [[[(0, 0), (40, 0), (40, 20), (0, 20)]] + list(l2holes)]})]
     return PL.Planes(dict(zones=zones, pads=pads, vias=feed + list(base_vias)), cuts={"VBUSP": ("S", ("LD",), ())})
 
 
@@ -118,6 +118,49 @@ res, said = pgate(planes(), web(1.5), over)
 case("planes: 0.4 mm apart the web stands, no slot, and the same line passes", res["slots"] == [], said)
 res, said = pgate(planes(), web(1.2), trk("X", [(20.0, 15), (21.2, 15)]))
 case("planes: a line of the slot's own net from barrel to barrel passes", res["slots"] == [], said)
+
+# the size of what vias alone cut out of a plane (plane_slot_check.bounds(), the table BOUND; review O, O1). With a via allowed 0.80 mm from another
+# barrel a row of them could cut L2 or L4 through wherever no line of another net crossed: the slot gate read crossings only
+from shapely.ops import unary_union as _uu
+BD = PL.SLOT.BOUND; ANTI = 1.101; real_named = PL.SLOT.NAMED; PL.SLOT.NAMED = ()
+vrow = lambda n, pitch, x0=8.0: [via("N%d" % k, x0 + k * pitch, 15.0) for k in range(n)]
+n_slot = int((BD["length"] - ANTI) / 0.9) + 2; n_row = int((BD["row"] - ANTI) / 1.35) + 3      # vias in a line that are over the length bounds (a row by a pitch at least)
+res, said = pgate(planes(), vrow(3, 0.9))
+case("plane bounds: three new vias 0.9 mm apart merge into a slot under the bounds and pass", res["slots"] == [] and any("1 slots of vias alone" in t for t in said), said)
+res, said = pgate(planes(), vrow(n_slot, 0.9))
+case("plane bounds: %d new vias 0.9 mm apart, no line near them, fail by the slot's length (a row that cuts the ground plane; nothing judged it)" % n_slot,
+     len(res["slots"]) == 1 and res["slots"][0].startswith("FAIL L2 slot (") and "%d vias alone in one void" % n_slot in res["slots"][0], said)
+res, said = pgate(planes(), [via("N%d" % k, 8.0 + 0.9 * (k % 3), 15.0 + 0.9 * (k // 3)) for k in range(9)])
+case("plane bounds: nine new vias in a block 0.9 mm apart fail by the slot's area, its length under the bound", len(res["slots"]) == 1 and "9 vias alone in one void" in res["slots"][0] and 2 * 0.9 + ANTI < BD["length"], said)
+res, said = pgate(planes(), vrow(n_row, 1.35))
+case("plane bounds: %d new vias 1.35 mm apart (webs of 0.25 mm) fail as a row, and no slot is counted" % n_row,
+     len(res["slots"]) == 1 and res["slots"][0].startswith("FAIL L2 slot row (") and "a row of %d vias in %d voids" % (n_row, n_row) in res["slots"][0] and any("0 slots of vias alone" in t for t in said), said)
+res, said = pgate(planes(), vrow(n_row, 1.45))
+case("plane bounds: the same vias 1.45 mm apart (webs of 0.35 mm) are no row and pass", res["slots"] == [] and any("0 rows through webs" in t for t in said), said)
+res, said = pgate(planes(), vrow(n_row - 2, 1.35))
+case("plane bounds: two vias fewer at 1.35 mm are a row under the bound and pass", res["slots"] == [] and any("1 rows through webs" in t for t in said), said)
+old = vrow(n_slot, 0.9); hole = [list(_uu([PL.antipad(v) for v in old]).exterior.coords)[:-1]]; area0 = _uu([PL.antipad(v) for v in old]).area; len0 = (n_slot - 1) * 0.9 + ANTI
+entry = lambda a, l, at=(8.9, 15.0): ((("L2",), "slot", at, round(a + 0.005, 2), round(l + 0.005, 2), "a test's standing slot"),)
+res, said = pgate(planes(old, l2holes=hole), old)
+case("plane bounds: a slot over the bound that stands on the base fails without a named entry", len(res["slots"]) == 1 and "%d vias alone" % n_slot in res["slots"][0], said)
+PL.SLOT.NAMED = entry(area0, len0)
+res, said = pgate(planes(old, l2holes=hole), old)
+case("plane bounds: named with its measure it passes", res["slots"] == [] and any("; 1 named); " in t for t in said), said)
+res, said = pgate(planes(old, l2holes=hole), old + [via("NEW", 8.0 + n_slot * 0.9, 15.0)])
+case("plane bounds: one new via that makes the named slot longer fails it over its named measure", len(res["slots"]) == 1 and "%d vias alone" % (n_slot + 1) in res["slots"][0] and "over its named measure" in res["slots"][0], said)
+res, said = pgate(planes(old, l2holes=hole), old + [via("NEW", 20.0, 15.0)])
+case("plane bounds: a new via away from the named slot changes nothing", res["slots"] == [], said)
+PL.SLOT.NAMED = entry(area0 + 0.5, len0)
+res, said = pgate(planes(old, l2holes=hole), old)
+case("plane bounds: an entry that gives 0.5 mm2 more than the board holds fails", len(res["slots"]) == 1 and "more than the board holds" in res["slots"][0], said)
+PL.SLOT.NAMED = entry(area0, len0)
+res, said = pgate(planes(), vrow(3, 0.9))
+case("plane bounds: an entry for a slot within the bounds is not needed: printed as a failure of the gate, not a reason to take a link off",
+     res["slots"] == [] and sum("is not needed" in t and t.startswith("FAIL plane slot bounds") for t in said) == 1 and "plane slot check: 1 failures" in said[-1], said)
+PL.SLOT.NAMED = real_named
+r_real = [PL.SLOT.bounds(pl_, []) for pl_ in PL.SLOT.ADJ]
+case("plane bounds: on a plane without its voids every entry of NAMED is not needed (%d entries, each plane it names)" % len(real_named),
+     sum(len(r["stale"]) for r in r_real) == sum(len(e[0]) for e in real_named) and all(len(e) == 6 and e[1] in ("slot", "row") and len(e[5]) > 20 for e in real_named), r_real)
 
 # the via bars (viabar.py, viabar.txt): the VBUSP neck on L5 reads 2.8 mm of 2.8, and the loop steps a via 0.15 mm off a failure (review L, L1)
 import viabar as VB

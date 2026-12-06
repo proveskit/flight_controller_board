@@ -1,6 +1,7 @@
 """planes.py <virtual board dir>: the build's three plane gates on the planner's VIRTUAL board, each by the gate's own code:
   L5 legs        tools/l5_leg_check.py judge(): the minimum cut of each L5 pour between its source and its loads (limit MIN_CUT)
   plane slots    tools/plane_slot_check.py judge() and report(): no track of another net over or under a slot of merged antipads
+                 and bounds(): no slot or row of vias alone over the size bounds of its table BOUND
   L5 pours whole tools/l5_whole.py count(), the count of layer_plan.py --check: one piece holds all of a net's vias and drilled pads
 The gates read filled zones, and the virtual board has none. Its planes are the base board's own fill (dump.py "rings": the filled polygons of
 L2, L4 and L5 with their holes, as the gates read them) less what KiCad's filler would take out for the plan: round every new via that is not
@@ -80,19 +81,20 @@ class Planes:
         return out
 
     def slots(self, fills, layer, barrels):
-        """The slots of one plane as plane_slot_check.slots() makes them on a board: the holes of the layer's copper of 200 mm2 or less that
-        hold two or more barrels."""
+        """(slots, voids) of one plane as plane_slot_check.slots() makes them on a board: the holes of the layer's copper of 200 mm2 or less that
+        hold two or more barrels, and for the size bounds every such hole that holds a barrel, with its outline."""
         fill = unary_union([Polygon(r[0], r[1:]) for name, net, l, rs in fills if l == layer for r in rs]); ps = polys(fill)
-        tree = shapely.STRtree(ps); pts = shapely.STRtree([Point(q[0], q[1]) for q in barrels]); out = []
+        tree = shapely.STRtree(ps); pts = shapely.STRtree([Point(q[0], q[1]) for q in barrels]); out = []; voids = []
         for p in ps:
             for h in p.interiors:
                 void = Polygon(h); isl = [ps[i] for i in tree.query(void) if ps[i] is not p]      # a pour that stands inside the hole is not void
                 if isl: void = void.difference(unary_union(isl))
                 if void.is_empty or void.area > SLOT.SLOT_MAX: continue
                 inb = [barrels[i] for i in sorted(pts.query(void)) if shapely.intersects_xy(void, barrels[i][0], barrels[i][1])]
+                if inb: voids.append((list(h.coords)[:-1], inb))
                 if len(inb) >= 2:
                     shapely.prepare(void); out.append((lambda x, y, v=void: bool(shapely.intersects_xy(v, x, y)), void.bounds, void.area, inb))
-        return sorted(out, key=lambda s: (s[1], s[2]))
+        return sorted(out, key=lambda s: (s[1], s[2])), voids
 
     def check(self, d, list_=False, say=print, only=None):
         """The three gates on the virtual board d (its vias and tracks; pads and fills from the base). Returns {gate: [its FAIL lines]} and
@@ -140,9 +142,10 @@ class Planes:
             for t in d["tracks"]:
                 for k, l in SIG.items():
                     if t["layer"] == l: tracks.setdefault(k, []).append(((t["x1"], t["y1"]), (t["x2"], t["y2"]), t["w"], t["net"]))
-            lines = []; SLOT.report({plane: SLOT.judge(plane, M["slots"][plane], tracks) for plane in SLOT.ADJ}, list_, say=lines.append)
+            if "bounds" not in M: M["bounds"] = {plane: SLOT.bounds(plane, M["slots"][plane][1]) for plane in SLOT.ADJ}
+            lines = []; SLOT.report({plane: dict(SLOT.judge(plane, M["slots"][plane][0], tracks), bounds=M["bounds"][plane]) for plane in SLOT.ADJ}, list_, say=lines.append)
             for t in lines: say(t)
-            res["slots"] = [t for t in lines if t.startswith("FAIL")]
+            res["slots"] = [t for t in lines if t.startswith("FAIL") and "is not needed" not in t]      # an entry a plan makes needless is the emitter's to take out
         return res
 
 

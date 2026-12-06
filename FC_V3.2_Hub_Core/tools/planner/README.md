@@ -72,7 +72,7 @@ gave back 11 of 35 reviewed nets inside their own copper, with these 35 of 35 (F
 | Via limit | 6 between two parts; SDA0 7, FACE4_ENABLE 8 | `buses.I2C_VIAS`, `I2C_VIA_WAIVER`, `SW_VIAS`, `SW_VIA_WAIVER` | `buses_lim.py`; `viacount.py` counts standing vias too |
 | L5 leg via bars | Named boxes shut to new vias (`viabar.txt`: every place where one more via takes a leg of `tiles.L5_FEED` under the limit, as measured, see "Leg boxes"; plan pa's ten hand-drawn boxes stood first in the list until run s7z). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `legbar()` in `f9joint.py` |
 | Thermal box at through-hole ground pads | No new F.Cu / B.Cu line within 0.85 mm of the pad's box | KiCad DRC starved_thermal (no distance in the gate) | `gridr.py` gndth |
-| Plane web between vias | Via land 0.2 mm from another net's land or through-hole pad (0.80 mm between two 0.6 mm vias). Until run s7z: centre 1.30 mm, both antipads and a 0.2 mm web | KiCad DRC 0.2 mm. What a merged antipad does to a plane is judged on the virtual board: `plane_slot_check.py`, `l5_leg_check.py` (`planes.py`, in the loop and in `vcheck.sh`). `check.py` prints the least web and does not judge it | `cal.GATE` web; `planlib.WEB` |
+| Plane web between vias | Via land 0.2 mm from another net's land or through-hole pad (0.80 mm between two 0.6 mm vias). Until run s7z: centre 1.30 mm, both antipads and a 0.2 mm web | KiCad DRC 0.2 mm. What a merged antipad does to a plane is judged on the virtual board: `plane_slot_check.py` (crossings, and since run s8a the size of a slot or row of vias alone, see "Plane bounds"), `l5_leg_check.py` (`planes.py`, in the loop and in `vcheck.sh`). `check.py` prints the least web and does not judge it | `cal.GATE` web; `planlib.WEB` |
 | Board edge, RF corridor, fuses, reserved lanes, FIRE to FIRE 0.45 mm | Unchanged | Same reading as their gates | `grid.py`, `defq.py`, `f9joint.py` |
 
 Inside a reviewed net's own old copper these bars are not asked again (`cal.GATEX` gf): the copper passes every gate there, by measure
@@ -385,6 +385,45 @@ one of the ten boxes that went: every gated leg still reads 2.8 mm of 2.8, and t
 ("Leg boxes", the last table). The fault chain's worst link is still U18 to U43 at 7 vias, the bound of its entry in `buses.SW_VIA_WAIVER`; no entry
 changed. `buses.SW_OPEN` names two pieces less one: the MCU's piece and the first are one. The other 15 links of the scope have no way
 or are taken off by the escape gate (FACE2_ENABLE, PAYLOAD_PWR_ENABLE, INH_EN3 J15.2 to Q3.4), as in the study.
+
+## Plane bounds: the size of what vias alone cut out of a plane (run s8a, 2026-12-06)
+
+Review O, O1: at the 0.80 mm web the slot gate failed a slot only where a line of another net crossed it, and the leg gate reads VBUSP
+and RF_VCC only. A row of vias 0.80 to 1.29 mm apart could cut L2 or L4 through, or neck the +3V3 pour, wherever no line crossed.
+`plane_slot_check.bounds()` now bounds it, and one function reads both the planner's virtual planes (`planes.py`: in the loop, in
+`vcheck.sh`) and KiCad's fill (`route.sh`, `kfill.py`). It reads every void of L2, L4 and the L5 pours that holds vias and no
+through-hole pad:
+
+| Rule | Fails when | Bound (`plane_slot_check.BOUND`) |
+| --- | --- | --- |
+| Slot | one void with two or more vias is over the area or the length (the longer side of its box) | `area` 4.0 mm2, `length` 4.0 mm |
+| Row | voids joined through webs under `neck` are together longer than `row` (the longer side of the box round them) | `neck` 0.30 mm, `row` 6.5 mm |
+
+**The four numbers are proposals for the owner.** They stand in one table, `BOUND`, with the reason beside each. A slot or row that
+stood over a bound when the rule was made is in `NAMED` with its measure and its reason: it fails when it grows past the measure, when
+its entry is not needed, and when its entry gives more than the board holds (0.05 mm2 or mm of slack). In the planner's loop a link
+whose via makes or grows a slot or row past a bound comes off, as for a crossing; an entry that a plan makes needless is printed and
+left to the emitter.
+
+A least width for every single web cannot be a rule on this board: 202 of the 529 voids of vias alone on L2 stand with a web under
+0.25 mm (the stock 1.30 mm bar left exactly 0.2 mm), and one thin web between two antipads sends no current far round. What cuts a
+plane is a run of them. So `neck` says which webs count as no plane, and `row` bounds the run.
+
+Measured on the board of copper hash 8945b19243553f02 (KiCad's fill; the virtual planes of its dump read the same lines):
+
+| Plane | Voids of vias alone | Slots | Slot area: median, nine in ten, largest | Slot length: median, nine in ten, longest | Least web under 0.25 / 0.25 to 0.30 / 0.30 to 0.35 mm | Rows at 0.30 mm | Rows over 5 / over 6.5 mm |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| L2, L4 (each) | 551 | 36 | 2.17, 2.82, 3.95 mm2 | 2.25, 2.90, 4.70 mm | 202 / 28 / 56 of 529 | 81 | 5 / 1 |
+| L5 (three pours) | 515 | 60 | 1.94, 2.82, 6.71 mm2 | 2.15, 3.00, 6.45 mm | 176 / 38 / 52 of 506 | 70 | 7 / 1 |
+
+Named (five entries, all standing unchanged since f80a39a): on L2 and L4 the +3V3 column of four vias at x 115.10 (3.95 mm2, 4.70 mm)
+and the SDA column of the I2C fan-out (a row 10.25 mm long); on L5 the six ground vias at y 140.55 with `~{CHARGE}`'s (6.71 mm2,
+6.45 mm), the six vias round (131, 171) (5.57 mm2, 4.40 mm) and the SCL column of the I2C fan-out (7.65 mm). The largest that carry no
+name: slots of 2.91 mm2 and 3.40 mm on L2 and L4, 3.70 mm2 and 3.83 mm on L5; rows of 6.35 mm on L2 and L4 and 6.25 mm on L5.
+
+Limits. A void that holds a through-hole pad is not read (51 of them on L2): a via whose antipad merges into one is not bounded. A row
+ends at a pour's edge: a web between a void and the edge is not read. The leg gate, not this rule, judges what a via does to a fed pour.
+`python3 tools/plane_slot_check.py <board> --list` (KiCad python) prints the counts, the largest and each named item.
 
 ## Not modelled
 
