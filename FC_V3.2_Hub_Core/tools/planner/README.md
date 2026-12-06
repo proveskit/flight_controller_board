@@ -22,7 +22,9 @@ python3 tools/planner/emit_recipes.py $PLANNER_WORK/runs/<tag>.rep.json <GROUP> 
 Then build (`rebuild_cardedge.sh`, `route.sh`) and read every gate. Run `mkbase.sh` again after any build that changes copper.
 
 Pythons: `HUBCORE_PLANNER_PY` (numpy, scipy, shapely) for the planner, `HUBCORE_SHAPELY_PY` for the gates, KiCad's python for the dumps
-(`env.sh`). `mkbase.sh` compiles `astar.c` with `cc`. `planner_test.py` (the planner's python; a case of `tools/gates_test.py`) holds the checks
+(`env.sh`). One rule finds both: the variable when it is set, else `~/hub-core-evidence/routing/stage5/review2/venv/bin/python3` (numpy 2.5.5,
+scipy 1.18.1, shapely 2.2.0 on 2026-12-06). When the planner's python is not there, every planner script stops with one line,
+`FAIL planner python: no python at ...`, and `tools/gates_test.py` with `FAIL gates_test: no python at ...` before its first case. `mkbase.sh` compiles `astar.c` with `cc`. `planner_test.py` (the planner's python; a case of `tools/gates_test.py`) holds the checks
 and the search against made-up boards.
 
 ## Files

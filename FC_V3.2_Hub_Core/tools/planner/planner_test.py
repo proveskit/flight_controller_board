@@ -388,6 +388,15 @@ try:
          VB.copper() is not None and len(VB.copper()) == 16 and int(VB.copper(), 16) >= 0 and VB.stale(work + "/base0", "1,1,2,2") is not None and "names no copper" in VB.stale(work + "/base0", "1,1,2,2")
          and VB.stale(work + "/base0", "# copper 0123456789abcdef\n1,1,2,2") is None and VB.boxes("# copper 0123456789abcdef\n1,1,2,2;3,3,4,4\n") == [(1.0, 1.0, 2.0, 2.0), (3.0, 3.0, 4.0, 4.0)])
 
+    # the planner's python: one rule (env.sh), and one line when it is not there. The default named a venv that a disk cleanup had removed (review N, N4)
+    nopy = dict(os.environ, PLANNER_WORK=work + "/nopy", HUBCORE_PLANNER_PY=work + "/no/python3")
+    r = subprocess.run(["sh", os.path.join(HERE, "plan.sh"), "t", "frozen"], capture_output=True, text=True, env=nopy)
+    case("planner python: a planner script stops with one FAIL line when its python is not there, before it makes its work folder",
+         r.returncode == 1 and r.stdout.strip() == "FAIL planner python: no python at %s/no/python3 (set HUBCORE_PLANNER_PY to one with numpy, scipy and shapely)" % work and not os.path.exists(work + "/nopy"), (r.stdout + r.stderr)[-300:])
+    r = subprocess.run([sys.executable, "-B", os.path.join(os.path.dirname(HERE), "gates_test.py"), "none.kicad_pcb", "none.kicad_pcb"], capture_output=True, text=True, env=nopy)
+    case("planner python: gates_test.py stops with one FAIL line before its first case",
+         r.returncode == 1 and r.stdout.strip() == "FAIL gates_test: no python at %s/no/python3 (set HUBCORE_PLANNER_PY to one with numpy, scipy and shapely); no case ran" % work, (r.stdout + r.stderr)[-300:])
+
     def search(start, goals, blocked=(), app=()):
         """Runs of the way found on layer 0: [(direction, cells)], None when there is none. start (i, j, d); goals {(i, j): bits}."""
         bl = np.zeros((3, NY, NX), np.uint8); bl[1:] = 1; goal = np.zeros((3, NY, NX), np.uint16); ap = np.zeros((3, NY, NX), np.uint8)

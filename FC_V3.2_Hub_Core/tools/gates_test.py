@@ -725,7 +725,15 @@ def placement_cases(work, sound, pre, py):
              rc == want and (("FAIL courtyard J24" in out) == bool(want)), out)
 
 
+def planner_python():
+    """The planner's python by the rule of planner/env.sh: HUBCORE_PLANNER_PY when set, else the venv of the stage 5 review."""
+    return os.environ.get("HUBCORE_PLANNER_PY") or os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3")
+
+
 def main():
+    if not os.path.exists(planner_python()):      # before the first case: the planner's cases are the last ones
+        print("FAIL gates_test: no python at %s (set HUBCORE_PLANNER_PY to one with numpy, scipy and shapely); no case ran" % planner_python())
+        return 1
     pre, routed = sys.argv[1], sys.argv[2]
     work = tempfile.mkdtemp(prefix="gates_test_")
     py = sys.executable
@@ -1323,7 +1331,7 @@ def main():
     case("rf feed: counted in the file's order the same 6 boards give more than one figure", len(got) > 1, str(sorted(got)))
 
     # the planner's checks of the virtual board and its search (tools/planner/planner_test.py: joints, own copper, bus spacing, held via spots, astar.c)
-    ppy = os.environ.get("HUBCORE_PLANNER_PY", os.path.expanduser("~/GitHut/router-bakeoff/.venv/bin/python3"))
+    ppy = planner_python()
 
     # the build's plane gates on the planner's virtual board (planner/planes.py; run s7v). Build b1 of plan pa passed every check of the virtual board
     # and failed the L5 leg gate: a via of ~{EFUSE_FLT} at (177.50, 131.35) left the VBUSP leg from Q38 2.6 mm of 2.8
@@ -1447,7 +1455,7 @@ def main():
     d = tools(work, "bounds_stale", [("plane_slot_check.py", "NAMED = (\n", 'NAMED = (\n    (("L2",), "slot", (140.80, 121.00), 2.84, 2.41, "a slot within the bounds"),\n')])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
     case("plane bounds: an entry for a slot within the bounds is not needed and fails", rc == 1 and "for the slot at (140.80, 121.00) on L2 is not needed (3 vias alone in one void of 2.83 mm2" in out and "plane slot check: 1 failures" in out, (out + err)[-300:])
-    rc, out, err = run([ppy, "-B", os.path.join(sound, "planner", "planner_test.py")]) if os.path.exists(ppy) else (1, "", "no python with numpy and shapely at " + ppy)
+    rc, out, err = run([ppy, "-B", os.path.join(sound, "planner", "planner_test.py")])
     case("planner: its checks and its search pass their own cases (planner_test.py)", rc == 0 and ", 0 failed" in out, (out + err)[-600:])
 
     if "--keep" in sys.argv:
