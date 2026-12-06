@@ -443,6 +443,36 @@ try:
              and "t.rep.json" not in r.stderr and "FAIL viabar" not in r2.stderr and "t.rep.json" in r2.stderr, (r.stderr[-300:], r2.stderr[-200:]))
     open(work + "/base0/copper.txt", "w").write("0123456789abcdef\n")
 
+    # review P, P6: legprobe.py read viabar.txt with no check, so pass 2 (fill) could read the nodes the OLD list leaves open, and `viabar.py write`
+    # then named the result for the new copper (it stamped any boxes file). Every measure names its copper now, and the list is held where it is read
+    lp_cli = lambda *a: subprocess.run([sys.executable, "-B", os.path.join(HERE, "legprobe.py")] + list(a), capture_output=True, text=True, env=stale_env)
+    stale_line = "FAIL viabar: the leg boxes of viabar.txt were measured on copper %s and the base is copper 0123456789abcdef: measure them again on this board (README, 'Leg boxes') before a plan" % VB.copper()
+    for cmd in (("fill", work + "/base0/now.json", work + "/x.tsv"), ("outside", work + "/base0/now.json", "0.2"), ("nodes", work + "/base0/now.json", "0.5", "5")):
+        open(work + "/base0/copper.txt", "w").write("0123456789abcdef\n"); r = lp_cli(*cmd)
+        open(work + "/base0/copper.txt", "w").write(VB.copper() + "\n"); r2 = lp_cli(*cmd)
+        case("leg probe: `%s` stops with the one FAIL line when viabar.txt is of other copper than the base, before it reads the board; on the list's own copper it goes on to read the board" % cmd[0],
+             r.returncode == 1 and [t for t in r.stderr.splitlines() if t.startswith("FAIL")] == [stale_line] and "now.json" not in r.stderr and "FAIL" not in r2.stderr and "now.json" in r2.stderr, (r.stderr[-300:], r2.stderr[-200:]))
+    os.remove(work + "/base0/copper.txt"); r = lp_cli("probe", work + "/base0/now.json", work + "/x.tsv", "0.25")
+    case("leg probe: `probe` on a base without its copper hash stops with one FAIL line", r.returncode == 1 and r.stderr.strip().startswith("FAIL legprobe: no copper.txt beside ") and "run mkbase.sh again" in r.stderr, r.stderr[-300:])
+    open(work + "/base0/copper.txt", "w").write("0123456789abcdef\n"); json.dump(nnow, open(work + "/base0/now.json", "w"))
+    quiet = sys.stdout; sys.stdout = open(os.devnull, "w")
+    try: LP.probe(work + "/base0/now.json", work + "/p0.tsv", 0.25, feed=nfeed)
+    finally: sys.stdout = quiet
+    open(work + "/p1.tsv", "w").write("# copper fedcba9876543210\n" + "".join(open(work + "/p0.tsv").readlines()[1:]))
+    open(work + "/p2.tsv", "w").write("".join(open(work + "/p0.tsv").readlines()[1:]))
+    r = lp_cli("boxes", work + "/p0.tsv"); r2 = lp_cli("boxes", work + "/p0.tsv", work + "/p1.tsv")
+    case("leg probe: a probe file names the copper of its base in its first line, the rows read the same with it, `boxes` prints it before the boxes, and `boxes` over files of two coppers stops",
+         open(work + "/p0.tsv").readline() == "# copper 0123456789abcdef\n" and len(LP.rows_of([work + "/p0.tsv"])) > 100 and LP.rows_of([work + "/p0.tsv"]) == LP.rows_of([work + "/p2.tsv"]) and r.returncode == 0
+         and r.stdout == "# copper 0123456789abcdef\n" + LP.boxes([work + "/p0.tsv"]) + "\n" and r2.returncode == 1 and r2.stderr.startswith("FAIL legprobe: the files were measured on more than one copper"), (r.stdout[:80], r2.stderr[-200:]))
+    os.makedirs(work + "/vbcopy"); shutil.copy(os.path.join(HERE, "viabar.py"), work + "/vbcopy/viabar.py"); open(work + "/vbcopy/viabar.txt", "w").write("# copper 1111111111111111\n1,1,2,2\n")
+    vb_write = lambda *fs: subprocess.run([sys.executable, "-B", work + "/vbcopy/viabar.py", "write", work + "/base0"] + list(fs), capture_output=True, text=True)
+    open(work + "/ok.box", "w").write(r.stdout); open(work + "/other.box", "w").write("# copper fedcba9876543210\n3,3,4,4\n"); open(work + "/bare.box", "w").write("5,5,6,6\n")
+    r_other = vb_write(work + "/ok.box", work + "/other.box"); r_bare = vb_write(work + "/bare.box"); kept = open(work + "/vbcopy/viabar.txt").read(); r_ok = vb_write(work + "/ok.box", work + "/ok.box")
+    case("viabar: `write` names the list for the base's copper only when every boxes file was measured on it: boxes of other copper and boxes that name none are refused and the list stays as it was",
+         r_other.returncode == 1 and r_other.stderr.startswith("FAIL viabar: the boxes of %s/other.box were measured on copper fedcba9876543210 and the base is copper 0123456789abcdef" % work)
+         and r_bare.returncode == 1 and "were measured on no copper they name" in r_bare.stderr and kept == "# copper 1111111111111111\n1,1,2,2\n" and r_ok.returncode == 0
+         and open(work + "/vbcopy/viabar.txt").read() == "# copper 0123456789abcdef\n" + ";".join([LP.boxes([work + "/p0.tsv"])] * 2) + "\n", (r_other.stderr[-200:], r_bare.stderr[-200:], r_ok.stderr[-200:]))
+
     # the planner's python: one rule (env.sh), and one line when it is not there. The default named a venv that a disk cleanup had removed (review N, N4)
     nopy = dict(os.environ, PLANNER_WORK=work + "/nopy", HUBCORE_PLANNER_PY=work + "/no/python3")
     r = subprocess.run(["sh", os.path.join(HERE, "plan.sh"), "t", "frozen"], capture_output=True, text=True, env=nopy)

@@ -1371,6 +1371,9 @@ def main():
     legs = lambda text: [t for t in text.splitlines() if t.startswith(("L5 leg", "FAIL L5 leg"))]
     now = os.path.join(work, "planes_now.json")
     rc, out, err = run([py, os.path.join(sound, "planner", "dump.py"), rb, now])
+    rc, out, err = run([py, os.path.join(sound, "board_hash.py"), rb])
+    with open(os.path.join(work, "copper.txt"), "w") as fh:      # the dump's copper, as mkbase.sh writes it beside a base: legprobe.py holds viabar.txt against it
+        fh.write(out.split()[0] + "\n")
     rc_real, real, err = run([py, os.path.join(sound, "l5_leg_check.py"), rb, "--list"])
     rc, out, err = planes(sound, now, now)
     case("virtual planes: the bare board passes, and its L5 leg lines are the leg gate's own on the board",
@@ -1401,11 +1404,16 @@ def main():
     n_out = re.search(r"^legprobe outside: (\d+) points 0.2 mm outside the (\d+) leg boxes \(\d+ reach a fed pour\), 0 take a leg under", out, re.M)
     case("leg boxes: one more via 0.2 mm outside the boxes of viabar.txt (every 5th of the points off their sides and corners) leaves every leg its 2.8 mm",
          rc == 0 and n_out is not None and int(n_out.group(1)) >= 40, (out + err)[-300:])
-    text = open(viabar.FILE).read().strip().split(";")
-    small = ";".join(text[:viabar.PLAN_PA] + ["%g,%g,%g,%g" % (q[0] + 0.3, q[1] + 0.3, q[2] - 0.3, q[3] - 0.3) for q in viabar.boxes()[viabar.PLAN_PA:] if q[2] - q[0] >= 1.0 and q[3] - q[1] >= 1.0])
+    text = "".join(t for t in open(viabar.FILE) if not t.startswith("#")).strip().split(";")
+    small = "# copper %s\n" % viabar.copper() + ";".join(text[:viabar.PLAN_PA] + ["%g,%g,%g,%g" % (q[0] + 0.3, q[1] + 0.3, q[2] - 0.3, q[3] - 0.3) for q in viabar.boxes()[viabar.PLAN_PA:] if q[2] - q[0] >= 1.0 and q[3] - q[1] >= 1.0])
     d = tools(work, "planes_smallbox", files=[("planner/viabar.txt", small)])
     rc, out, err = run([ppy, "-B", os.path.join(d, lp), "outside", now, "0.2", "5"])
     case("leg boxes: with each box 0.3 mm smaller the same check finds vias that take a leg under the limit", rc == 1 and "FAIL legprobe outside: a via at" in out, (out + err)[-300:])
+    # review P, P6: the check read whatever list stood in the file. With a list named for other copper it must stop, not measure
+    d = tools(work, "planes_stalelist", files=[("planner/viabar.txt", "# copper 0123456789abcdef\n" + small.split("\n", 1)[1])])
+    rc, out, err = run([ppy, "-B", os.path.join(d, lp), "outside", now, "0.2", "5"])
+    case("leg boxes: with a list measured on other copper the same check stops with one FAIL line and measures nothing",
+         rc == 1 and "FAIL viabar: the leg boxes of viabar.txt were measured on copper 0123456789abcdef and the base is copper " in err and "legprobe outside:" not in out, (out + err)[-300:])
     # the three plane gates themselves on boards KiCad's filler filled (review L, L4): the cases above reach their FAIL paths through planes.py only
     def plane_gates(tdir, board):
         """(rc, lines) of the leg gate, the slot gate and the whole-pour count as route.sh runs them, with the lists on."""

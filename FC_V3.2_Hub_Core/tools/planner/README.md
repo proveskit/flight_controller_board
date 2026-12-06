@@ -262,8 +262,15 @@ limit per leg: U45 3380, U49 1898, U48 1114, U10 2495, U12 2153, U37 1658, RF_VC
 **The list names its copper (run s8a; review N, N3).** The first line of `viabar.txt` is `# copper <hash>`, the hash `tools/board_hash.py`
 gives the board the boxes were measured on. `mkbase.sh` writes the hash of the board it dumps to `base0/copper.txt` and prints whether the
 list is that copper's. `f9joint.py`, `gndv.py` and `gndfinger.py` stop with one line, `FAIL viabar: ...`, when it is not (`viabar.hold()`;
-`plan.sh` prints the line). After a build that changes copper: `mkbase.sh`, both passes, `viabar.py write`. The boxes still answer
+`plan.sh` prints the line). The boxes still answer
 "one more via" only: review N found 39 of 400 pairs of open nodes that fail a leg together, and the leg gate in the loop judges those.
+
+**The order after a build that changes copper (run s8b; review P, P6).** `mkbase.sh`; pass 1 (`probe`, `boxes`); `viabar.py write` of pass
+1's boxes; pass 2 (`fill`, `boxes`); `viabar.py write` of both: the block above, line by line. Run s8a's text put both passes before the
+one `write`. Pass 2 reads the nodes the list leaves open, so it then read the OLD list, and `write` named the result for the new copper.
+That order now stops: `fill`, `outside` and `nodes` hold the list against the base's copper (`FAIL viabar: ...`) before they read a
+node, `probe` and `fill` write `# copper <hash>` as the first line of their files, `boxes` carries it into its output and refuses files
+of two coppers, and `viabar.py write` writes nothing when a boxes file names other copper than the base, or none.
 
 **Tests of the measure (run s8a; review N, N1).** Until then the case of `planner_test.py` that named the row-wise grid never ran it:
 its pour had 44 edges, and `fast_grid` rasters rows by itself only when a quarter of the edges or fewer change. The cases now use a pour of

@@ -28,6 +28,10 @@ The measure is judge() itself but for two functions it calls. The cut's value is
 grid, feeds and cells; the gate's solver in python takes 2.5 s a leg), and not at all where the via takes no cell the base's flow runs through.
 The grid is the gate's own on the base, and with a via only the rows that a changed ring spans are rastered again, by the gate's own lines.
 `check` and a case of planner_test.py hold both against the gate's functions.
+Every measure is of one copper (review P, P6). `probe` and `fill` write "# copper <hash>" as the first line of their file, the hash mkbase.sh put
+beside the dump (base0/copper.txt); `boxes` prints it before its boxes and stops when its files name two coppers; `viabar.py write` takes only
+boxes of the base's copper. `fill`, `outside` and `nodes` read viabar.txt as the list of shut nodes: each stops with the FAIL line of
+viabar.hold() when the list is of other copper than the base, so pass 2 cannot run against the old list and be named for the new copper.
 Planner's python (numpy, shapely); cc for gridflow.c."""
 import sys, os, json, re, math, ctypes, subprocess, tempfile, atexit, shutil
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -135,13 +139,35 @@ def measure(now, gate=False, feed=None):
     return f
 
 
+def copper_of(now):
+    """The copper hash of the base a dump lies in (mkbase.sh writes copper.txt beside now.json); None for a board given as a dict, not a file."""
+    if not isinstance(now, str): return None
+    f = os.path.join(os.path.dirname(os.path.abspath(now)), "copper.txt")
+    if not os.path.exists(f): sys.exit("FAIL legprobe: no copper.txt beside %s (the copper its measure is of): run mkbase.sh again" % now)
+    return open(f).read().strip()
+
+
+def hold(now):
+    """Stop when viabar.txt, about to be read as the list of shut nodes, was measured on other copper than the base of the dump (a file)."""
+    import viabar
+    if isinstance(now, str): viabar.hold(os.path.dirname(os.path.abspath(now)))
+
+
+def files_copper(files):
+    """The copper the probe files name in their first lines: one hash, None when none names one; stops when they name two."""
+    import viabar
+    got = {viabar.copper(open(fn).readline()) for fn in files}
+    if len(got) > 1: sys.exit("FAIL legprobe: the files were measured on more than one copper (%s): %s" % (", ".join(sorted(str(c) for c in got)), " ".join(files)))
+    return got.pop() if got else None
+
+
 def rows_of(files):
     """{(x, y): [(least cut, fails, pour, {load: cut})]} of probe files."""
     out = {}
     for fn in files:
         for t in open(fn):
             c = t.split()
-            if c: out.setdefault((float(c[0]), float(c[1])), []).append((float(c[2]), int(c[3]), c[4], {k: float(q) for k, q in (e.split("=") for e in c[5].split(","))} if len(c) > 5 else {}))
+            if c and not t.startswith("#"): out.setdefault((float(c[0]), float(c[1])), []).append((float(c[2]), int(c[3]), c[4], {k: float(q) for k, q in (e.split("=") for e in c[5].split(","))} if len(c) > 5 else {}))
     return out
 
 
@@ -150,13 +176,14 @@ REACH = 0.6 / 2 + 0.3      # an antipad's reach from its via, rounded up
 
 
 def probe(now, out, st, k=0, n=1, feed=None):
-    now = json.load(open(now)) if isinstance(now, str) else now; f = measure(now, feed=feed)
+    cu = copper_of(now); now = json.load(open(now)) if isinstance(now, str) else now; f = measure(now, feed=feed)
     for net, cut, bad, cuts in f.base: print("base: %s %.1f mm, %d FAIL (%s)" % (net, cut, bad, ", ".join("%s %.1f" % c for c in cuts.items())), flush=True)
     N = lambda v: int(round(v / st)); pts = set()
     for x0, y0, x1, y1 in f.bounds.values():
         pts |= {(i, j) for i in range(N(x0 - REACH), N(x1 + REACH) + 1) for j in range(N(y0 - REACH), N(y1 + REACH) + 1)}
     todo = [q for q in sorted(pts, key=lambda q: (q[1], q[0])) if q[1] % n == k]; print("%d points" % len(todo), flush=True)
     with open(out, "w") as fo:
+        if cu: fo.write("# copper %s\n" % cu)
         for c, (i, j) in enumerate(todo):
             x, y = round(i * st, 4), round(j * st, 4); fo.write(ROW(x, y, f(x, y)))
             if c % 500 == 499: fo.flush(); print("%d of %d" % (c + 1, len(todo)), flush=True)
@@ -166,6 +193,8 @@ def probe(now, out, st, k=0, n=1, feed=None):
 def fill(now, out, k=0, n=1, feed=None, bars=None):
     """bars: the boxes that shut nodes (viabar.txt's when None). Returns (nodes read, of them in blocks that passed, read one by one, failing)."""
     import numpy as np, viabar
+    cu = copper_of(now)
+    if bars is None: hold(now)
     now = json.load(open(now)) if isinstance(now, str) else now; f = measure(now, feed=feed); N = lambda v: int(round(v / NODE))
     lo = min(N(b[0] - REACH) for b in f.bounds.values()) // 2 * 2, min(N(b[1] - REACH) for b in f.bounds.values()) // 2 * 2
     hi = max(N(b[2] + REACH) for b in f.bounds.values()), max(N(b[3] + REACH) for b in f.bounds.values())
@@ -174,6 +203,7 @@ def fill(now, out, k=0, n=1, feed=None, bars=None):
         shut[max(0, math.ceil(y0 / NODE - 1e-6) - lo[1]):max(0, math.floor(y1 / NODE + 1e-6) - lo[1] + 1), max(0, math.ceil(x0 / NODE - 1e-6) - lo[0]):max(0, math.floor(x1 / NODE + 1e-6) - lo[0] + 1)] = True
     seen = block = single = bad = 0
     with open(out, "w") as fo:
+        if cu: fo.write("# copper %s\n" % cu)
         for J in range(lo[1], hi[1] + 1, 2):
             if (J // 2) % n != k: continue
             for I in range(lo[0], hi[0] + 1, 2):
@@ -240,13 +270,13 @@ def held(now, pts, name, what):
 
 
 def outside(now, gap, every=1):
-    pts, nleg = outside_points(gap); pts = pts[::every]; return held(now, pts, "outside", "points %g mm outside the %d leg boxes" % (gap, nleg))
+    hold(now); pts, nleg = outside_points(gap); pts = pts[::every]; return held(now, pts, "outside", "points %g mm outside the %d leg boxes" % (gap, nleg))
 
 
 def nodes(now, reach, n, seed=1):
     """n of the planner's 0.05 mm nodes that lie within <reach> mm of a leg box of viabar.txt and in no box, drawn with a fixed seed."""
     import random, viabar
-    bx = viabar.boxes(); leg = bx[viabar.PLAN_PA:]; rnd = random.Random(seed); pts = set(); N = lambda v: int(round(v / NODE))
+    hold(now); bx = viabar.boxes(); leg = bx[viabar.PLAN_PA:]; rnd = random.Random(seed); pts = set(); N = lambda v: int(round(v / NODE))
     while len(pts) < n:
         x0, y0, x1, y1 = rnd.choice(leg); q = (round(rnd.randint(N(x0 - reach), N(x1 + reach)) * NODE, 4), round(rnd.randint(N(y0 - reach), N(y1 + reach)) * NODE, 4))
         if not inbox(q[0], q[1], bx): pts.add(q)
@@ -272,5 +302,5 @@ if __name__ == "__main__":
     elif sys.argv[1] == "nodes": sys.exit(1 if nodes(a[0], float(a[1]), int(a[2])) else 0)
     elif sys.argv[1] == "check": sys.exit(1 if check(a[0], int(a[1]), a[2:]) else 0)
     else:
-        fs = [x for x in a if os.path.exists(x)]; ms = [float(x) for x in a if not os.path.exists(x)]
-        print(boxes(fs, *ms[:2]))
+        fs = [x for x in a if os.path.exists(x)]; ms = [float(x) for x in a if not os.path.exists(x)]; cu = files_copper(fs)
+        print(("# copper %s\n" % cu if cu else "") + boxes(fs, *ms[:2]))
