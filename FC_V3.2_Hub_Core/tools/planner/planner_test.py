@@ -482,6 +482,20 @@ try:
     case("planner python: gates_test.py stops with one FAIL line before its first case",
          r.returncode == 1 and r.stdout.strip() == "FAIL gates_test: no python at %s/no/python3 (set HUBCORE_PLANNER_PY to one with numpy, scipy and shapely); no case ran" % work, (r.stdout + r.stderr)[-300:])
 
+    # review P, P7: a python that is there and holds no numpy passed the check: plan.sh then exited 1 with nothing printed, mkbase.sh after its dumps
+    os.makedirs(work + "/bare"); open(work + "/bare/python3", "w").write("#!/bin/sh\nexit 1\n"); os.chmod(work + "/bare/python3", 0o755)      # imports nothing
+    barepy = dict(os.environ, PLANNER_WORK=work + "/nopy2", HUBCORE_PLANNER_PY=work + "/bare/python3")
+    r = subprocess.run(["sh", os.path.join(HERE, "plan.sh"), "t", "frozen"], capture_output=True, text=True, env=barepy)
+    case("planner python: a planner script stops with one FAIL line when its python cannot import numpy, scipy and shapely, before it makes its work folder",
+         r.returncode == 1 and r.stdout.strip() == "FAIL planner python: %s/bare/python3 cannot import numpy, scipy and shapely (set HUBCORE_PLANNER_PY to a python that holds all three)" % work
+         and not os.path.exists(work + "/nopy2"), (r.stdout + r.stderr)[-300:])
+    r = subprocess.run([sys.executable, "-B", os.path.join(os.path.dirname(HERE), "gates_test.py"), "none.kicad_pcb", "none.kicad_pcb"], capture_output=True, text=True, env=barepy)
+    case("planner python: gates_test.py stops with one FAIL line before its first case when that python cannot import them",
+         r.returncode == 1 and r.stdout.strip() == "FAIL gates_test: %s/bare/python3 cannot import numpy, scipy and shapely (set HUBCORE_PLANNER_PY to a python that holds all three); no case ran" % work, (r.stdout + r.stderr)[-300:])
+    r = subprocess.run(["sh", os.path.join(HERE, "plan.sh"), "t", "frozen"], capture_output=True, text=True, env=dict(os.environ, PLANNER_WORK=work + "/nopy3", HUBCORE_PLANNER_PY=sys.executable, HUBCORE_SHAPELY_PY=work + "/bare/python3"))
+    case("planner python: the gates' python (HUBCORE_SHAPELY_PY) is held to shapely the same way",
+         r.returncode == 1 and r.stdout.strip() == "FAIL planner python: %s/bare/python3 cannot import shapely (HUBCORE_SHAPELY_PY: the python of the gates)" % work and not os.path.exists(work + "/nopy3"), (r.stdout + r.stderr)[-300:])
+
     def search(start, goals, blocked=(), app=()):
         """Runs of the way found on layer 0: [(direction, cells)], None when there is none. start (i, j, d); goals {(i, j): bits}."""
         bl = np.zeros((3, NY, NX), np.uint8); bl[1:] = 1; goal = np.zeros((3, NY, NX), np.uint16); ap = np.zeros((3, NY, NX), np.uint8)

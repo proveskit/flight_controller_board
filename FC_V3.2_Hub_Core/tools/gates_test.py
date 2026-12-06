@@ -766,6 +766,9 @@ def main():
     if not os.path.exists(planner_python()):      # before the first case: the planner's cases are the last ones
         print("FAIL gates_test: no python at %s (set HUBCORE_PLANNER_PY to one with numpy, scipy and shapely); no case ran" % planner_python())
         return 1
+    if subprocess.run([planner_python(), "-c", "import numpy, scipy, shapely"], capture_output=True).returncode:      # review P, P7: found out 25 minutes in
+        print("FAIL gates_test: %s cannot import numpy, scipy and shapely (set HUBCORE_PLANNER_PY to a python that holds all three); no case ran" % planner_python())
+        return 1
     pre, routed = sys.argv[1], sys.argv[2]
     work = tempfile.mkdtemp(prefix="gates_test_")
     py = sys.executable
