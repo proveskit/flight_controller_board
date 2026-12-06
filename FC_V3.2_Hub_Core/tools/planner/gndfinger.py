@@ -139,6 +139,7 @@ def main():
     import viabar, cal
     HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE)); import buses
     WORK = os.environ["PLANNER_WORK"]; tag, out = sys.argv[1], sys.argv[2]
+    viabar.hold(WORK + "/base0")      # before anything is read: the sites keep out of leg boxes measured on this copper, or none is found
     rep = json.load(open("%s/runs/%s.rep.json" % (WORK, tag))); d = json.load(open("%s/vb/%s/vb.json" % (WORK, tag)))
     assert "GND" not in rep["plan"] or rep["plan"]["GND"]["blob"], "the plan %s holds ground copper already" % tag
     S = np.load(WORK + "/basef/gate.npz"); V = (S["RV"] & ANYNET) != 0; V |= S["mcuV"]
@@ -146,7 +147,6 @@ def main():
     def shut(x, y):
         j, i = int(round((y - Y0) / P)), int(round((x - X0) / P))
         return not (0 <= j < NY and 0 <= i < NX) or bool(V[j, i])
-    viabar.hold(WORK + "/base0")
     w = World(d, shut, cal.C["gndweb"], viabar.boxes(), buses.CARD_EDGE, buses.VIA_CLEAR, cal.C["edge_trk"])
     fingers = alone(d, buses.CARD_EDGE); tracks = []; vias = []
     for f in fingers:

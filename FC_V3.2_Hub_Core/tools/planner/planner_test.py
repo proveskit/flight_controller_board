@@ -1,7 +1,7 @@
 """planner_test.py: the planner's checks and its search on small made-up boards (no KiCad, no base). Python with numpy and shapely (HUBCORE_PLANNER_PY);
 gates_test.py runs it as one of its cases. Each case names the defect it must catch (run s7j, builds b2 and b3; the four re-plans that walled R161.1).
 Exit 1 when a case fails."""
-import sys, os, json, ctypes, subprocess, tempfile, shutil
+import sys, os, json, math, ctypes, subprocess, tempfile, shutil
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 os.environ.setdefault("PLANNER_WORK", tempfile.gettempdir())
@@ -190,6 +190,17 @@ case("plane bounds: %d new vias 1.0 mm apart on a diagonal fail as a slot by its
 sq5 = [(0.0, 0.0), (3.0, 0.0), (3.0, 4.0), (0.0, 4.0)]
 case("caliper: a 3 x 4 rectangle is 5 long (its diagonal), a point 0, and a point inside the hull changes nothing",
      abs(PL.SLOT.caliper(sq5) - 5.0) < 1e-9 and PL.SLOT.caliper([(1.0, 1.0)]) == 0.0 and abs(PL.SLOT.caliper(sq5 + [(1.5, 2.0), (1.0, 3.0)]) - 5.0) < 1e-9)
+# review P, P5: no case held the length bound (the "length" case's five vias are over the area too), nor the growth of a named item in length alone
+n_len = next(n for n in range(2, 40) if (n - 1) * 1.0 + ANTI > BD["length"]); res, said = pgate(planes(), vrow(n_len, 1.0))
+area_len = float(res["slots"][0].split("one cut of ")[1].split(" mm2")[0]) if len(res["slots"]) == 1 and "one cut of " in res["slots"][0] else 99.0
+case("plane bounds: %d new vias 1.0 mm apart in a line fail by the slot's length alone (its area is under the bound)" % n_len,
+     len(res["slots"]) == 1 and res["slots"][0].startswith("FAIL L2 slot (") and "%d vias whose antipads merge into one cut" % n_len in res["slots"][0] and area_len < BD["area"], said)
+oblong = lambda w, h: ([(10.0, 10.0), (10.0 + w, 10.0), (10.0 + w, 10.0 + h), (10.0, 10.0 + h)], [(10.3, 10.3, "A", "via", 0.3), (10.0 + w - 0.3, 10.0 + h - 0.3, "B", "via", 0.3)])
+big = (1.2, BD["length"] + 1.0); longer = (1.0, BD["length"] + 1.5)      # the second holds less area than the first and is 0.5 mm longer
+name_of = lambda w, h: ((("L2",), "slot", (10.3, 10.3), round(w * h + 0.005, 2), round(math.hypot(w, h) + 0.005, 2), "a test's standing slot"),)
+r_same = PL.SLOT.bounds("L2", [oblong(*big)], named=name_of(*big)); r_long = PL.SLOT.bounds("L2", [oblong(*longer)], named=name_of(*big))
+case("plane bounds: a named slot that grows in length alone (its area no larger than named) fails over its named measure",
+     r_same["fails"] == [] and r_same["stale"] == [] and longer[0] * longer[1] < big[0] * big[1] and len(r_long["fails"]) == 1 and "over its named measure" in r_long["fails"][0], (r_same["fails"], r_long["fails"]))
 PL.SLOT.NAMED = real_named
 r_real = [PL.SLOT.bounds(pl_, []) for pl_ in PL.SLOT.ADJ]
 case("plane bounds: on a plane without its voids every entry of NAMED is not needed (%d entries, each plane it names)" % len(real_named),
@@ -255,7 +266,6 @@ def gfturns(line):
     return out
 
 
-import math
 got, w = gfpick(gfboard())
 case("ground finger: on a clear board the via stands straight in from the finger, its land 0.21 mm off the finger's end, one piece of line",
      got is not None and got["via"] == [11.95, 10.0] and got["line"] == [[10.0, 10.0], [11.95, 10.0]], got)
@@ -420,6 +430,18 @@ try:
     case("viabar: the list names its copper in its first line (16 hex digits), a list without the line is stale on any base, and the line holds no box",
          VB.copper() is not None and len(VB.copper()) == 16 and int(VB.copper(), 16) >= 0 and VB.stale(work + "/base0", "1,1,2,2") is not None and "names no copper" in VB.stale(work + "/base0", "1,1,2,2")
          and VB.stale(work + "/base0", "# copper 0123456789abcdef\n1,1,2,2") is None and VB.boxes("# copper 0123456789abcdef\n1,1,2,2;3,3,4,4\n") == [(1.0, 1.0, 2.0, 2.0), (3.0, 3.0, 4.0, 4.0)])
+
+    # review P, P5: gndv.py and gndfinger.py hold the list too (their sites keep out of the leg boxes), and no case said so
+    for script, args in (("gndv.py", ["t"]), ("gndfinger.py", ["t", "u"])):
+        open(work + "/base0/copper.txt", "w").write("0123456789abcdef\n")
+        r = subprocess.run([sys.executable, "-B", os.path.join(HERE, script)] + args, capture_output=True, text=True, env=stale_env)
+        open(work + "/base0/copper.txt", "w").write(VB.copper() + "\n")
+        r2 = subprocess.run([sys.executable, "-B", os.path.join(HERE, script)] + args, capture_output=True, text=True, env=stale_env)
+        case("viabar: %s stops with the one FAIL line when the base is other copper than the list's, before it reads the plan; on the list's own copper it goes on to read the plan" % script,
+             r.returncode == 1 and [t for t in r.stderr.splitlines() if t.startswith("FAIL")] == ["FAIL viabar: the leg boxes of viabar.txt were measured on copper %s and the base is copper 0123456789abcdef: "
+                                                                                                 "measure them again on this board (README, 'Leg boxes') before a plan" % VB.copper()]
+             and "t.rep.json" not in r.stderr and "FAIL viabar" not in r2.stderr and "t.rep.json" in r2.stderr, (r.stderr[-300:], r2.stderr[-200:]))
+    open(work + "/base0/copper.txt", "w").write("0123456789abcdef\n")
 
     # the planner's python: one rule (env.sh), and one line when it is not there. The default named a venv that a disk cleanup had removed (review N, N4)
     nopy = dict(os.environ, PLANNER_WORK=work + "/nopy", HUBCORE_PLANNER_PY=work + "/no/python3")

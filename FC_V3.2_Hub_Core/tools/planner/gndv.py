@@ -17,6 +17,7 @@ from grid import P, X0, Y0, NX, NY
 import f9nets, viabar
 
 HERE = os.path.dirname(os.path.abspath(__file__)); WORK = os.environ["PLANNER_WORK"]; tag = sys.argv[1]
+viabar.hold(WORK + "/base0")      # before anything is read: the sites keep out of leg boxes measured on this copper, or none is found
 MIN_RUN, REACH, NEAR, VR, GAP = 20.0, 3.0, 0.9, 0.3, 0.21
 SIG = ("F.Cu", "L3_SIG", "B.Cu"); sh = lambda n: n.split("/")[-1]
 rep = json.load(open("%s/runs/%s.rep.json" % (WORK, tag))); d = json.load(open("%s/vb/%s/vb.json" % (WORK, tag)))
@@ -39,7 +40,7 @@ tree = STRtree(foreign)
 pours = unary_union([poly(z["outline"]) for z in d["zones"] if not z["keepout"] and sh(z["net"]) != "GND" and set(z["layers"]) & set(SIG)])
 l5 = unary_union([poly(z["outline"]) for z in d["zones"] if not z["keepout"] and sh(z["net"]) in ("VBUSP", "RF_VCC") and "L5_PWR" in z["layers"]])
 mcu = unary_union([poly(z["outline"]) for z in d["zones"] if z["keepout"] and z["name"] == "mcu_escape"])
-viabar.hold(WORK + "/base0"); bars = unary_union([box(*q) for q in viabar.boxes()])
+bars = unary_union([box(*q) for q in viabar.boxes()])
 keeps = []
 for k in json.load(open(WORK + "/runs/%s.rep.json" % tag)).get("held", []) + (json.load(open(os.environ["SWQ_KEEPS"])) if os.environ.get("SWQ_KEEPS") else []):
     if "box" in k: keeps.append(box(*k["box"]).buffer(VR)); continue
