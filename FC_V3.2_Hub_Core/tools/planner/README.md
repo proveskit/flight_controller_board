@@ -407,7 +407,7 @@ one of the ten boxes that went: every gated leg still reads 2.8 mm of 2.8, and t
 changed. `buses.SW_OPEN` names two pieces less one: the MCU's piece and the first are one. The other 15 links of the scope have no way
 or are taken off by the escape gate (FACE2_ENABLE, PAYLOAD_PWR_ENABLE, INH_EN3 J15.2 to Q3.4), as in the study.
 
-## Plane bounds: the size of what vias cut out of a plane (run s8a, 2026-12-06; review P's fixes, run s8b)
+## Plane bounds: the size of what vias cut out of a plane (run s8a, 2026-12-06; review P's fixes, run s8b; review Q's, run s8c)
 
 Review O, O1: at the 0.80 mm web the slot gate failed a slot only where a line of another net crossed it, and the leg gate reads VBUSP
 and RF_VCC only. A row of vias 0.80 to 1.29 mm apart could cut L2 or L4 through, or neck the +3V3 pour, wherever no line crossed.
@@ -468,8 +468,32 @@ Named (eleven entries; every via of every one stands on f80a39a and on 010dd67, 
 | L5 | row, the same diagonal without its +3V3 via, seven vias | 6.94 mm | P2: 5.65 mm by box |
 | L5 | row, eight vias in five cuts, (150.60, 170.62) to (155.47, 174.02) | 7.06 mm | P2: 6.18 mm by box |
 
-Limits. Two slots that stand one behind the other with a web of 0.30 mm or more between them are no row, however long the wall
-(review P, P4: the owner's call). A row is cuts joined through copper webs: two cuts that face each other across a void are joined
+**The crossing rule reads the same cuts (run s8c; review Q, Q1).** `judge()` failed a line of another net over or under a slot, and
+a slot was a hole of a plane that holds two or more barrels. A cut that opens to the plane's outer edge, to the gap between two pours
+or to a void over 200 mm2 is no hole. Two vias 1.25 mm apart with a line of another net between them failed in open copper and
+passed 0.70 mm from the plane's west edge, on both readings. `judge()` now takes every cut of two or more vias that no slot holds as
+a slot too (`open_cuts()`; a cut inside a slot is judged once, as that slot), by the same limits: 0.05 mm of a foreign line's centre
+line fails, 0.5 mm of an own net's line that meets no barrel warns.
+
+| Plane | Slots (holes with two or more barrels) | Cuts of two or more vias that no hole holds | Standing lines of another net over one |
+| --- | --- | --- | --- |
+| L2, L4 (each) | 53 | 0 | 0 |
+| L5 (three pours) | 79 | 23 | 1, named |
+
+The one standing line is in `NAMED_CROSS`, with its measure and reason, by the rules of `NAMED`: it fails when the net's centre line
+in that cut grows past the measure, when the entry is not needed, and when the entry gives more than the board holds (0.05 mm of slack).
+
+| Plane | Line | Measure | Why it stands |
+| --- | --- | --- | --- |
+| L5 | `F2_SCL` on B.Cu, (102.54, 145.69) to (103.60, 146.75), over the named slot at (102.40, 147.50) | 0.34 mm (entry 0.35) | the slot opens to the +3V3 pour's west edge, so no hole held it; it stood at f80a39a and 010dd67. FOR THE OWNER: keep it or lay `F2_SCL` again |
+
+Limits. A cut is read only when copper stands within 0.01 mm of the circle of land radius + 0.25 + 0.006 mm round one of its vias
+(`TOUCH`; review Q, Q5, read in the code, not measured). A via that the filler clears by more than that, for example one of a net
+class with a clearance over 0.26 mm, would have no copper there, and its cuts would be read by neither the bounds nor the crossing
+rule, with no line printed. The project has one net class at 0.2 mm and plane zones at 0.25 mm, so no such via exists today: look at
+`TOUCH` before a wider class is added.
+Two slots that stand one behind the other with a web of 0.30 mm or more between them are no row, however long the wall
+(review P, P4: the owner's call). A cut is bounded; the void it opens into is not counted with it (review Q, Q2: the owner's call). A row is cuts joined through copper webs: two cuts that face each other across a void are joined
 when the void is narrower than `neck`. The leg gate, not this rule, judges what a via does to a fed pour.
 `python3 tools/plane_slot_check.py <board> --list` (KiCad python) prints the counts, the largest and each named item.
 

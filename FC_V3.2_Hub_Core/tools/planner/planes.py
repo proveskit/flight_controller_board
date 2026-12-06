@@ -1,6 +1,7 @@
 """planes.py <virtual board dir>: the build's three plane gates on the planner's VIRTUAL board, each by the gate's own code:
   L5 legs        tools/l5_leg_check.py judge(): the minimum cut of each L5 pour between its source and its loads (limit MIN_CUT)
-  plane slots    tools/plane_slot_check.py judge() and report(): no track of another net over or under a slot of merged antipads
+  plane slots    tools/plane_slot_check.py judge() and report(): no track of another net over or under a slot of merged antipads, nor over
+                 or under a cut of two or more vias that no hole holds (review Q, Q1)
                  and bounds(): no slot or row of merged via antipads over the size bounds of its table BOUND
   L5 pours whole tools/l5_whole.py count(), the count of layer_plan.py --check: one piece holds all of a net's vias and drilled pads
 The gates read filled zones, and the virtual board has none. Its planes are the base board's own fill (dump.py "rings": the filled polygons of
@@ -147,7 +148,7 @@ class Planes:
                 for k, l in SIG.items():
                     if t["layer"] == l: tracks.setdefault(k, []).append(((t["x1"], t["y1"]), (t["x2"], t["y2"]), t["w"], t["net"]))
             if "bounds" not in M: M["bounds"] = {plane: SLOT.bounds(plane, M["slots"][plane][1]) for plane in SLOT.ADJ}
-            lines = []; SLOT.report({plane: dict(SLOT.judge(plane, M["slots"][plane][0], tracks), bounds=M["bounds"][plane]) for plane in SLOT.ADJ}, list_, say=lines.append)
+            lines = []; SLOT.report({plane: dict(SLOT.judge(plane, M["slots"][plane][0], tracks, M["slots"][plane][1]), bounds=M["bounds"][plane]) for plane in SLOT.ADJ}, list_, say=lines.append)
             for t in lines: say(t)
             res["slots"] = [t for t in lines if t.startswith("FAIL") and "is not needed" not in t]      # an entry a plan makes needless is the emitter's to take out
         return res

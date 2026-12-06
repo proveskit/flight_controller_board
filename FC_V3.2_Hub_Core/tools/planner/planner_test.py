@@ -122,7 +122,7 @@ case("planes: a line of the slot's own net from barrel to barrel passes", res["s
 # the size of what vias cut out of a plane (plane_slot_check.bounds(), the table BOUND; review O, O1). With a via allowed 0.80 mm from another
 # barrel a row of them could cut L2 or L4 through wherever no line of another net crossed: the slot gate read crossings only
 from shapely.ops import unary_union as _uu
-BD = PL.SLOT.BOUND; ANTI = 1.101; real_named = PL.SLOT.NAMED; PL.SLOT.NAMED = ()
+BD = PL.SLOT.BOUND; ANTI = 1.101; real_named = PL.SLOT.NAMED; PL.SLOT.NAMED = (); real_cross = PL.SLOT.NAMED_CROSS; PL.SLOT.NAMED_CROSS = ()
 vrow = lambda n, pitch, x0=8.0: [via("N%d" % k, x0 + k * pitch, 15.0) for k in range(n)]
 n_slot = int((BD["length"] - ANTI) / 0.9) + 2; n_row = int((BD["row"] - ANTI) / 1.35) + 3      # vias in a line that are over the length bounds (a row by a pitch at least)
 res, said = pgate(planes(), vrow(3, 0.9))
@@ -201,7 +201,48 @@ name_of = lambda w, h: ((("L2",), "slot", (10.3, 10.3), round(w * h + 0.005, 2),
 r_same = PL.SLOT.bounds("L2", [oblong(*big)], named=name_of(*big)); r_long = PL.SLOT.bounds("L2", [oblong(*longer)], named=name_of(*big))
 case("plane bounds: a named slot that grows in length alone (its area no larger than named) fails over its named measure",
      r_same["fails"] == [] and r_same["stale"] == [] and longer[0] * longer[1] < big[0] * big[1] and len(r_long["fails"]) == 1 and "over its named measure" in r_long["fails"][0], (r_same["fails"], r_long["fails"]))
-PL.SLOT.NAMED = real_named
+# review Q, Q3: no case held the closing of antipads through a web the filler prunes (cuts(): CLOSE): with it off, vias 1.2 mm apart are a row
+# of single cuts, and a row may be 6.5 mm long where a slot may be 4.0
+n_close = next(n for n in range(2, 40) if (n - 1) * 1.2 + ANTI > BD["length"]); res, said = pgate(planes(), vrow(n_close, 1.2))
+case("plane bounds: %d new vias 1.2 mm apart, their antipads 0.1 mm from each other, are one cut (the filler prunes the webs) and fail as a slot by its length; as a row of %d cuts they would pass" % (n_close, n_close),
+     (n_close - 1) * 1.2 + ANTI < BD["row"] and len(res["slots"]) == 1 and res["slots"][0].startswith("FAIL L2 slot (") and "%d vias whose antipads merge into one cut" % n_close in res["slots"][0], said)
+# review Q, Q1: the crossing rule read holes while the bounds read cuts. Two vias 1.25 mm apart with a line of another net between them failed in
+# open copper and passed where their cut opens to the plane's outer edge or to a pour's edge (no hole holds it)
+mm_in = lambda t: float(t.split("centre line ")[1].split(" mm")[0])
+pair = lambda x, y: [via("X", x, y), via("Y", x + 1.25, y)]; thru = lambda x, y, layer="F.Cu", net="Z", dx=0.625: trk(net, [(x + dx, y - 2), (x + dx, y + 2)], layer)
+res_o, said = pgate(planes(), pair(20.0, 15.0), thru(20.0, 15.0)); res_e, said_e = pgate(planes(), pair(0.70, 15.0), thru(0.70, 15.0))
+case("plane crossing: a line of a third net between two new vias 1.25 mm apart fails in open copper, once (their cut is the hole: judged as that slot alone)",
+     len(res_o["slots"]) == 1 and res_o["slots"][0].startswith("FAIL L2 slot (") and " Z " in res_o["slots"][0] and res_o["slots"][0].endswith("in the slot"), said)
+case("plane crossing: the same pair and line with the first via 0.70 mm from the plane's outer edge fail the same way, by the same length of line (their cut opens to the edge: no hole holds it)",
+     len(res_e["slots"]) == 1 and res_e["slots"][0].startswith("FAIL L2 slot (") and " Z " in res_e["slots"][0] and "a cut of merged antipads that no hole holds" in res_e["slots"][0]
+     and len(res_o["slots"]) == 1 and abs(mm_in(res_e["slots"][0]) - mm_in(res_o["slots"][0])) < 0.021, (res_e["slots"], res_o["slots"], said_e[-6:]))
+res, said = pgate(planes(), pair(20.0, 3.5), thru(20.0, 3.5, "B.Cu"))      # the L5 pour's leg begins at y 2.8
+case("plane crossing: the same at the edge of an L5 pour, the line on B.Cu, fails on L5", any(t.startswith("FAIL L5 slot (") and " Z " in t and "no hole holds" in t for t in res["slots"]), said)
+res, said = pgate(planes(), [via("X", 0.70, 15.0), via("Y", 2.20, 15.0)], thru(0.70, 15.0, dx=0.75))
+case("plane crossing: with the two vias 1.5 mm apart at that edge the web stands (two cuts of one via) and the line passes", res["slots"] == [], said)
+res, said = pgate(planes(), pair(0.70, 15.0), trk("X", [(0.70, 15.0), (1.95, 15.0)]))
+case("plane crossing: a line of the cut's own net from barrel to barrel at that edge passes", res["slots"] == [] and not any(t.startswith("WARN") for t in said), said)
+mm_e = mm_in(res_e["slots"][0]) if len(res_e["slots"]) == 1 else 9.0
+cross = lambda mm, at=(0.70, 15.0), layer="F.Cu": (("L2", layer, "Z", at, round(mm + 0.005, 2), "a test's standing line"),)
+PL.SLOT.NAMED_CROSS = cross(mm_e); res, said = pgate(planes(), pair(0.70, 15.0), thru(0.70, 15.0))
+case("plane crossing: a standing line over a cut that no hole holds, named with its measure, passes and is counted", res["slots"] == [] and any("; 1 standing crossings named" in t for t in said) and "plane slot check: 0 failures" in said[-1], said)
+res, said = pgate(planes(), pair(0.70, 15.0), thru(0.70, 15.0) + thru(0.70, 15.0, dx=0.60))
+case("plane crossing: a second line of the named net over that cut fails both lines over the named measure", len(res["slots"]) == 2 and all("over its named measure" in t and " Z " in t for t in res["slots"]), said)
+res, said = pgate(planes(), pair(0.70, 15.0), thru(0.70, 15.0, net="W"))
+case("plane crossing: a line of another net than the named one over that cut fails, and the entry is then not needed", len(res["slots"]) == 1 and " W " in res["slots"][0] and sum("is not needed" in t for t in said) == 1, said)
+PL.SLOT.NAMED_CROSS = cross(mm_e, layer="L3"); res, said = pgate(planes(), pair(0.70, 15.0), thru(0.70, 15.0))
+case("plane crossing: an entry for another layer names nothing", len(res["slots"]) == 1 and " Z " in res["slots"][0], said)
+PL.SLOT.NAMED_CROSS = cross(mm_e + 0.5); res, said = pgate(planes(), pair(0.70, 15.0), thru(0.70, 15.0))
+case("plane crossing: an entry that gives 0.5 mm more than the board holds fails", len(res["slots"]) == 1 and "NAMED_CROSS entry" in res["slots"][0] and "more than the board holds" in res["slots"][0], said)
+PL.SLOT.NAMED_CROSS = cross(mm_e); res, said = pgate(planes(), pair(0.70, 15.0), [])
+case("plane crossing: an entry with no line over its cut is not needed: printed as a failure of the gate, not a reason to take a link off",
+     res["slots"] == [] and sum("is not needed" in t and t.startswith("FAIL plane slot crossing") for t in said) == 1 and "plane slot check: 1 failures" in said[-1], said)
+PL.SLOT.NAMED_CROSS = cross(mm_in(res_o["slots"][0]) if len(res_o["slots"]) == 1 else 9.0, at=(20.0, 15.0)); res, said = pgate(planes(), pair(20.0, 15.0), thru(20.0, 15.0))
+case("plane crossing: an entry names a line over a cut that no hole holds alone: over a hole the line fails with the entry too", len(res["slots"]) == 1 and res["slots"][0].endswith("in the slot"), said)
+PL.SLOT.NAMED = real_named; PL.SLOT.NAMED_CROSS = real_cross
+r_cross = [PL.SLOT.judge(pl_, [], {}) for pl_ in PL.SLOT.ADJ]
+case("plane crossing: on a plane without its voids every entry of NAMED_CROSS is not needed (%d entries), and each names a plane, a layer next to it, a net, a via, a measure and a reason" % len(real_cross),
+     sum(len(r["stale"]) for r in r_cross) == len(real_cross) and all(len(e) == 6 and e[1] in PL.SLOT.ADJ[e[0]] and e[4] >= PL.SLOT.MIN_IN and len(e[5]) > 20 for e in real_cross), r_cross)
 r_real = [PL.SLOT.bounds(pl_, []) for pl_ in PL.SLOT.ADJ]
 case("plane bounds: on a plane without its voids every entry of NAMED is not needed (%d entries, each plane it names)" % len(real_named),
      sum(len(r["stale"]) for r in r_real) == sum(len(e[0]) for e in real_named) and all(len(e) == 6 and e[1] in ("slot", "row") and len(e[5]) > 20 for e in real_named), r_real)

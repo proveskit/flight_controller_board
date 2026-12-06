@@ -30,6 +30,12 @@ degrees run 8.7 mm under a bound of 6.5). A slot or row that stood over a bound 
 NAMED with its measure: it fails when it grows past that, when the entry is not needed, and when the entry gives more
 than the board holds.
 
+The crossing rule reads the same cuts (review Q, Q1). A cut of two or more vias that opens to the plane's outer edge,
+to the gap between two pours or to a void over SLOT_MAX is no hole, and no slot held it: a line of another net between
+two vias 1.25 mm apart failed in open copper and passed at the plane's edge. judge() takes such a cut as a slot too
+(open_cuts(): its outline is the void); a cut that a slot holds is judged once, as that slot. A line of another net
+that stood over such a cut when the rule was made is named in NAMED_CROSS with its measure, as in NAMED.
+
 judge(), bounds() and report() read slots, cuts, barrels and tracks in mm and no KiCad object: the planner runs them
 on its virtual board (planner/planes.py). A slot is (inside, box, area, barrels): inside(x, y) says whether a point
 lies in the void. A cut is (ring, vias): its outline and the vias in it.
@@ -98,11 +104,22 @@ NAMED = (
     (("L5",), "row", (152.75, 173.24), 7.53, 7.06, "eight vias in five cuts in the +3V3 pour, (150.60, 170.62) to (155.47, 174.02): four ground vias, two of PACK_RAW, "
                                                    "SPI0_SCK and BATT_SCL; 6.18 mm by its box (review P, P2)"),
 )
+# (plane, signal layer, net, a via in the cut (x, y), mm of centre line in the cut, reason): standing lines of another net over or under a cut that
+# no hole holds, each with its measure (KiCad's fill of the board of copper hash 8945b19243553f02). The crossing rule read holes alone until run
+# s8c (review Q, Q1), so nothing judged them. An entry holds the net's whole centre line in that cut on that layer: it fails when that grows past
+# the measure, when the entry is not needed, and when the entry gives more than the board holds.
+NAMED_CROSS = (
+    ("L5", "B.Cu", "F2_SCL", (102.40, 147.50), 0.35, "F2_SCL's 0.2 mm line on B.Cu, (102.54, 145.69) to (103.60, 146.75), runs 0.34 mm over the named slot of two VSOLAR vias, two "
+                                                    "ground vias and F2_PWR's via at the west edge of the +3V3 pour, by the FACE2 connector; the slot opens to the pour's edge, "
+                                                    "so the crossing rule, which read holes, did not judge it; it stood at f80a39a and at 010dd67 (review Q, section 2); its "
+                                                    "return goes 4.9 mm round the slot at most (review Q, section 3). FOR THE OWNER: keep it or lay F2_SCL again"),
+)
 ANTIPAD = 0.25          # clearance of the plane zones (layer_plan.py): the filler leaves a via of another net a hole of its land radius + this
 GROW = 0.006            # KiCad draws that hole as a polygon outside the circle, 0.005 mm at most, and adds 0.0005 mm to a clearance
 CLOSE = 0.105           # two antipads merge when the web between them is under the zones' least width (0.2 mm): half of it, and 0.005 mm
 TOUCH = 0.01            # a via has copper at its antipad when copper stands this near the circle
 NAMED_SLACK = 0.05      # an entry may give this much more than the board holds (the planner's planes read an area within 0.01 mm2 of KiCad's)
+CROSS_SLACK = 0.05      # the same for an entry of NAMED_CROSS, in mm (a centre line is sampled every STEP mm)
 _WEB = {}               # (ring, ring) -> their distance: the planner's loop asks for the same pairs at every link
 
 
@@ -187,28 +204,69 @@ def seg_dist(a, e, q):
     return math.hypot(q[0] - a[0] - u * (e[0] - a[0]), q[1] - a[1] - u * (e[1] - a[1]))
 
 
-def judge(plane, ss, tracks):
-    """One plane's slots ss against the tracks next to it. tracks: {layer name: [(start, end, width, net)]}."""
-    fails, warns, grazes = [], [], []
+def in_ring(ring):
+    """inside(x, y) of a cut's outline."""
+    edges = [(a, e) for a, e in zip(ring, ring[1:] + ring[:1]) if a[1] != e[1]]
+
+    def inside(x, y):
+        return sum(1 for a, e in edges if (a[1] <= y < e[1] or e[1] <= y < a[1]) and a[0] + (y - a[1]) * (e[0] - a[0]) / (e[1] - a[1]) > x) % 2 == 1
+    return inside
+
+
+def open_cuts(ss, cuts):
+    """The cuts of two or more vias that none of the slots ss holds (they open to the plane's edge, a gap between pours or a void over SLOT_MAX),
+    as slots for judge(). A cut whose vias all stand in one slot is that slot's void or a part of it."""
+    held = [{q[:2] for q in s[3]} for s in ss]
+    return [(in_ring(ring), _box(ring), _area(ring), vias) for ring, vias in cuts if len(vias) >= 2 and not any(all(q[:2] in h for q in vias) for h in held)]
+
+
+def judge(plane, ss, tracks, cuts=(), named=None):
+    """One plane's slots ss, and its cuts that no slot holds, against the tracks next to it. tracks: {layer name: [(start, end, width, net)]}.
+    named: the entries of NAMED_CROSS (the table's when None). Returns dict(slots, rows, fails, warns, grazes, open, named, stale): open is the
+    cuts judged as slots, named the standing crossings an entry holds [(entry, mm)], stale the FAIL lines of entries that are not needed."""
+    fails, warns, grazes, kept, stale = [], [], [], [], []
+    named = [e for e in (NAMED_CROSS if named is None else named) if e[0] == plane]
     rows = [s for s in ss if all(q[3] == "via" for q in s[3]) and {short(q[2]) for q in s[3]} & STAGE]
-    for void, box, area, inb in ss:
+    extra = open_cuts(ss, cuts)
+    over = {}       # named entry -> [mm of its net's centre line in its cut, the lines' texts]
+    for k, (void, box, area, inb) in enumerate(list(ss) + extra):
         nets = {q[2] for q in inb}
+        is_cut = k >= len(ss)
         where = f"{plane} slot ({box[0]:.2f}..{box[2]:.2f}, {box[1]:.2f}..{box[3]:.2f}) [{','.join(sorted(short(n) for n in nets))}]"
+        what = "the slot (a cut of merged antipads that no hole holds)" if is_cut else "the slot"
         for al in ADJ[plane]:
             for a, e, w, net in tracks.get(al, ()):
                 r = w / 2
                 if max(a[0], e[0]) + r < box[0] or min(a[0], e[0]) - r > box[2] or max(a[1], e[1]) + r < box[1] or min(a[1], e[1]) - r > box[3]:
                     continue
                 cl = inside_len(void, a, e)
-                text = f"{where}: {al} {short(net)} {w:.2f} mm track ({a[0]:.2f},{a[1]:.2f})-({e[0]:.2f},{e[1]:.2f}), centre line {cl:.2f} mm in the slot"
+                text = f"{where}: {al} {short(net)} {w:.2f} mm track ({a[0]:.2f},{a[1]:.2f})-({e[0]:.2f},{e[1]:.2f}), centre line {cl:.2f} mm in {what}"
                 if net not in nets:
                     if cl >= MIN_IN:
-                        fails.append(text)
+                        ent = next((n for n in named if is_cut and n[1] == al and n[2] == short(net) and any(math.hypot(q[0] - n[3][0], q[1] - n[3][1]) < 0.01 for q in inb)), None)
+                        if ent is None:
+                            fails.append(text)
+                        else:
+                            got = over.setdefault(ent, [0.0, []])
+                            got[0] += cl
+                            got[1].append(text)
                     elif cl > 0 or inside_len(void, a, e, r) > 0 or inside_len(void, a, e, -r) > 0:
                         grazes.append(text)
                 elif cl >= OWN_MIN and not any(q[2] == net and seg_dist(a, e, q[:2]) <= q[4] + 0.01 for q in inb):
                     warns.append(text)
-    return dict(slots=ss, rows=rows, fails=fails, warns=warns, grazes=grazes)
+    for ent in named:
+        name = f"the NAMED_CROSS entry of plane_slot_check.py for {ent[2]} on {ent[1]} over the cut at ({ent[3][0]:.2f}, {ent[3][1]:.2f}) on {plane}"
+        if ent not in over:
+            stale.append(f"plane slot crossing: {name} is not needed (no such line in such a cut)")
+            continue
+        mm_in, texts = over[ent]
+        if mm_in > ent[4] + 1e-9:
+            fails += [f"{t}, {mm_in:.2f} mm of the net in all, over its named measure of {ent[4]:g} mm" for t in texts]
+        elif ent[4] > mm_in + CROSS_SLACK:
+            fails.append(f"plane slot crossing: {name} gives {ent[4]:g} mm, more than the board holds ({mm_in:.2f} mm)")
+        else:
+            kept.append((ent, mm_in))
+    return dict(slots=ss, rows=rows, fails=fails, warns=warns, grazes=grazes, open=extra, named=kept, stale=stale)
 
 
 def _box(ring):
@@ -313,7 +371,7 @@ def check(b):
     res = {}
     for plane in ADJ:
         ss, cs = slots(b, ids[plane], barrels)
-        res[plane] = dict(judge(plane, ss, tracks), bounds=bounds(plane, cs))
+        res[plane] = dict(judge(plane, ss, tracks, cs), bounds=bounds(plane, cs))
     return res
 
 
@@ -323,17 +381,21 @@ def report(res, list_=False, say=print):
     for plane, r in res.items():
         say(f"plane slots {plane}: {len(r['slots'])} slots, {sum(s[2] for s in r['slots']):.1f} mm2; via rows of the net stages "
             f"{len(r['rows'])}, {sum(s[2] for s in r['rows']):.1f} mm2; foreign crossings {len(r['fails'])}, own-net crossings {len(r['warns'])}, grazes {len(r['grazes'])}")
-        for t in r["fails"]:
+        for t in r["fails"] + r.get("stale", []):
             say("FAIL " + t)
         for t in r["warns"]:
             say("WARN " + t)
+        if r.get("open") or r.get("named"):
+            say(f"plane slot crossings {plane}: {len(r['open'])} cuts of two or more vias that no hole holds are judged as slots; {len(r['named'])} standing crossings named")
         if list_:
+            for ent, mm_in in r.get("named", ()):
+                say(f"  named crossing {ent[2]} on {ent[1]} over the cut at ({ent[3][0]:.2f}, {ent[3][1]:.2f}): {mm_in:.2f} mm of centre line (named {ent[4]:g} mm)")
             for t in r["grazes"]:
                 say("graze " + t)
             for void, box, area, inb in r["rows"]:
                 say(f"  row slot ({box[0]:.2f}..{box[2]:.2f}, {box[1]:.2f}..{box[3]:.2f}) {area:.2f} mm2, {len(inb)} vias {','.join(sorted({short(q[2]) for q in inb}))} at "
                     + " ".join(f"({q[0]:.2f},{q[1]:.2f})" for q in inb))
-        bad += len(r["fails"])
+        bad += len(r["fails"]) + len(r.get("stale", []))
         bd = r.get("bounds")
         if bd:
             B, big = bd["bound"], lambda its, k: max((it[k] for it in its), default=0.0)

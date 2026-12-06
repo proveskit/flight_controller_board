@@ -80,6 +80,9 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 the bounds left out of the report both pass; the routed board without its named entries; an entry that gives more than the
                 board holds; an entry that is not needed; review P's three rows (P1: 8 vias from the plane's edge, 39 vias along y 187.00,
                 6 vias beside a through-hole void) fail on both readings by the same lines
+  plane crossing  the crossing rule on the cuts the bounds read (review Q, Q1): a line of another net between two vias 1.25 mm apart at the planes'
+                west edge fails on the virtual planes and on KiCad's fill by the same line; with the rule reading holes alone it passes; the
+                routed board's one named crossing (F2_SCL), without its entry, with an entry that gives more, with a measure under the line's
   vcheck        the planner's verdict on a virtual board (planner/vcheck.sh after mkbase.sh, an empty plan on the routed board): PASS; with a named
                 plane slot entry that gives more than the board holds FAIL, as the loop and route.sh (review P, P3); with an entry that is not
                 needed PASS, the line printed
@@ -447,12 +450,27 @@ PROWS = (("ILM_F0", tuple((101.20 + 0.80 * k, 165.65) for k in range(8))), ("ILM
          ("ILM_F0", tuple((173.00 + 1.35 * k, 177.40) for k in range(6))))
 
 
-def slot_gate_filled(board, rows):
-    """The slot gate's lines on KiCad's own fill of the routed board with the vias of rows on it, in memory (nothing saved: a via that touches no
-    copper of its net keeps its net until a board is read again)."""
+# review Q, Q1: two vias 1.25 mm apart at legal nodes, the first 0.70 mm from the planes' west edge, and a line of another net on F.Cu between
+# them. The same copper in open ground failed the crossing rule; here it passed every plane gate on both readings, because the rule read holes
+XE = (("ILM_F0", ((101.20, 165.65), (102.45, 165.65))),)
+XE_LINE = ("SDA0", "F.Cu", (101.825, 164.65), (101.825, 166.65))
+XE_FAIL = r"FAIL L2 slot \(100\.6\d\.\.103\.0\d, 165\.\d\d\.\.166\.\d\d\) \[ILM_F0\]: F\.Cu SDA0 0\.20 mm track \(101\.8\d,164\.65\)-\(101\.8\d,166\.65\), centre line (0\.\d\d) mm in the slot \(a cut of merged antipads that no hole holds\)$"
+
+
+def slot_gate_filled(board, rows, lines=()):
+    """The slot gate's lines on KiCad's own fill of the routed board with the vias of rows and the 0.2 mm tracks of lines (net, layer, start, end) on
+    it, in memory (nothing saved: a via that touches no copper of its net keeps its net until a board is read again)."""
     import pcbnew
     import plane_slot_check
     mm_, b = pcbnew.FromMM, pcbnew.LoadBoard(board)
+    for name, layer, a, e in lines:
+        t = pcbnew.PCB_TRACK(b)
+        t.SetStart(pcbnew.VECTOR2I(mm_(a[0]), mm_(a[1])))
+        t.SetEnd(pcbnew.VECTOR2I(mm_(e[0]), mm_(e[1])))
+        t.SetWidth(mm_(0.2))
+        t.SetLayer(b.GetLayerID(layer))
+        t.SetNetCode(next(q.GetNetCode() for q in b.GetTracks() if q.GetNetname().split("/")[-1] == name))
+        b.Add(t)
     for name, pts in rows:
         code = next(q.GetNetCode() for q in b.GetTracks() if q.GetNetname().split("/")[-1] == name)
         for x, y in pts:
@@ -1515,6 +1533,48 @@ def main():
          "through-hole void as a row 7.85 mm long, on L2, L4 and L5, and nothing else fails", rc == 1 and len(vfail) == 9 and bfail(vfail) == sorted(pwant), str(vfail[:3]) + (out + err)[-200:])
     kfail = [t for t in slot_gate_filled(rb, PROWS) if t.startswith("FAIL")]
     case("plane bounds: on KiCad's fill of the same 53 vias the slot gate prints the same nine FAIL lines", len(kfail) == 9 and bfail(kfail) == sorted(pwant), str(kfail[:3]))
+    # review Q, Q1: the crossing rule reads the cuts the bounds read. The pair and line of XE passed both readings (no hole holds their cut)
+    xej = os.path.join(work, "planes_xe.json")
+    shutil.copy(now, xej)
+    for name, pts in XE:
+        for x, y in pts:
+            dump_with_via(xej, xej, name, x, y)
+    with open(xej) as fh:
+        xd = json.load(fh)
+    xd["tracks"].append(dict(net=next(p["net"] for p in xd["pads"] if p["net"].split("/")[-1] == XE_LINE[0]), layer=XE_LINE[1], w=0.2, x1=XE_LINE[2][0], y1=XE_LINE[2][1], x2=XE_LINE[3][0], y2=XE_LINE[3][1]))
+    with open(xej, "w") as fh:
+        json.dump(xd, fh)
+    rc, out, err = planes(sound, now, xej)
+    vfail = [t for t in out.splitlines() if t.startswith("FAIL")]
+    vm = re.match(XE_FAIL, vfail[0]) if len(vfail) == 1 else None
+    case("plane crossing: on the virtual planes a line of SDA0 on F.Cu between two ILM_F0 vias 1.25 mm apart at the planes' west edge fails the slot gate on L2 (their cut opens to the edge: "
+         "no hole holds it), and nothing else fails", rc == 1 and vm is not None and "plane slots 1 FAIL" in out, str(vfail[:2]) + (out + err)[-200:])
+    kfail = [t for t in slot_gate_filled(rb, XE, [XE_LINE]) if t.startswith("FAIL")]
+    km = re.match(XE_FAIL, kfail[0]) if len(kfail) == 1 else None
+    case("plane crossing: on KiCad's fill of the same pair and line the slot gate prints the same one FAIL line (the length of line in the cut within one sample, 0.02 mm)",
+         km is not None and vm is not None and abs(float(km.group(1)) - float(vm.group(1))) < 0.021, str(kfail[:2]))
+    d = tools(work, "cross_holes", [("plane_slot_check.py", "    extra = open_cuts(ss, cuts)\n", "    extra = []\n")])
+    rc, out, err = planes(d, now, xej)
+    case("plane crossing: with the crossing rule reading holes alone the same pair and line pass every plane gate of the virtual board (the routed board's named crossing is then not needed)",
+         rc == 0 and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL" in out and "SDA0" not in "".join(t for t in out.splitlines() if t.startswith("FAIL"))
+         and sum(t.startswith("FAIL plane slot crossing: the NAMED_CROSS entry") and "is not needed" in t for t in out.splitlines()) == 1, (out + err)[-300:])
+    nx = [t for t in slot0[1] if t.startswith("plane slot crossings")]
+    case("plane crossing: the routed board holds one standing line over a cut that no hole holds, named with its measure (F2_SCL on B.Cu, 0.34 mm over the L5 cut at (102.40, 147.50)); "
+         "23 such cuts are judged on L5, none on L2 and L4",
+         nx == ["plane slot crossings L5: 23 cuts of two or more vias that no hole holds are judged as slots; 1 standing crossings named"], str(nx))
+    d = tools(work, "cross_unnamed", [("plane_slot_check.py", "NAMED_CROSS = (\n", "NAMED_CROSS = ()\n_WASX = (\n")])
+    rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
+    case("plane crossing: without its named entry the routed board fails once, by F2_SCL's line",
+         rc == 1 and "plane slot check: 1 failures" in out and "FAIL L5 slot (101.55..103.73, 144.93..149.66) [F2_PWR,GND,VSOLAR]: B.Cu F2_SCL 0.20 mm track (102.54,145.69)-(103.60,146.75), "
+         "centre line 0.34 mm in the slot (a cut of merged antipads that no hole holds)" in out, (out + err)[-400:])
+    d = tools(work, "cross_loose", [("plane_slot_check.py", '("L5", "B.Cu", "F2_SCL", (102.40, 147.50), 0.35,', '("L5", "B.Cu", "F2_SCL", (102.40, 147.50), 0.85,')])
+    rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
+    case("plane crossing: an entry that gives 0.5 mm more than the board holds fails",
+         rc == 1 and "plane slot check: 1 failures" in out and "for F2_SCL on B.Cu over the cut at (102.40, 147.50) on L5 gives 0.85 mm, more than the board holds (0.34 mm)" in out, (out + err)[-400:])
+    d = tools(work, "cross_tight", [("plane_slot_check.py", '("L5", "B.Cu", "F2_SCL", (102.40, 147.50), 0.35,', '("L5", "B.Cu", "F2_SCL", (102.40, 147.50), 0.30,')])
+    rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
+    case("plane crossing: with a named measure under what the line holds the routed board fails over it",
+         rc == 1 and "plane slot check: 1 failures" in out and "centre line 0.34 mm in the slot (a cut of merged antipads that no hole holds), 0.34 mm of the net in all, over its named measure of 0.3 mm" in out, (out + err)[-400:])
     # review P, P3: vcheck.sh counted the plane slot failures by a pattern of its own, which missed "the NAMED entry ... gives ... more than the board
     # holds": the loop took such a link off (planes.py) and route.sh failed such a board, and vcheck.sh printed PASS. It reads planes.py's own count now
     pw = os.path.join(work, "pw")
