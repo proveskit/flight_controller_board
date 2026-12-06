@@ -42,6 +42,7 @@ and the search against made-up boards.
 | `planner_test.py` | Cases for the checks and the search (no board needed). |
 | `dropnet.py` | A plan with the new links of named nets taken out after the search. |
 | `gndv.py` | The ground vias beside the layer changes of long B.Cu runs of the re-laid I2C nets (`runs/<tag>.gnd.json`; `vb.py` and `emit_recipes.py` read it). |
+| `gndfinger.py` | One ground via and its F.Cu line for each card-edge ground finger that stands alone, or the finger named open ("Ground fingers" below). |
 | `emit_recipes.py`, `emit_cut.py` | The plan written into the recipe files. |
 | `bars.tsv` | The record of the F9 replay: each stock bar, its gate, and what it was set to. The source of the table below. |
 
@@ -301,6 +302,49 @@ the reset button does not reach the MCU yet; `buses.SW_OPEN` names the MCU's pie
 group `RESET` of `buses.SW`: 2 vias between SW2 and TP2 (50.2 mm of it on L3), and 9.6 mm beside USB_D- at under 0.31 mm in the kept lane.
 The first `vcheck.sh` of c1 counted 7 breaches, each FC_RESET's own line in the way kept for FC_RESET: `check.py` now leaves out a reserve
 the plan's spec opened.
+
+## Run s7z: the links that close today, and the ground fingers (2026-12-06)
+
+The open-links study (routing/stage6/scope2, run v0o) found four links that close on the frozen board with the bars as they stand. Plan a1
+plans their four nets alone (`F9_ALONE=1`, no start list, 4 vias then 6) on the board of copper hash f3002d2cd0683f69.
+
+| Plan | Nets | Links closed | New vias | New mm | Virtual board | KiCad's fill | Build |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| a1 | Net-(D1-K), Net-(D2-K), Net-(D3-A), `~{CHARGE}` | 4 of 4 | 3 | 49 | PASS | leg 2.8 mm, slots 0 | b1: every gate passes, hash cdb492c8f892657c, 48 unconnected items (52) |
+
+The three LED links are 0.95 mm of F.Cu each. `~{CHARGE}` runs from its pull-up R70.2 to the MCU's pin U18.7 on B.Cu and L3 with 3 new vias,
+two of them inside the MCU's courtyard (0.5 / 0.2); between U18 and U37 the net holds 6 vias, the limit, so it takes no via entry. The three
+new vias stand in the +3V3 pour of L5 and in no fed pour, so the leg boxes stand as measured. It is group `S7ZA` of `recipes_sw.py` and group
+`STATUS` of `buses.SW`.
+
+### Ground fingers
+
+Six card-edge ground fingers stand alone on F.Cu: J40.3 at (190.60, 141.90) and (190.60, 149.10), J41.3 at (144.30, 100.40), J42.3 at
+(100.40, 144.30), J43.3 at (144.30, 190.60) and (149.10, 190.60). `gndfinger.py <tag> <out tag>` looks for one ground via for each and the
+F.Cu line to it, on the virtual board of a plan, and writes the plan again with the net GND added; a finger with no site stays open and is
+named. The rules are in its head: a ground via's own reading of the bars (0.21 mm of copper, 0.75 mm from another net's barrel, 0.9 mm from a
+ground barrel, `buses.VIA_CLEAR` from another net's finger, out of the fed L5 pours), a 0.2 mm line that leaves the finger inwards, and no line
+or via in the contact area of a card-edge part (its fingers' box, out to the tongue's tip and sides).
+
+On the board of plan a1 no finger has a site within 5 mm of line, so none is laid. Each finger's line reaches a small pocket in front of
+its inner end, walled by its neighbours' copper, and no via fits in it:
+
+| Finger | F.Cu the line reaches | Farthest | Via sites in reach | Walled by |
+| --- | --- | --- | --- | --- |
+| J40.3 (190.60, 141.90) | 1.62 mm2 | 2.04 mm | 0 | VSOLAR |
+| J40.3 (190.60, 149.10) | 1.69 mm2 | 2.19 mm | 0 | F0_PWR |
+| J41.3 (144.30, 100.40) | 1.39 mm2 | 1.96 mm | 0 | VSOLAR, F1_SCL |
+| J42.3 (100.40, 144.30) | 2.53 mm2 | 3.09 mm | 0 | F2_PWR, F2_SDA, VSOLAR, F2_SCL |
+| J43.3 (144.30, 190.60) | 1.33 mm2 | 1.65 mm | 0 | F3_PWR, F3_SDA |
+| J43.3 (149.10, 190.60) | 44.44 mm2 | 12.38 mm | 4101, the nearest by 8.31 mm of line in 7 pieces, via (153.25, 187.05) | VSOLAR, PAYLOAD_PWR, BIAS_BAT |
+
+The via spots `escape_check.py` counts for these fingers (0.10 to 7.74 mm2) lie on ground copper that stands (a sibling finger's via) or are
+reached across a sibling ground finger: the gate does not count ground copper as a wall. Without the contact-area rule four more fingers find a via
+within 10 mm (J40.3 at 149.10, J41.3, J42.3, J43.3 at 144.30), each by 8.0 to 9.1 mm of line round the tongue's tip and over a sibling finger;
+those lines are not laid. The one way that keeps every rule (J43.3
+at 149.10, 8.31 mm) is longer than the 5 mm the tool takes (`GNDF_REACH` sets another length for a measure) and is not laid either: the
+sibling fingers' lines are 1.8 to 2.2 mm of 0.25 or 0.3 mm line. `emit_recipes.py` does not write the net GND yet, and `joints.py` counts
+two pairs of standing ground lines once GND is a planned net; both wait for the first plan that holds a finger.
 
 ## Not modelled
 

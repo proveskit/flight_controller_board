@@ -482,6 +482,11 @@ SW = {
     # run s7x (plan c1, every other net's copper frozen): FC_RESET from the button SW2 to the test point TP2 and the debug header J16.2, by the F.Cu way
     # kept for it since review A5 (I2C_RESERVED) and 50.2 mm on L3. In a group so that the gate holds it to its one named open piece and to SW_VIAS.
     "RESET": dict(nets=("FC_RESET",)),
+    # run s7z (plan a1, every other net's copper frozen): the four links the open-links study found to close on the frozen board with the bars as
+    # they stood: the LED links D1.1 to R4.1, R3.1 to D2.1 and R80.2 to D3.2 (0.95 mm of F.Cu each) and the charger's status line ~{CHARGE} from its
+    # pull-up R70.2 to the MCU's pin U18.7 (45.9 mm, 3 new vias; 6 between U18 and U37, the limit). In a group so that the gate holds each to
+    # "whole" and to SW_VIAS between two parts; they are no switch control lines and none of the beside-rules names them.
+    "STATUS": dict(nets=("Net-(D1-K)", "Net-(D2-K)", "Net-(D3-A)", "~{CHARGE}")),
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
 # An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than

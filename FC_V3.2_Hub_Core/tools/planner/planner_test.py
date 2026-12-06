@@ -144,6 +144,50 @@ strays = [(107.70, 128.40), (123.55, 132.15), (132.15, 136.60), (143.10, 127.65)
 case("via bars: viabar.txt shuts five failing nodes that the 0.25 mm grid's boxes leave open (lines one node wide, found by legprobe.py nodes and outside)", all(shut(x, y) for x, y in strays), [q for q in strays if not shut(*q)])
 case("via bars: a box shuts its edge nodes and nothing a node outside", shut(110.0, 110.0, "110,110,111,111") and shut(111.0, 111.0, "110,110,111,111") and not shut(111.05, 111.0, "110,110,111,111") and not shut(110.0, 109.95, "110,110,111,111"))
 
+# the ground fingers (gndfinger.py, run s7z): a card-edge ground finger that stands alone gets a via and an F.Cu line to it, or stays open by name
+import gndfinger as GF
+from shapely.geometry import LineString as _LS
+
+
+def gfboard(tracks=(), fingers=((10.0, "GND"),)):
+    """A 30 x 20 mm board with fingers of J1 lying along x at x 8.6..11.4 (the board's middle lies east, so the tongue's tip is west)."""
+    rect = lambda x0, y0, x1, y1: [[[[x0, y0], [x1, y0], [x1, y1], [x0, y1]], []]]
+    pads = [dict(ref="J1", pin=str(k), net=n, x=10.0, y=y, layers=["F.Cu"], pth=False, npth=False, drill=0.0, poly={"F.Cu": rect(8.6, y - 0.275, 11.4, y + 0.275)}) for k, (y, n) in enumerate(fingers)]
+    pads.append(dict(ref="C1", pin="1", net="X", x=28.0, y=10.0, layers=["F.Cu"], pth=False, npth=False, drill=0.0, poly={"F.Cu": rect(27.8, 9.8, 28.2, 10.2)}))
+    return dict(pads=pads, tracks=[dict(net="X", layer="F.Cu", w=0.2, x1=a[0], y1=a[1], x2=b[0], y2=b[1]) for a, b in tracks], vias=[], zones=[], edge=rect(0.0, 0.0, 30.0, 20.0))
+
+
+def gfpick(d):
+    w = GF.World(d, lambda x, y: False, 0.3, (), ("J1",), 0.3, 0.62); f = GF.alone(d, ("J1",))[0]
+    return GF.pick(w, f["at"], f["home"]), w
+
+
+def gfturns(line):
+    out = []
+    for a, b, c in zip(line, line[1:], line[2:]):
+        out.append(abs((math.degrees(math.atan2(c[1] - b[1], c[0] - b[0]) - math.atan2(b[1] - a[1], b[0] - a[0])) + 180) % 360 - 180))
+    return out
+
+
+import math
+got, w = gfpick(gfboard())
+case("ground finger: on a clear board the via stands straight in from the finger, its land 0.21 mm off the finger's end, one piece of line",
+     got is not None and got["via"] == [11.95, 10.0] and got["line"] == [[10.0, 10.0], [11.95, 10.0]], got)
+wall = [((12.2, 4.0), (12.2, 10.6))]      # another net's line across the way in, open to the south (higher y) of y 10.6
+got, w = gfpick(gfboard(wall))
+case("ground finger: past a wall of another net the line turns by 45 degrees only, runs 0.15 mm or more between turns, and its copper keeps 0.2 mm",
+     got is not None and len(got["line"]) > 2 and all(abs(t - 45) < 1e-6 for t in gfturns(got["line"])) and all(math.dist(a, b) >= 0.15 - 1e-9 for a, b in zip(got["line"][1:], got["line"][2:]))
+     and _LS(got["line"]).buffer(0.1).distance(_LS(wall[0]).buffer(0.1)) >= 0.2 and Point(*got["via"]).buffer(0.3).distance(_LS(wall[0]).buffer(0.1)) >= 0.2, got)
+box_ = [((12.0, 7.0), (12.0, 13.0)), ((12.0, 7.0), (5.0, 7.0)), ((12.0, 13.0), (5.0, 13.0))]      # walled on every side but the tongue's tip
+got, w = gfpick(gfboard(box_))
+case("ground finger: walled in but for the way round the tongue's tip, the finger stays open (no line in the contact area; sites stand beyond the wall)",
+     got is None and w.via_ok(14.0, 10.0) and w.line_at(7.0, 10.0, None) is False and w.line_at(9.0, 10.0, GF.alone(gfboard(box_), ("J1",))[0]["home"]), got)
+got, w = gfpick(gfboard((), ((10.0, "GND"), (10.8, "X"))))
+case("ground finger: the via's land keeps buses.VIA_CLEAR from a finger of another net",
+     got is not None and Point(*got["via"]).buffer(0.3).distance(box(8.6, 10.525, 11.4, 11.075)) >= 0.3 and not w.via_ok(11.95, 10.5), got)
+got, w = gfpick(gfboard()); d2 = gfboard(); d2["tracks"].append(dict(net="GND", layer="F.Cu", w=0.3, x1=10.0, y1=10.0, x2=13.0, y2=10.0))
+case("ground finger: a finger that touches ground copper is not alone", len(GF.alone(gfboard(), ("J1",))) == 1 and GF.alone(d2, ("J1",)) == [])
+
 # the leg probe (legprobe.py): review M, M2. The probe of run s7x read one leg at one hand-named place, and the second leg (Q38 to U48) stayed open
 # to a via that leaves it 1.7 mm. Run s7y: a 0.25 mm grid cannot see the lines one node wide along which a leg at the limit fails
 import legprobe as LP

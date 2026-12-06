@@ -26,6 +26,8 @@ R179.1 / U43.2, 5 vias) and TP47's 2.1 mm ~{CHG_INT} branch to R153.2. S7PX: ILM
 the door at D20.3 (item B), is NOT laid: it left BIAS_BAT, BIAS_SOL and RBF_IN at D20 one shared via site (review I, F1; coordinator 2026-11-29 12:20Z;
 taken out of the group by run s7q3, the other lines as planned). S7PD: ~{EFUSE_FLT} U42.6 to U39.6 (2 vias),
 which runs under the courtyards of L4 and L5 (no gate holds this net to the inductor rule: routing debt, HANDOFF.md).
+Run s7z (plan a1, every other net's copper frozen): S7ZA holds the LED links of D1, D2 and D3 to their resistors and ~{CHARGE} from R70.2 to U18.7
+(buses.SW group STATUS).
 Still to come: FACE2 / FACE3_ENABLE, PAYLOAD_PWR_ENABLE, the links of INH_EN1 / INH_EN2 to J8.2 / J29.2, INH_EN3 and the rest of ~{EFUSE_FLT} and the
 other ILM current-monitor lines. Generated: every item is a line of a plan
 made on the routed board by a grid search (0.05 mm grid, 45-degree turns only, 0.2 mm lines with 0.2 mm as a hard
@@ -42,11 +44,14 @@ PLACED = {
     'C82': (146.75, 171.75, 180.0),
     'C83': (143.25, 170.0, 270.0),
     'C94': (152.95, 162.75, 270.0),
+    'D1': (188.7017, 115.9517, 180.0),
     'D16': (174.5, 132.0, 0.0),
     'D17': (183.5, 128.5, 270.0),
     'D18': (179.75, 139.75, 180.0),
+    'D2': (188.7017, 112.9517, 180.0),
     'D20': (150.8749, 183.6249, 270.0),
     'D21': (153.1249, 171.8749, 0.0),
+    'D3': (188.7017, 109.9517, 0.0),
     'J15': (175.5, 187.135, 0.0),
     'J16': (156.045, 103.045, 0.0),
     'J29': (122.0, 187.135, 0.0),
@@ -102,6 +107,10 @@ PLACED = {
     'R184': (177.93, 161.65, 0.0),
     'R185': (147.45, 149.31, 270.0),
     'R186': (131.0, 172.5, 90.0),
+    'R3': (188.9517, 111.4517, 180.0),
+    'R4': (188.9517, 114.4517, 180.0),
+    'R70': (159.0, 141.75, 0.0),
+    'R80': (188.9517, 108.4517, 0.0),
     'SW2': (187.9517, 134.4517, 90.0),
     'TP2': (170.2976, 101.5463, 0.0),
     'TP47': (152.84, 142.33, 270.0),
@@ -459,4 +468,22 @@ S7XC = [
     ('via', 'U18.14@U18', (24.6, -29.3)),
     ('via', 'U18.14@U18', (8.8, -59.9)),
 ]
-GROUPS = [('fire', FIRE), ('firea', FIREA), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES), ('ilm', ILM), ('ilm2', ILM2), ('joint', JOINT), ('s7pa', S7PA), ('s7px', S7PX), ('s7pd', S7PD), ('s7u', S7U), ('s7w', S7W), ('s7xa', S7XA), ('s7xc', S7XC)]
+S7ZA = [
+    # Net-(D1-K)
+    ('trk', 'D1.1@U18', [(27.15, -45.15), (27.15, -46.1)], 0.2, 'F'),
+    # Net-(D2-K)
+    ('trk', 'D2.1@U18', [(27.05, -49.1), (27.05, -48.15)], 0.2, 'F'),
+    # Net-(D3-A)
+    ('trk', 'D3.2@U18', [(27.3, -52.1), (27.3, -51.15)], 0.2, 'F'),
+    # ~{CHARGE}
+    ('trk', 'U18.7@U18', [(-2.1, -19.2), (-0.8, -19.2), (1.85, -16.55), (1.85, -13.6), (-0.8, -10.95), (-3.65, -10.95)], 0.2, 'B'),
+    ('trk', 'U18.7@U18', [(-3.65, -10.95), (-4.15, -10.45), (-4.15, -8.7), (-4.0, -8.55)], 0.2, 'L3'),
+    ('trk', 'U18.7@U18', [(-4.0, -8.55), (-2.0, -6.55), (-2.0, -6.05), (-2.5, -5.55), (-2.5, -5.2), (-2.15, -4.85), (-0.5, -4.85), (0.05, -5.4)], 0.15, 'L3'),
+    ('trk', 'U18.7@U18', [(0.05, -5.4), (0.95, -5.4), (1.9, -4.45)], 0.15, 'B'),
+    ('trk', 'U18.7@U18', [(1.9, -4.45), (1.9, -4.1), (0.35, -2.55), (0.35, -2.4), (-2.2, 0.15), (-5.2, 0.15), (-6.0, 0.95), (-6.0, 1.2), (-5.85, 1.35), (-5.85, 1.65), (-6.2, 2.0), (-7.15, 2.0), (-7.85, 1.3), (-7.85, -0.7), (-5.55, -3.0), (-5.35, -3.0)], 0.15, 'L3'),
+    ('trk', 'U18.7@U18', [(-5.375, -3.0), (-5.35, -3.0)], 0.15, 'L3'),
+    ('via', 'U18.7@U18', (-3.65, -10.95)),
+    ('via', 'U18.7@U18', (0.05, -5.4), 0.5, 0.2),
+    ('via', 'U18.7@U18', (1.9, -4.45), 0.5, 0.2),
+]
+GROUPS = [('fire', FIRE), ('firea', FIREA), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES), ('ilm', ILM), ('ilm2', ILM2), ('joint', JOINT), ('s7pa', S7PA), ('s7px', S7PX), ('s7pd', S7PD), ('s7u', S7U), ('s7w', S7W), ('s7xa', S7XA), ('s7xc', S7XC), ('s7za', S7ZA)]
