@@ -400,43 +400,70 @@ one of the ten boxes that went: every gated leg still reads 2.8 mm of 2.8, and t
 changed. `buses.SW_OPEN` names two pieces less one: the MCU's piece and the first are one. The other 15 links of the scope have no way
 or are taken off by the escape gate (FACE2_ENABLE, PAYLOAD_PWR_ENABLE, INH_EN3 J15.2 to Q3.4), as in the study.
 
-## Plane bounds: the size of what vias alone cut out of a plane (run s8a, 2026-12-06)
+## Plane bounds: the size of what vias cut out of a plane (run s8a, 2026-12-06; review P's fixes, run s8b)
 
 Review O, O1: at the 0.80 mm web the slot gate failed a slot only where a line of another net crossed it, and the leg gate reads VBUSP
 and RF_VCC only. A row of vias 0.80 to 1.29 mm apart could cut L2 or L4 through, or neck the +3V3 pour, wherever no line crossed.
-`plane_slot_check.bounds()` now bounds it, and one function reads both the planner's virtual planes (`planes.py`: in the loop, in
-`vcheck.sh`) and KiCad's fill (`route.sh`, `kfill.py`). It reads every void of L2, L4 and the L5 pours that holds vias and no
-through-hole pad:
+`plane_slot_check.bounds()` bounds it, and one function reads both the planner's virtual planes (`planes.py`: in the loop, in
+`vcheck.sh`) and KiCad's fill (`route.sh`, `kfill.py`).
+
+**It reads the vias, not the hole they end up in (review P, P1).** Run s8a read the holes of a plane that hold vias and no
+through-hole pad. A row that opened to the plane's outer edge is no hole, and a row that merged into a through-hole pad's void was
+skipped: 8 vias from (101.20, 165.65) cut 6.7 mm into L2, L4 and the +3V3 pour, 39 vias along y 187.00 cut 31.5 mm, and both
+passed every plane gate. Now a CUT is what the merged antipads of vias take out of a plane, whatever else that void touches:
+
+1. Every via that does not stand in the plane's copper has the circle of its antipad (land radius + 0.25 mm, and 0.006 mm for the
+   way KiCad draws it).
+2. Circles under the zones' least width (0.2 mm) from each other merge, as the filler prunes the web between them.
+3. What is left after the plane's copper is taken off is the cuts. In open copper a cut is the hole itself: on the board all 551
+   holes of vias alone on L2 and all 515 on L5 are cuts with the same vias and the same area (to 0.005 mm2).
+4. A cut none of whose vias has copper at its antipad cuts nothing and is not read (six on L5, where the layer holds no pour).
 
 | Rule | Fails when | Bound (`plane_slot_check.BOUND`) |
 | --- | --- | --- |
-| Slot | one void with two or more vias is over the area or the length (the longer side of its box) | `area` 4.0 mm2, `length` 4.0 mm |
-| Row | voids joined through webs under `neck` are together longer than `row` (the longer side of the box round them) | `neck` 0.30 mm, `row` 6.5 mm |
+| Slot | one cut with two or more vias is over the area or the length | `area` 4.0 mm2, `length` 4.0 mm |
+| Row | cuts joined through webs under `neck` are together longer than `row` | `neck` 0.30 mm, `row` 6.5 mm |
+
+**A length is the longest extent in any direction (`caliper()`; review P, P2).** Run s8a read the longer side of a box, which let a
+row at 45 degrees run 8.7 mm under the bound of 6.5.
 
 **The four numbers are proposals for the owner.** They stand in one table, `BOUND`, with the reason beside each. A slot or row that
 stood over a bound when the rule was made is in `NAMED` with its measure and its reason: it fails when it grows past the measure, when
 its entry is not needed, and when its entry gives more than the board holds (0.05 mm2 or mm of slack). In the planner's loop a link
-whose via makes or grows a slot or row past a bound comes off, as for a crossing; an entry that a plan makes needless is printed and
-left to the emitter.
+whose via makes or grows a slot or row past a bound comes off, as for a crossing; so does a link that takes a via off a named item
+(the entry then gives more than the board holds: the loop, `vcheck.sh` and `route.sh` all fail it, review P, P3). An entry that a
+plan makes needless is printed and left to the emitter.
 
 A least width for every single web cannot be a rule on this board: 202 of the 529 voids of vias alone on L2 stand with a web under
 0.25 mm (the stock 1.30 mm bar left exactly 0.2 mm), and one thin web between two antipads sends no current far round. What cuts a
 plane is a run of them. So `neck` says which webs count as no plane, and `row` bounds the run.
 
-Measured on the board of copper hash 8945b19243553f02 (KiCad's fill; the virtual planes of its dump read the same lines):
+Measured on the board of copper hash 8945b19243553f02 (KiCad's fill; the virtual planes of its dump print the same lines):
 
-| Plane | Voids of vias alone | Slots | Slot area: median, nine in ten, largest | Slot length: median, nine in ten, longest | Least web under 0.25 / 0.25 to 0.30 / 0.30 to 0.35 mm | Rows at 0.30 mm | Rows over 5 / over 6.5 mm |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| L2, L4 (each) | 551 | 36 | 2.17, 2.82, 3.95 mm2 | 2.25, 2.90, 4.70 mm | 202 / 28 / 56 of 529 | 81 | 5 / 1 |
-| L5 (three pours) | 515 | 60 | 1.94, 2.82, 6.71 mm2 | 2.15, 3.00, 6.45 mm | 176 / 38 / 52 of 506 | 70 | 7 / 1 |
+| Plane | Vias not in the plane's copper | Cuts | Slots | Largest slots without a name | Rows at 0.30 mm | Longest rows without a name |
+| --- | --- | --- | --- | --- | --- | --- |
+| L2, L4 (each) | 619 | 561 | 37 | 2.94 mm2, 3.71 mm | 82 | 6.35 mm |
+| L5 (three pours) | 752 | 600 | 84 | 3.70 mm2, 3.94 mm | 78 | 6.27 mm |
 
-Named (five entries, all standing unchanged since f80a39a): on L2 and L4 the +3V3 column of four vias at x 115.10 (3.95 mm2, 4.70 mm)
-and the SDA column of the I2C fan-out (a row 10.25 mm long); on L5 the six ground vias at y 140.55 with `~{CHARGE}`'s (6.71 mm2,
-6.45 mm), the six vias round (131, 171) (5.57 mm2, 4.40 mm) and the SCL column of the I2C fan-out (7.65 mm). The largest that carry no
-name: slots of 2.91 mm2 and 3.40 mm on L2 and L4, 3.70 mm2 and 3.83 mm on L5; rows of 6.35 mm on L2 and L4 and 6.25 mm on L5.
+Named (eleven entries; every via of every one stands on f80a39a and on 010dd67, the boards of reviews N and O):
 
-Limits. A void that holds a through-hole pad is not read (51 of them on L2): a via whose antipad merges into one is not bounded. A row
-ends at a pour's edge: a web between a void and the edge is not read. The leg gate, not this rule, judges what a via does to a fed pour.
+| Plane | Item | Measure | Why it is over |
+| --- | --- | --- | --- |
+| L2, L4 | slot, four +3V3 vias in a column at x 115.10 | 3.95 mm2, 4.70 mm | length (named in run s8a) |
+| L5 | slot, six ground vias at y 140.55, x 160.25 to 165.50, with `~{CHARGE}`'s | 6.71 mm2, 6.55 mm | area and length (run s8a; 6.45 mm by box) |
+| L5 | slot, six vias round (131, 171) | 5.57 mm2, 5.12 mm | area and length (run s8a; 4.40 mm by box) |
+| L5 | slot, ten ground vias at y 140.55, x 145.80 to 155.25, with `~{CHG_INT}`'s | 10.58 mm2, 10.55 mm | P1: it opens into the gap between the +3V3 and VBUSP pours |
+| L5 | slot, the charger's six vias (SW2, GND, SW1) at (156.70 to 158.90, 133.70 to 134.65) | 5.36 mm2, 3.39 mm | P1: area; between the same two pours |
+| L5 | slot, five vias (two VSOLAR, two GND, F2_PWR) at (102.10 to 103.18, 145.48 to 149.10) | 4.56 mm2, 4.86 mm | P1: it opens to the +3V3 pour's west edge |
+| L2, L4 | row, the SDA column of the I2C fan-out, nine vias | 10.32 mm | length (run s8a; 10.25 mm by box) |
+| L5 | row, the SCL column of the I2C fan-out, six vias | 7.66 mm | length (run s8a) |
+| L2, L4 | row, eight vias on a diagonal, (175.25, 124.90) to (180.50, 120.14) | 8.19 mm | P2: 6.35 mm by box |
+| L5 | row, the same diagonal without its +3V3 via, seven vias | 6.94 mm | P2: 5.65 mm by box |
+| L5 | row, eight vias in five cuts, (150.60, 170.62) to (155.47, 174.02) | 7.06 mm | P2: 6.18 mm by box |
+
+Limits. Two slots that stand one behind the other with a web of 0.30 mm or more between them are no row, however long the wall
+(review P, P4: the owner's call). A row is cuts joined through copper webs: two cuts that face each other across a void are joined
+when the void is narrower than `neck`. The leg gate, not this rule, judges what a via does to a fed pour.
 `python3 tools/plane_slot_check.py <board> --list` (KiCad python) prints the counts, the largest and each named item.
 
 ## Not modelled

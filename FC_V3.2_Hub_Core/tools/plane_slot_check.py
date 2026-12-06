@@ -14,18 +14,25 @@ B.Cu against L5):
 Printed per plane: slots, their area, and the same for the slots made by vias alone (no through-hole pad) that hold
 a net of the net stages (the three-via rows: the number the reviews track). Exits 1 on any FAIL.
 
-The size of what vias alone cut out of a plane is bounded too (review O, O1: with a via allowed 0.80 mm from another
-barrel, nothing else keeps a row of vias from cutting a plane through). bounds() reads every void that holds vias and
-no through-hole pad, by the table BOUND:
-  FAIL  a slot (one void, two or more vias) over BOUND["area"] mm2 or BOUND["length"] mm (the longer side of its box)
-  FAIL  a row over BOUND["row"] mm: voids joined through webs narrower than BOUND["neck"] (copper that thin is no
-        plane for a return current; the row's length is the longer side of the box round its voids)
-A slot or row that stood over a bound when the rule was made is named in NAMED with its measure: it fails when it
-grows past that, when the entry is not needed, and when the entry gives more than the board holds.
+The size of what vias cut out of a plane is bounded too (review O, O1: with a via allowed 0.80 mm from another
+barrel, nothing else keeps a row of vias from cutting a plane through). bounds() reads the vias, not the hole they
+end up in (review P, P1): a CUT is what the merged antipads of vias take out of a plane, whatever else that void
+touches (a through-hole pad's void, the plane's outer edge, the gap between two pours). Each via that does not stand
+in the plane's copper has the circle of its antipad (cut_ring()); circles nearer than the zones' least width merge, as
+the filler prunes the web between them; what is left of that after the plane's copper is taken off is the cuts. A cut
+none of whose vias has copper at its antipad cuts nothing (vias where the layer holds no pour) and is not read. By
+the table BOUND:
+  FAIL  a slot (one cut, two or more vias) over BOUND["area"] mm2 or BOUND["length"] mm
+  FAIL  a row over BOUND["row"] mm: cuts joined through webs narrower than BOUND["neck"] (copper that thin is no
+        plane for a return current)
+A length is the longest extent in any direction (caliper(); review P, P2: the longer side of a box let a row at 45
+degrees run 8.7 mm under a bound of 6.5). A slot or row that stood over a bound when the rule was made is named in
+NAMED with its measure: it fails when it grows past that, when the entry is not needed, and when the entry gives more
+than the board holds.
 
-judge(), bounds() and report() read slots, voids, barrels and tracks in mm and no KiCad object: the planner runs them
+judge(), bounds() and report() read slots, cuts, barrels and tracks in mm and no KiCad object: the planner runs them
 on its virtual board (planner/planes.py). A slot is (inside, box, area, barrels): inside(x, y) says whether a point
-lies in the void. A void is (ring, barrels): the hole's outline and the barrels in it.
+lies in the void. A cut is (ring, vias): its outline and the vias in it.
 """
 import math
 import sys
@@ -41,6 +48,8 @@ STAGE = {"VSOLAR", "DEPLOY1", "DEPLOY2", "Heater Output", "PAYLOAD_BATT", "VBUSP
          "INHIB_MID2", "SOL_M1", "SOL_M2", "PAYLOAD_PWR", "VBUS", "F0_PWR", "F1_PWR", "F2_PWR", "F3_PWR", "F4_PWR", "F5_PWR"}
 # PROPOSALS FOR THE OWNER (run s8a; review O, O1), all four in this one table. Each is chosen from the standing board's own planes (010dd67,
 # copper hash 8945b19243553f02, KiCad's fill; planner/README.md "Plane bounds" has the distributions and how to print them again).
+# The counts in the reasons below are run s8a's, read on the holes of vias alone and with a length by the box. By cuts and caliper (review P) the
+# same board holds 37 slots and 82 rows on L2 and on L4, 84 and 78 on L5; the four numbers are unchanged.
 BOUND = dict(
     # A slot of vias alone. L2 and L4 hold 36 each: the median 2.17 mm2 and 2.25 mm, nine in ten up to 2.82 mm2 and 2.90 mm (the net stages'
     # three-via rows), the largest 3.95 mm2 and 4.70 mm. L5 holds 60: nine in ten up to 2.82 mm2 and 3.00 mm, then 3.39, 3.68, 3.70, 5.57 and
@@ -57,20 +66,42 @@ BOUND = dict(
     # are the columns of the I2C fan-out and are named.
     row=6.5,
 )
-# (planes, "slot" | "row", a via in it (x, y), mm2 of void, mm long, reason): standing copper over a bound, each with its measure. All five
-# stand unchanged since f80a39a (the board of review N) and passed reviews N and O; none is a planner via's work at the 0.80 mm web.
+# (planes, "slot" | "row", a via in it (x, y), mm2 of void, mm long, reason): standing copper over a bound, each with its measure (KiCad's fill of
+# the board of copper hash 8945b19243553f02). Every via of every entry stands on f80a39a (the board of review N) and on 010dd67 (review O); none is
+# a planner via's work at the 0.80 mm web. The first five were named when the rule was made (run s8a), their lengths then by the box. The other six
+# came under the rule in run s8b (review P): three slots that no hole of vias alone held (P1) and three rows whose box was under the bound (P2).
 NAMED = (
     (("L2", "L4"), "slot", (115.10, 123.45), 3.96, 4.71, "four +3V3 vias in a column at 1.20 mm pitch, x 115.10, y 121.05 to 124.65: under the area bound, 0.70 mm over "
                                                          "the length bound; no line of another net crosses it (the slot gate)"),
-    (("L5",), "slot", (164.45, 140.55), 6.71, 6.46, "six ground vias in a row at 1.05 mm pitch, y 140.55, x 160.25 to 165.50, and ~{CHARGE}'s via at (160.15, 141.55), "
-                                                    "in the +3V3 pour: the largest slot of the board (review O, section 3)"),
-    (("L5",), "slot", (131.10, 171.20), 5.58, 4.41, "three ground vias and the vias of BATT_SDA, ~{EFUSE_FLT} and ADC_DECAP, (129.05, 170.03) to (132.35, 172.30), in the "
-                                                    "+3V3 pour: the second largest slot of the board (review O, section 3)"),
-    (("L2", "L4"), "row", (125.00, 172.45), 8.62, 10.26, "the SDA column of the I2C fan-out (the owner's sketch): nine vias, seven of them at 1.30 mm pitch on x 125.00, "
+    (("L5",), "slot", (164.45, 140.55), 6.71, 6.56, "six ground vias in a row at 1.05 mm pitch, y 140.55, x 160.25 to 165.50, and ~{CHARGE}'s via at (160.15, 141.55), "
+                                                    "in the +3V3 pour: the largest slot in open copper (review O, section 3)"),
+    (("L5",), "slot", (131.10, 171.20), 5.58, 5.12, "three ground vias and the vias of BATT_SDA, ~{EFUSE_FLT} and ADC_DECAP, (129.05, 170.03) to (132.35, 172.30), in the "
+                                                    "+3V3 pour: the second largest slot in open copper (review O, section 3)"),
+    (("L5",), "slot", (150.00, 140.55), 10.59, 10.56, "ten ground vias in a row at 1.05 mm pitch, y 140.55, x 145.80 to 155.25, and ~{CHG_INT}'s via at (155.10, 141.60): the west "
+                                                      "part of the same row of ground vias as the entry above, along the +3V3 pour's edge where it faces the VBUSP pour (it "
+                                                      "shares 21.1 mm of its outline with the +3V3 pour and 5.9 mm with VBUSP); it opens into the gap between the two pours, so "
+                                                      "no hole of vias alone held it (review P, P1)"),
+    (("L5",), "slot", (157.75, 133.75), 5.36, 3.39, "the charger's six vias in three columns, two each of SW2, GND and SW1, (156.70, 133.70) to (158.90, 134.65), between the "
+                                                    "+3V3 pour (6.2 mm of its outline) and the VBUSP pour (3.1 mm): over the area bound, under the length bound; it opens "
+                                                    "into the gap between the two pours (review P, P1)"),
+    (("L5",), "slot", (102.40, 147.50), 4.56, 4.86, "two VSOLAR vias, two ground vias and F2_PWR's via, (102.10, 148.00) to (103.18, 145.48), at the west edge of the +3V3 "
+                                                    "pour: it opens to the pour's outer edge, so no hole held it (review P, P1)"),
+    (("L2", "L4"), "row", (125.00, 172.45), 8.62, 10.33, "the SDA column of the I2C fan-out (the owner's sketch): nine vias, seven of them at 1.30 mm pitch on x 125.00, "
                                                         "y 167.15 to 176.30, each web 0.2 mm"),
     (("L5",), "row", (123.50, 171.80), 5.75, 7.66, "the SCL column of the I2C fan-out (the owner's sketch): five vias at 1.30 mm pitch on x 123.50 and a ground via, "
                                                    "y 167.90 to 174.45, each web 0.2 mm"),
+    (("L2", "L4"), "row", (177.70, 123.70), 7.67, 8.20, "eight vias on a diagonal, (175.25, 124.90) to (180.50, 120.14): F5_SCL, ~{EFUSE_FLT}, three VSOLAR vias at 1.30 mm pitch "
+                                                       "on x 177.70, FACE5_ENABLE, SDA0 and +3V3; 6.35 mm by its box, 0.15 mm under the bound, until a length was "
+                                                       "read by caliper (review P, P2)"),
+    (("L5",), "row", (177.70, 123.70), 6.71, 6.95, "the same diagonal in the +3V3 pour, without the +3V3 via: seven vias, (175.25, 124.90) to (179.80, 121.25); 5.65 mm by its "
+                                                   "box (review P, P2)"),
+    (("L5",), "row", (152.75, 173.24), 7.53, 7.06, "eight vias in five cuts in the +3V3 pour, (150.60, 170.62) to (155.47, 174.02): four ground vias, two of PACK_RAW, "
+                                                   "SPI0_SCK and BATT_SCL; 6.18 mm by its box (review P, P2)"),
 )
+ANTIPAD = 0.25          # clearance of the plane zones (layer_plan.py): the filler leaves a via of another net a hole of its land radius + this
+GROW = 0.006            # KiCad draws that hole as a polygon outside the circle, 0.005 mm at most, and adds 0.0005 mm to a clearance
+CLOSE = 0.105           # two antipads merge when the web between them is under the zones' least width (0.2 mm): half of it, and 0.005 mm
+TOUCH = 0.01            # a via has copper at its antipad when copper stands this near the circle
 NAMED_SLACK = 0.05      # an entry may give this much more than the board holds (the planner's planes read an area within 0.01 mm2 of KiCad's)
 _WEB = {}               # (ring, ring) -> their distance: the planner's loop asks for the same pairs at every link
 
@@ -79,16 +110,47 @@ def short(n):
     return n.split("/")[-1]
 
 
+def cut_ring(q, sides=48):
+    """The circle that holds the antipad of the via q (a barrel) in a plane of another net, as a polygon drawn outside it."""
+    r = (q[4] + ANTIPAD + GROW) / math.cos(math.pi / sides)
+    return [(q[0] + r * math.cos(2 * math.pi * i / sides), q[1] + r * math.sin(2 * math.pi * i / sides)) for i in range(sides)]
+
+
+def cuts(fill, barrels):
+    """The cuts of one plane for bounds(), [(ring, vias)], from its copper (a SHAPE_POLY_SET). planner/planes.py makes the same from its virtual planes."""
+    import pcbnew
+    mm, MM = pcbnew.ToMM, pcbnew.FromMM
+    at = lambda q: pcbnew.VECTOR2I(MM(q[0]), MM(q[1]))
+    vias = [q for q in barrels if q[3] == "via" and not fill.Contains(at(q))]
+    u = pcbnew.SHAPE_POLY_SET()
+    for q in vias:
+        u.NewOutline()
+        for x, y in cut_ring(q):
+            u.Append(MM(x), MM(y))
+    u.Simplify()
+    u.Inflate(MM(CLOSE), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.002))
+    u.Deflate(MM(CLOSE), pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS, MM(0.002))
+    u.BooleanSubtract(fill)
+    out = []
+    for i in range(u.OutlineCount()):
+        ring = [(mm(u.Outline(i).CPoint(k).x), mm(u.Outline(i).CPoint(k).y)) for k in range(u.Outline(i).PointCount())]
+        box = _box(ring)
+        inb = [q for q in vias if box[0] <= q[0] <= box[2] and box[1] <= q[1] <= box[3] and u.Contains(at(q), i)]
+        if any(math.sqrt(fill.SquaredDistance(at(q))) <= MM(q[4] + ANTIPAD + GROW + TOUCH) for q in inb):
+            out.append((ring, inb))
+    return out
+
+
 def slots(b, layer, barrels):
-    """(slots, voids) of one plane layer of a board (a pcbnew layer id): the slots for judge(), and for bounds() every
-    void of SLOT_MAX mm2 or less that holds a barrel."""
+    """(slots, cuts) of one plane layer of a board (a pcbnew layer id): the slots for judge() (the voids of SLOT_MAX mm2 or
+    less that hold two or more barrels), and the cuts for bounds()."""
     import pcbnew
     mm, MM = pcbnew.ToMM, pcbnew.FromMM
     fill = pcbnew.SHAPE_POLY_SET()
     for z in b.Zones():
         if not z.GetIsRuleArea() and z.IsOnLayer(layer) and z.IsFilled():
             fill.BooleanAdd(pcbnew.SHAPE_POLY_SET(z.GetFilledPolysList(layer)))      # the sum comes back with its holes as holes
-    out, voids = [], []
+    out = []
     for i in range(fill.OutlineCount()):
         for h in range(fill.HoleCount(i)):
             ring = fill.Hole(i, h)
@@ -103,11 +165,9 @@ def slots(b, layer, barrels):
             if area > SLOT_MAX:
                 continue
             inb = [q for q in barrels if box[0] <= q[0] <= box[2] and box[1] <= q[1] <= box[3] and void.Contains(pcbnew.VECTOR2I(MM(q[0]), MM(q[1])))]
-            if inb:
-                voids.append(([(mm(ring.CPoint(q).x), mm(ring.CPoint(q).y)) for q in range(ring.PointCount())], inb))
             if len(inb) >= 2:
                 out.append((lambda x, y, v=void: v.Contains(pcbnew.VECTOR2I(MM(x), MM(y))), box, area, inb))
-    return sorted(out, key=lambda s: (s[1], s[2])), voids
+    return sorted(out, key=lambda s: (s[1], s[2])), cuts(fill, barrels)
 
 
 def inside_len(inside, a, e, off=0.0):
@@ -159,8 +219,23 @@ def _area(ring):
     return abs(sum(a[0] * e[1] - e[0] * a[1] for a, e in zip(ring, ring[1:] + ring[:1]))) / 2
 
 
+def caliper(pts):
+    """The longest extent of a set of points in any direction: the largest distance between two corners of their hull."""
+    pts = sorted(set(pts))
+
+    def half(ps):
+        h = []
+        for p in ps:
+            while len(h) >= 2 and (h[-1][0] - h[-2][0]) * (p[1] - h[-2][1]) - (h[-1][1] - h[-2][1]) * (p[0] - h[-2][0]) <= 0:
+                h.pop()
+            h.append(p)
+        return h[:-1]
+    hull = half(pts) + half(pts[::-1]) if len(pts) > 2 else pts
+    return max((math.dist(a, e) for i, a in enumerate(hull) for e in hull[i + 1:]), default=0.0)
+
+
 def web(ra, rb):
-    """mm of copper between two voids of one plane: the least distance between their outlines (they do not cross, so it lies at a corner of one)."""
+    """mm of copper between two cuts of one plane: the least distance between their outlines (they do not cross, so it lies at a corner of one)."""
     key = (ra, rb)
     if key not in _WEB:
         if len(_WEB) > 400000:
@@ -169,12 +244,12 @@ def web(ra, rb):
     return _WEB[key]
 
 
-def bounds(plane, voids, bound=None, named=None):
-    """The size bounds on one plane's voids [(ring, barrels)]: dict(slots, rows, fails, stale). slots and rows: (box, mm2, mm long, vias,
-    voids in it, named entry or None), every slot of vias alone and every row of two or more voids."""
+def bounds(plane, cuts, bound=None, named=None):
+    """The size bounds on one plane's cuts [(ring, vias)]: dict(slots, rows, fails, stale). slots and rows: (box, mm2, mm long by caliper(),
+    vias, cuts in it, named entry or None), every slot (a cut of two or more vias) and every row of two or more cuts."""
     B = BOUND if bound is None else bound
     named = [e for e in (NAMED if named is None else named) if plane in e[0]]
-    vs = sorted(((_box(r), tuple(map(tuple, r)), inb) for r, inb in voids if inb and all(q[3] == "via" for q in inb)), key=lambda v: v[0])
+    vs = sorted(((_box(r), tuple(map(tuple, r)), inb) for r, inb in cuts if inb), key=lambda v: v[0])
     par = list(range(len(vs)))
 
     def find(i):
@@ -196,11 +271,11 @@ def bounds(plane, voids, bound=None, named=None):
     def item(ids):
         bx = [vs[i][0] for i in ids]
         box = (min(q[0] for q in bx), min(q[1] for q in bx), max(q[2] for q in bx), max(q[3] for q in bx))
-        return [box, sum(_area(list(vs[i][1])) for i in ids), max(box[2] - box[0], box[3] - box[1]), [q for i in ids for q in vs[i][2]], len(ids), None]
+        return [box, sum(_area(list(vs[i][1])) for i in ids), caliper([p for i in ids for p in vs[i][1]]), [q for i in ids for q in vs[i][2]], len(ids), None]
     found = {"slot": [item([i]) for i in range(len(vs)) if len(vs[i][2]) >= 2], "row": [item(ids) for ids in groups.values() if len(ids) >= 2]}
     over = {"slot": lambda it: it[1] > B["area"] + 1e-9 or it[2] > B["length"] + 1e-9, "row": lambda it: it[2] > B["row"] + 1e-9}
-    text = {"slot": lambda it: f"{len(it[3])} vias alone in one void of {it[1]:.2f} mm2, {it[2]:.2f} mm long (bounds {B['area']:g} mm2, {B['length']:g} mm)",
-            "row": lambda it: f"a row of {len(it[3])} vias in {it[4]} voids joined through webs under {B['neck']:g} mm, {it[2]:.2f} mm long (bound {B['row']:g} mm), {it[1]:.2f} mm2 of void"}
+    text = {"slot": lambda it: f"{len(it[3])} vias whose antipads merge into one cut of {it[1]:.2f} mm2, {it[2]:.2f} mm long (bounds {B['area']:g} mm2, {B['length']:g} mm)",
+            "row": lambda it: f"a row of {len(it[3])} vias in {it[4]} cuts joined through webs under {B['neck']:g} mm, {it[2]:.2f} mm long (bound {B['row']:g} mm), {it[1]:.2f} mm2 of void"}
     fails, stale = [], []
     for e in named:
         planes, kind, at, e_area, e_len, why = e
@@ -237,8 +312,8 @@ def check(b):
             tracks.setdefault(name[t.GetLayer()], []).append(((mm(t.GetStart().x), mm(t.GetStart().y)), (mm(t.GetEnd().x), mm(t.GetEnd().y)), mm(t.GetWidth()), t.GetNetname()))
     res = {}
     for plane in ADJ:
-        ss, voids = slots(b, ids[plane], barrels)
-        res[plane] = dict(judge(plane, ss, tracks), bounds=bounds(plane, voids))
+        ss, cs = slots(b, ids[plane], barrels)
+        res[plane] = dict(judge(plane, ss, tracks), bounds=bounds(plane, cs))
     return res
 
 
@@ -262,7 +337,7 @@ def report(res, list_=False, say=print):
         bd = r.get("bounds")
         if bd:
             B, big = bd["bound"], lambda its, k: max((it[k] for it in its), default=0.0)
-            say(f"plane slot bounds {plane}: {len(bd['slots'])} slots of vias alone, the largest {big(bd['slots'], 1):.2f} mm2, the longest {big(bd['slots'], 2):.2f} mm (bounds {B['area']:g} mm2, {B['length']:g} mm; "
+            say(f"plane slot bounds {plane}: {len(bd['slots'])} slots of merged antipads, the largest {big(bd['slots'], 1):.2f} mm2, the longest {big(bd['slots'], 2):.2f} mm (bounds {B['area']:g} mm2, {B['length']:g} mm; "
                 f"{sum(1 for it in bd['slots'] if it[5])} named); {len(bd['rows'])} rows through webs under {B['neck']:g} mm, the longest {big(bd['rows'], 2):.2f} mm (bound {B['row']:g} mm; {sum(1 for it in bd['rows'] if it[5])} named)")
             for t in bd["fails"] + bd["stale"]:
                 say("FAIL " + t)
@@ -270,7 +345,7 @@ def report(res, list_=False, say=print):
                 for kind, its in (("slot", bd["slots"]), ("row", bd["rows"])):
                     for it in its:
                         if it[5]:
-                            say(f"  named {kind} ({it[0][0]:.2f}..{it[0][2]:.2f}, {it[0][1]:.2f}..{it[0][3]:.2f}) {it[1]:.2f} mm2, {it[2]:.2f} mm long, {len(it[3])} vias in {it[4]} voids (named {it[5][3]:g} mm2, {it[5][4]:g} mm)")
+                            say(f"  named {kind} ({it[0][0]:.2f}..{it[0][2]:.2f}, {it[0][1]:.2f}..{it[0][3]:.2f}) {it[1]:.2f} mm2, {it[2]:.2f} mm long, {len(it[3])} vias in {it[4]} cuts (named {it[5][3]:g} mm2, {it[5][4]:g} mm)")
             bad += len(bd["fails"]) + len(bd["stale"])
     say(f"plane slot check: {bad} failures, {sum(len(r['warns']) for r in res.values())} own-net crossings")
     return bad
