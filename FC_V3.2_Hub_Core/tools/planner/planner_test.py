@@ -257,8 +257,44 @@ fnow = legboard(fork, (("S", 2.5, 3), ("E", 11.5, 3), ("N", 2.5, 12.5)), [via("X
 fast = LP.measure(fnow, feed=ffeed); slow = LP.measure(fnow, gate=True, feed=ffeed)
 spots = [(1.4, 8.0), (1.45, 8.05), (7.0, 3.0), (7.0, 1.2), (3.4, 9.0), (2.5, 1.0), (20.0, 3.0), (4.8, 8.0)]
 got = {q: fast(*q) for q in spots}; own = {q: slow(*q) for q in spots}
-case("leg probe: the cut by gridflow.c on the row-wise grid is the gate's own min_cut on the gate's own grid at every spot, leg by leg, and for four vias at once",
+case("leg probe: the cut by gridflow.c is the gate's own min_cut on the gate's own grid at every spot, leg by leg, and for four vias at once",
      got == own and fast.base == slow.base and fast.at(spots[:4]) == slow.at(spots[:4]) and PL.LEG.min_cut is LP.GATE[1] and PL.LEG.grid is LP.GATE[0], [(q, got[q], own[q]) for q in spots if got[q] != own[q]])
+# review N, N1: that board has 44 edges and one antipad changes 48, so fast_grid never rastered a row by itself there (it does so when a quarter of
+# the edges or fewer change), and three broken variants of the solver and the raster passed every case. A pour with nine standing vias (236 edges):
+far = [(x + 50.0, y) for x, y in fork]; std9 = [via("X", 53.4, 8.0)] + [via("Y%d" % k, 50.0 + x, y) for k, (x, y) in enumerate(((1, 1), (4, 1), (1, 5), (4, 5), (10, 1.5), (13, 1.5), (10, 4.5), (13, 4.5)))]
+f9 = legboard(far, (("S", 52.5, 3), ("E", 61.5, 3), ("N", 52.5, 12.5)), std9); P9 = PL.Planes(f9, cuts={"VBUSP": ("S", ("E", "N"), ())})
+pour9 = lambda q: [r for name, net, l, rs in P9.fills([via("PROBE", *q)], [], f9["vias"]) for poly_ in rs for r in poly_]
+spots9 = [(50.0 + x, y) for x, y in ((1.4, 8.0), (2.45, 8.05), (7.0, 3.0), (7.0, 1.2), (7.35, 4.15), (2.5, 9.3), (4.25, 7.1), (0.9, 6.5), (8.0, 2.05), (6.1, 4.95), (2.0, 2.0), (12.0, 3.65))]
+rw0 = LP.ROWWISE[0]; off9 = []
+for q in spots9:
+    a9, b9 = LP.fast_grid(pour9(q)), LP.GATE[0](pour9(q))
+    if tuple(a9[:4]) != tuple(b9[:4]) or bytes(a9[4]) != bytes(b9[4]): off9.append((q, sum(x != y for x, y in zip(a9[4], b9[4]))))
+case("leg probe: on a pour of 236 edges fast_grid rasters the rows of the changed edges by itself (11 of 12 vias, 12 rows or more each) and gives the gate's own grid cell for cell",
+     off9 == [] and LP.ROWWISE[0] - rw0 >= 11 * 12, (LP.ROWWISE[0] - rw0, off9))
+fast9 = LP.measure(f9, feed={"VBUSP": ("S", ("E", "N"), ())}); slow9 = LP.measure(f9, gate=True, feed={"VBUSP": ("S", ("E", "N"), ())}); rw0 = LP.ROWWISE[0]
+got9 = {q: fast9(*q) for q in spots9}; rw9 = LP.ROWWISE[0] - rw0; own9 = {q: slow9(*q) for q in spots9}
+case("leg probe: on that pour the measure by the row-wise grid and gridflow.c is the gate's own at every spot, leg by leg",
+     got9 == own9 and fast9.base == slow9.base and rw9 >= 11 * 12, (rw9, [(q, got9[q], own9[q]) for q in spots9 if got9[q] != own9[q]]))
+# gridflow.c against the gate's solver on seeded random pours: most need a unit taken back along an edge (a flow that never cancels is short on them)
+import random as _rnd
+_r = _rnd.Random(7); keep_known = dict(LP.KNOWN); short_ = []; nflow = 0
+for k in range(120):
+    nx_ = ny_ = 12; m_ = bytearray(1 if _r.random() < 0.72 else 0 for _ in range(nx_ * ny_)); g_ = (1000.0 + k, 0.0, nx_, ny_, m_)
+    src_ = [j * nx_ for j in range(ny_) if m_[j * nx_]]; dst_ = [j * nx_ + nx_ - 1 for j in range(ny_) if m_[j * nx_ + nx_ - 1]]
+    if not src_ or not dst_: continue
+    want_ = LP.GATE[1](g_, src_, dst_)[0]; nflow += want_ > 0
+    if LP.flow_cut(g_, src_, dst_)[0] != want_: short_.append((k, LP.flow_cut(g_, src_, dst_)[0], want_))
+LP.KNOWN.clear(); LP.KNOWN.update(keep_known)
+case("leg probe: gridflow.c gives the gate's own min_cut on 120 seeded random pours (40 or more with a flow)", short_ == [] and nflow >= 40, (nflow, short_[:4]))
+
+
+def fill_window(now_, feed_, x0, y0, x1, y1, path):
+    """fill() over one window of a board (all else shut): (the nodes its file gives as failing, the nodes that fail one by one)."""
+    quiet_ = sys.stdout; sys.stdout = open(os.devnull, "w")
+    try: LP.fill(now_, path, feed=feed_, bars=[(-99, -99, 999, y0 - 0.01), (-99, y1 + 0.01, 999, 999), (-99, -99, x0 - 0.01, 999), (x1 + 0.01, -99, 999, 999)])
+    finally: sys.stdout = quiet_
+    f_ = LP.measure(now_, feed=feed_); nodes_ = [(round(i * 0.05, 2), round(j * 0.05, 2)) for i in range(int(round(x0 / 0.05)), int(round(x1 / 0.05)) + 1) for j in range(int(round(y0 / 0.05)), int(round(y1 / 0.05)) + 1)]
+    return {q for q, rs in LP.rows_of([path]).items() if any(r[1] for r in rs)}, {q for q in nodes_ if any(r[2] for r in f_(*q))}, f_
 case("leg probe: a via beside the standing one fails the north leg and not the east one; one in the east leg, which holds no via, passes both",
      got[(1.4, 8.0)][0][2] == 1 and got[(1.4, 8.0)][0][3]["N"] < 2.8 <= got[(1.4, 8.0)][0][3]["E"] and got[(7.0, 3.0)][0][2] == 0 and min(got[(7.0, 3.0)][0][3].values()) >= 2.8, got)
 case("leg probe: a via that reaches no fed pour is no row", got[(20.0, 3.0)] == [], got[(20.0, 3.0)])
@@ -281,6 +317,21 @@ try:
     miss = [q for q in open_[::5] if any(r[2] for r in nfast(*q))]
     case("leg probe: with fill's boxes no open node takes the leg under the limit (every 5th open node of the board, one by one)", miss == [] and len(open_) > 1000, miss[:5])
     case("leg probe: fill's boxes shut failing nodes alone (each box is a run of them, 0.02 mm round it)", all(any(r[2] for r in nfast(round(x0 + 0.02, 2), round(y0 + 0.02, 2))) and any(r[2] for r in nfast(round(x1 - 0.02, 2), round(y1 - 0.02, 2))) for x0, y0, x1, y1 in fine))
+    # review N, N1: two broken variants of fill passed every case: a block judged by its first node alone, and a block by a feed judged at once
+    in_file, alone_, _f = fill_window(nnow, nfeed, 3.5, 2.6, 4.2, 3.2, work + "/w1.tsv")
+    blocks_ = {(round(x - (int(round(x / 0.05)) % 2) * 0.05, 2), round(y - (int(round(y / 0.05)) % 2) * 0.05, 2)) for x, y in alone_}
+    case("leg probe: over a window at the edge of the failing places fill gives every node that fails alone and no other (some of them in blocks whose first node passes)",
+         in_file == alone_ and len(alone_) > 20 and any(q not in alone_ for q in blocks_), (len(in_file), len(alone_), sorted(alone_ - in_file)[:4]))
+    # the load's via A (1.5, 7.5) stands in the neck: four antipads on it take all its cells, the gate then feeds the load from the via by the source and the block
+    # passes, while one via beside A leaves a leg of 1.6 to 2.1 mm
+    tall = [(0, 0), (5, 0), (5, 3), (4.5, 3), (4.5, 9), (5, 9), (5, 12), (0, 12), (0, 9), (0.5, 9), (0.5, 3), (0, 3)]; tx = via("X", 3.4, 7.5)
+    tnow = dict(zones=[dict(name="plan:L5 VBUSP 1", net="VBUSP", keepout=False, minw=0.2, rings={"L5_PWR": [[tall, list(PL.antipad(tx).exterior.coords)[:-1]]]})],
+                pads=[dict(ref="S", net="VBUSP", x=2.5, y=1.5, drill=0.0), dict(ref="N", net="VBUSP", x=2.5, y=10.5, drill=0.0)],
+                vias=[via("VBUSP", 2.0, 1.5), via("VBUSP", 3.0, 1.5), via("VBUSP", 2.5, 10.5), via("VBUSP", 1.5, 7.5), via("VBUSP", 2.5, 0.6), tx], tracks=[])
+    in_file, alone_, tf = fill_window(tnow, nfeed, 1.2, 7.2, 1.8, 7.8, work + "/w2.tsv")
+    at_once = tf.at([(1.6, 7.4), (1.65, 7.4), (1.6, 7.45), (1.65, 7.45)])
+    case("leg probe: by a feed's via fill reads the nodes one by one: a block of four vias on the load's via passes at once (the feed moves) and three of its nodes fail alone; fill gives them",
+         in_file == alone_ and not any(r[2] for r in at_once) and {(1.6, 7.4), (1.65, 7.4), (1.65, 7.45)} <= in_file and tf.by_feed(1.6, 7.4), (len(in_file), len(alone_), sorted(alone_ - in_file)[:4], at_once))
 finally: shutil.rmtree(work, ignore_errors=True)
 
 # the search (astar.c): a piece shorter than the least run only on a land
@@ -300,6 +351,42 @@ try:
     _vd = lambda x, y: bool(_m.Vd[int(round((y - PLB.Y0) / PLB.P)), int(round((x - PLB.X0) / PLB.P))])
     case("web: a via of the plan shuts later vias under 0.80 mm from its centre and none at 0.80 or beyond (0.75 shut; 0.80, 0.85 and 1.25 open)",
          _vd(150.75, 150.0) and _vd(150.5, 150.55) and not _vd(150.80, 150.0) and not _vd(150.85, 150.0) and not _vd(151.25, 150.0), [_vd(150.0 + k, 150.0) for k in (0.75, 0.80, 0.85, 1.25)])
+
+    # review O, O7: check.py printed the least plane web and judged it no more, and no case said so: the check of f80a39a (a web under 0.2 mm is a
+    # breach) passed every case. A plan's via 0.85 mm from a standing via of another net: DRC's 0.25 mm of copper, no web between the antipads
+    sq = lambda x0, y0, x1, y1: [[[[x0, y0], [x1, y0], [x1, y1], [x0, y1]], []]]
+    os.makedirs(work + "/chk"); cnow = dict(tracks=[], vias=[dict(net="A", x=10.0, y=10.0, d=0.6, drill=0.3, top="F.Cu", bot="B.Cu")], pads=[],
+                                            zones=[dict(name="mcu_escape", keepout=True, net="", layers=["F.Cu"], outline=sq(60, 60, 70, 70), fill={})],
+                                            fps=[dict(ref=r, court=sq(80 + 3 * k, 80, 81 + 3 * k, 81)) for k, r in enumerate(("Y2", "Y3", "C89", "C90", "C91", "C92", "U13"))])
+    json.dump(cnow, open(work + "/chk/now.json", "w")); json.dump([], open(work + "/chk/slots.json", "w")); json.dump({"B": dict(tracks=[], vias=[[10.85, 10.0]])}, open(work + "/chk/plan.json", "w"))
+    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "check.py"), work + "/chk/plan.json", "g1", "40"], capture_output=True, text=True, env=dict(os.environ, SWQ_BASE=work + "/chk", SWQ_NETS="x"))
+    case("check.py: a plan's via 0.85 mm from another net's via is no breach (0.25 mm of copper, hole to hole 0.55 mm); the web of -0.25 mm is printed and not judged",
+         r.returncode == 0 and "\nBREACHES 0\n" in r.stdout and "min plane web -0.2500 " in r.stdout and "min hole to hole 0.5500 " in r.stdout, (r.stdout + r.stderr)[-400:])
+    json.dump({"B": dict(tracks=[], vias=[[10.75, 10.0]])}, open(work + "/chk/plan.json", "w"))
+    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "check.py"), work + "/chk/plan.json", "g1", "40"], capture_output=True, text=True, env=dict(os.environ, SWQ_BASE=work + "/chk", SWQ_NETS="x"))
+    case("check.py: the same via 0.75 mm away is a breach on each of the three layers (0.15 mm of copper)", "\nBREACHES 3\n" in r.stdout and "gap 0.150 to A" in r.stdout, (r.stdout + r.stderr)[-400:])
+
+    # review N, N3: nothing tied viabar.txt to the copper its boxes were measured on. The list names the hash, mkbase.sh writes the base's, and a
+    # plan on other copper stops before it reads the base
+    os.makedirs(work + "/base0"); stale_env = dict(os.environ, PLANNER_WORK=work)
+
+    def planner(copper_):
+        if copper_ is None:
+            if os.path.exists(work + "/base0/copper.txt"): os.remove(work + "/base0/copper.txt")
+        else: open(work + "/base0/copper.txt", "w").write(copper_ + "\n")
+        return subprocess.run([sys.executable, "-B", os.path.join(HERE, "f9joint.py"), "t", "{}"], capture_output=True, text=True, env=stale_env)
+    r = planner("0123456789abcdef")
+    case("viabar: the planner stops with one FAIL line when the base is other copper than the list's, and names both hashes",
+         r.returncode == 1 and [t for t in r.stderr.splitlines() if t.startswith("FAIL")] == ["FAIL viabar: the leg boxes of viabar.txt were measured on copper %s and the base is copper 0123456789abcdef: "
+                                                                                             "measure them again on this board (README, 'Leg boxes') before a plan" % VB.copper()], (r.stdout + r.stderr)[-400:])
+    r = planner(None)
+    case("viabar: a base without its copper hash stops the planner too", r.returncode == 1 and "FAIL viabar: the base " in r.stderr and "run mkbase.sh again" in r.stderr, (r.stdout + r.stderr)[-300:])
+    r = planner(VB.copper())
+    case("viabar: on the list's own copper the planner goes on to read the base", "FAIL viabar" not in r.stderr and "now.json" in r.stderr, (r.stdout + r.stderr)[-300:])
+    open(work + "/base0/copper.txt", "w").write("0123456789abcdef\n")
+    case("viabar: the list names its copper in its first line (16 hex digits), a list without the line is stale on any base, and the line holds no box",
+         VB.copper() is not None and len(VB.copper()) == 16 and int(VB.copper(), 16) >= 0 and VB.stale(work + "/base0", "1,1,2,2") is not None and "names no copper" in VB.stale(work + "/base0", "1,1,2,2")
+         and VB.stale(work + "/base0", "# copper 0123456789abcdef\n1,1,2,2") is None and VB.boxes("# copper 0123456789abcdef\n1,1,2,2;3,3,4,4\n") == [(1.0, 1.0, 2.0, 2.0), (3.0, 3.0, 4.0, 4.0)])
 
     def search(start, goals, blocked=(), app=()):
         """Runs of the way found on layer 0: [(direction, cells)], None when there is none. start (i, j, d); goals {(i, j): bits}."""

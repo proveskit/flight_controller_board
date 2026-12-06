@@ -23,4 +23,4 @@ case $2 in
     *) echo "usage: plan.sh <tag> joint|frozen [spec json]"; exit 64 ;;
 esac
 $V f9joint.py "$1" "$SPEC" > "$PLANNER_WORK/runs/$1.log" 2>&1; rc=$?; echo END >> "$PLANNER_WORK/runs/$1.log"
-grep "^DONE" "$PLANNER_WORK/runs/$1.log" | cut -c1-300; exit $rc
+grep "^DONE\|^FAIL viabar" "$PLANNER_WORK/runs/$1.log" | cut -c1-300; exit $rc

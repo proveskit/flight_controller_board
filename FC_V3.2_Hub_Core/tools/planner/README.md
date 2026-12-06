@@ -204,10 +204,11 @@ leg of a pour, on the virtual planes, with one more 0.6 mm via of another net. T
 ```sh
 sh tools/planner/mkbase.sh <routed board>                                                # base0/now.json
 N=$PLANNER_WORK/base0/now.json; L=tools/planner/legprobe.py                              # the planner's python below
+B0=$PLANNER_WORK/base0; V=tools/planner/viabar.py                                         # base0/copper.txt: the board's copper hash
 for k in 0 1 2 3; do python3 $L probe $N c$k.tsv 0.25 $k 4 & done; wait                  # pass 1: a 0.25 mm grid over each fed pour
-python3 $L boxes c?.tsv                                                                  # its boxes: put them after the first ten of viabar.txt
+python3 $L boxes c?.tsv > c.box; python3 $V write $B0 c.box                              # viabar.txt = its boxes, named for this copper
 for k in 0 1 2 3; do python3 $L fill $N f$k.tsv $k 4 & done; wait                        # pass 2: every planner node the list leaves open (15 minutes)
-python3 $L boxes f?.tsv 0.02 0.05                                                        # its boxes: add them at the end of viabar.txt
+python3 $L boxes f?.tsv 0.02 0.05 > f.box; python3 $V write $B0 c.box f.box              # viabar.txt = both passes' boxes
 python3 $L legs c?.tsv f?.tsv                                                            # per leg: least cut, points under the limit, boxes
 python3 $L outside $N 0.2; python3 $L nodes $N 0.5 6000                                  # vias outside the boxes: none may fail a leg
 python3 $L check $N 60 c?.tsv f?.tsv                                                     # judge() with nothing replaced, at the points nearest the limit
@@ -254,8 +255,19 @@ the VBUSP pour, and with plan pa's ten boxes out of the list (pass 2 of run s7y 
 
 `viabar.txt` is these 414 boxes. Least cut with one more via: 1.4 mm on every VBUSP leg, 1.7 mm on RF_VCC, as before; points under the
 limit per leg: U45 3380, U49 1898, U48 1114, U10 2495, U12 2153, U37 1658, RF_VCC U13 187 (4777 in all). `outside 0.2`: 0 of 1406 fail;
-`nodes 0.5 6000`: 0 fail; `check 60`: 60 points by the gate's own grid and solver, 0 differ. Review N, N1: the case of `planner_test.py` that names the row-wise grid does not guard it, so
-`legprobe.py check` is the measure to read after every regeneration.
+`nodes 0.5 6000`: 0 fail; `check 60`: 60 points by the gate's own grid and solver, 0 differ.
+
+**The list names its copper (run s8a; review N, N3).** The first line of `viabar.txt` is `# copper <hash>`, the hash `tools/board_hash.py`
+gives the board the boxes were measured on. `mkbase.sh` writes the hash of the board it dumps to `base0/copper.txt` and prints whether the
+list is that copper's. `f9joint.py`, `gndv.py` and `gndfinger.py` stop with one line, `FAIL viabar: ...`, when it is not (`viabar.hold()`;
+`plan.sh` prints the line). After a build that changes copper: `mkbase.sh`, both passes, `viabar.py write`. The boxes still answer
+"one more via" only: review N found 39 of 400 pairs of open nodes that fail a leg together, and the leg gate in the loop judges those.
+
+**Tests of the measure (run s8a; review N, N1).** Until then the case of `planner_test.py` that named the row-wise grid never ran it:
+its pour had 44 edges, and `fast_grid` rasters rows by itself only when a quarter of the edges or fewer change. The cases now use a pour of
+236 edges and read `legprobe.ROWWISE` to know the path ran; `gridflow.c` is held against the gate's solver on 120 seeded random pours;
+`fill` is held node for node over two windows, one at the edge of the failing places and one on a feed's via. Each of review N's five
+broken variants fails a case. `legprobe.py check` on the real board stays the measure to read after a regeneration.
 
 The measure is `judge()` with two of its functions replaced, each held to the gate's own by `legprobe.py check` and by `planner_test.py`: the
 cut's value comes from `gridflow.c` (the gate's solver in python takes 2.5 s a leg and gave 19 s a point; now 0.012 s), and the grid is

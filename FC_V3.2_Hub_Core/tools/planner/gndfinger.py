@@ -146,6 +146,7 @@ def main():
     def shut(x, y):
         j, i = int(round((y - Y0) / P)), int(round((x - X0) / P))
         return not (0 <= j < NY and 0 <= i < NX) or bool(V[j, i])
+    viabar.hold(WORK + "/base0")
     w = World(d, shut, cal.C["gndweb"], viabar.boxes(), buses.CARD_EDGE, buses.VIA_CLEAR, cal.C["edge_trk"])
     fingers = alone(d, buses.CARD_EDGE); tracks = []; vias = []
     for f in fingers:

@@ -39,7 +39,7 @@ tree = STRtree(foreign)
 pours = unary_union([poly(z["outline"]) for z in d["zones"] if not z["keepout"] and sh(z["net"]) != "GND" and set(z["layers"]) & set(SIG)])
 l5 = unary_union([poly(z["outline"]) for z in d["zones"] if not z["keepout"] and sh(z["net"]) in ("VBUSP", "RF_VCC") and "L5_PWR" in z["layers"]])
 mcu = unary_union([poly(z["outline"]) for z in d["zones"] if z["keepout"] and z["name"] == "mcu_escape"])
-bars = unary_union([box(*q) for q in viabar.boxes()])
+viabar.hold(WORK + "/base0"); bars = unary_union([box(*q) for q in viabar.boxes()])
 keeps = []
 for k in json.load(open(WORK + "/runs/%s.rep.json" % tag)).get("held", []) + (json.load(open(os.environ["SWQ_KEEPS"])) if os.environ.get("SWQ_KEEPS") else []):
     if "box" in k: keeps.append(box(*k["box"]).buffer(VR)); continue

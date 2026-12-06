@@ -13,7 +13,7 @@ tag = sys.argv[1]; spec = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}; 
 LIM = int(os.environ.get("SWQ_LIM", "6")); HARD = int(os.environ.get("SWQ_HARD", "8")); P0 = float(os.environ.get("SWQ_P0", "0.6")); PG = float(os.environ.get("SWQ_PG", "1.5")); HINC = 0.7
 HERE = os.path.dirname(os.path.abspath(__file__)); WORK = os.environ["PLANNER_WORK"]
 MOV = set(s7nets.MOVABLE) - set(spec.get("frozen", ()))
-BASE = os.environ.get("S7_BASE", WORK + "/basef"); B0 = os.environ.get("S7_BASE0", WORK + "/base0"); d = json.load(open(B0 + "/now.json")); BL = json.load(open(B0 + "/blobs.json"))
+BASE = os.environ.get("S7_BASE", WORK + "/basef"); B0 = os.environ.get("S7_BASE0", WORK + "/base0"); _viabar.hold(B0); d = json.load(open(B0 + "/now.json")); BL = json.load(open(B0 + "/blobs.json"))
 _r4 = lambda v: round(v, 4); _full = {sh(p["net"]): p["net"] for p in d["pads"] if p["net"]}; _kt = set(); _kv = set(); _RLN = ["F.Cu", "L3_SIG", "B.Cu"]
 for n_ in s7nets.MOVABLE:      # the pre board: the dump with the plan copper of the movable nets taken off (JSON only)
     for k_, pts_, w_ in BL[n_]["tracks"]:

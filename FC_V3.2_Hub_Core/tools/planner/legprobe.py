@@ -36,6 +36,7 @@ LEGLINE = re.compile(r"L5 leg (\S+) (\S+) -> (\S+): minimum cut ([0-9.]+) mm")
 KNOWN = {}      # (grid's frame, source cells, load cells) -> (the pour's cells, the cells a maximum flow runs through, its value) of the first pour solved
 GRIDS = {}      # a pour's bounds -> [(its edges, its grid)] of up to four pours rastered by the gate's function
 LIB = []
+ROWWISE = [0]   # rows fast_grid has rastered again by itself: planner_test.py reads it, to know that its case ran that path
 
 
 def lib():
@@ -84,6 +85,7 @@ def fast_grid(rings):
     for j in rows[1:]:
         if j == runs[-1][1] + 1: runs[-1][1] = j
         else: runs.append([j, j])
+    ROWWISE[0] += len(rows)
     for j0, j1 in runs:
         ylo, yhi = y0 + (j0 + 0.5) * H, y0 + (j1 + 0.5) * H; near = [(a, e) for a, e in edges if max(a[1], e[1]) >= ylo and min(a[1], e[1]) <= yhi]
         for j in range(j0, j1 + 1):
