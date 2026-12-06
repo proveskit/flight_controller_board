@@ -28,6 +28,8 @@ taken out of the group by run s7q3, the other lines as planned). S7PD: ~{EFUSE_F
 which runs under the courtyards of L4 and L5 (no gate holds this net to the inductor rule: routing debt, HANDOFF.md).
 Run s7z (plan a1, every other net's copper frozen): S7ZA holds the LED links of D1, D2 and D3 to their resistors and ~{CHARGE} from R70.2 to U18.7
 (buses.SW group STATUS).
+S7ZB (plan b1, the planner's own scope on frozen copper, the via web at DRC's reading and plan pa's ten via boxes off): ~{EFUSE_FLT} U39.6 to U43.6,
+3 vias, which joins the MCU's pin to the e-fuses of the first piece.
 Still to come: FACE2 / FACE3_ENABLE, PAYLOAD_PWR_ENABLE, the links of INH_EN1 / INH_EN2 to J8.2 / J29.2, INH_EN3 and the rest of ~{EFUSE_FLT} and the
 other ILM current-monitor lines. Generated: every item is a line of a plan
 made on the routed board by a grid search (0.05 mm grid, 45-degree turns only, 0.2 mm lines with 0.2 mm as a hard
@@ -486,4 +488,14 @@ S7ZA = [
     ('via', 'U18.7@U18', (0.05, -5.4), 0.5, 0.2),
     ('via', 'U18.7@U18', (1.9, -4.45), 0.5, 0.2),
 ]
-GROUPS = [('fire', FIRE), ('firea', FIREA), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES), ('ilm', ILM), ('ilm2', ILM2), ('joint', JOINT), ('s7pa', S7PA), ('s7px', S7PX), ('s7pd', S7PD), ('s7u', S7U), ('s7w', S7W), ('s7xa', S7XA), ('s7xc', S7XC), ('s7za', S7ZA)]
+S7ZB = [
+    # ~{EFUSE_FLT}
+    ('trk', 'U18.84@U18', [(-17.15, -48.05), (-17.15, -47.55), (-15.9, -46.3), (-15.9, -45.55), (-14.25, -43.9), (-13.15, -43.9), (-12.85, -43.6), (-10.45, -43.6), (-10.3, -43.75), (-10.3, -44.95)], 0.2, 'L3'),
+    ('trk', 'U18.84@U18', [(-10.3, -44.95), (-10.3, -42.7), (-9.15, -41.55), (-5.85, -41.55)], 0.2, 'F'),
+    ('trk', 'U18.84@U18', [(-5.85, -41.55), (-5.05, -41.55), (-4.05, -42.55), (-4.05, -42.7), (0.0, -46.75), (3.85, -46.75), (4.0, -46.9), (15.75, -46.9), (19.6, -43.05)], 0.2, 'B'),
+    ('trk', 'U18.84@U18', [(19.6, -43.05), (19.3, -43.05), (14.2, -37.95), (14.2, -36.35)], 0.2, 'L3'),
+    ('via', 'U18.84@U18', (-10.3, -44.95)),
+    ('via', 'U18.84@U18', (-5.85, -41.55)),
+    ('via', 'U18.84@U18', (19.6, -43.05)),
+]
+GROUPS = [('fire', FIRE), ('firea', FIREA), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES), ('ilm', ILM), ('ilm2', ILM2), ('joint', JOINT), ('s7pa', S7PA), ('s7px', S7PX), ('s7pd', S7PD), ('s7u', S7U), ('s7w', S7W), ('s7xa', S7XA), ('s7xc', S7XC), ('s7za', S7ZA), ('s7zb', S7ZB)]

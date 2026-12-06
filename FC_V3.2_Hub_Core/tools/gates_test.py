@@ -1156,10 +1156,10 @@ def main():
     case("sw: INH_EN2 open at the one pad SW_OPEN names is listed, not failed", rc == 0 and "left open: J29.2@F.Cu (2 pieces; named open: J29.2@F.Cu)" in out, out + err)
     # run s7j: SW_OPEN may name a laid piece (a tuple of pads) that is not joined to the rest yet. The fault chain's laid piece named so, with the
     # pull-up's piece (run s7u: R186.2 with U40.6, U41.6, U44.6 and U49.4) as the rest: listed; the piece named with one pad short fails
-    piece = '"U39.6@F.Cu", "U42.6@F.Cu", "U45.6@F.Cu", "U46.6@F.Cu", "U47.6@F.Cu"'
+    piece = '"U18.84@F.Cu", "U39.6@F.Cu", "U42.6@F.Cu", "U43.6@F.Cu", "U45.6@F.Cu", "U46.6@F.Cu", "U47.6@F.Cu"'      # run s7z: U39.6 to U43.6 joined the MCU's piece to it
     d = tools(work, "sw_open_piece", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece)])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U39.6@F.Cu U42.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), (U18.84@F.Cu U43.6@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
+    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U18.84@F.Cu U39.6@F.Cu U42.6@F.Cu U43.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
     d = tools(work, "sw_open_short", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece.replace(', "U47.6@F.Cu"', ""))])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a named piece one pad short fails", rc == 1 and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
@@ -1199,10 +1199,10 @@ def main():
     # holds 7 vias from U18.84 to U43.6 by a named entry of 7. The fault boards join the loose pad U48.6 to the MCU's pin U18.84 by a link of 9
     # and of 8 vias (U43.6 to U48.6, the pair used before, now crosses the laid link)
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: listed in group FAULT with 7 vias at most on a link under its named entry of 7, its two other laid pieces and its two pads named open, not failed",
+    case("fault chain: listed in group FAULT with 7 vias at most on a link under its named entry of 7, its other laid piece and its two pads named open, not failed",
          rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "7 vias at most on a link of the chain (U18.84 to U43.6;" in out
          and "via waiver ~{EFUSE_FLT}: 7 vias (bound 7, 8 when laid; limit 6 without it)" in out
-         and "(5 pieces; named open: (R186.2@F.Cu U40.6@F.Cu U41.6@F.Cu U44.6@F.Cu U49.4@F.Cu), (U18.84@F.Cu U43.6@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
+         and "(4 pieces; named open: (R186.2@F.Cu U40.6@F.Cu U41.6@F.Cu U44.6@F.Cu U49.4@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
     flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U18.84 to U48.6), over the " % n
     w7 = '"~{EFUSE_FLT}": (7, 8,'
     w8 = [("buses.py", w7, '"~{EFUSE_FLT}": (8, 8,')]

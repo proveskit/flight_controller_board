@@ -508,10 +508,11 @@ SW_OPEN = {
     "INH_EN1": (("J8.2@F.Cu",), "run s7r: the link from R134.1 to the inhibit connector J8.2 has no way within 8 vias on this copper (the crossing west of the MCU); "
                                 "run s7q: the link Q9.1 to Q8.1 is laid round the north-east (83.7 mm, SW_VIA_WAIVER)"),
     "INH_EN2": (("J29.2@F.Cu",), "run s7r: the link from R135.1 to the inhibit connector J29.2 has no way within 8 vias on this copper (the crossing west of the MCU)"),
-    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ("U18.84@F.Cu", "U43.6@F.Cu"), "U38.6@F.Cu", "U48.6@F.Cu"),
+    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), "U38.6@F.Cu", "U48.6@F.Cu"),
                      "runs s6z / s7r / s7q: the links U39.6 / U42.6 / U45.6 / U46.6 / U47.6 are laid (one piece); run s7u: the pull-up R186 with U40 / U41 / U44 / U49 is a second laid "
                      "piece; run s7w: the MCU's pin U18.84 with U43.6 is a third (its via stands at (177.50, 131.20): at (177.50, 131.35), build b1, it cut the VBUSP leg on L5 to 2.6 mm; the planner's "
-                     "loop now reads the leg gate). The three pieces, U38.6 and U48.6 are not joined yet (4 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6, U39.6 to U43.6): "
+                     "loop now reads the leg gate); run s7z: U39.6 to U43.6 is laid (56.3 mm, 3 vias, plan b1 with the via web at DRC's reading and plan pa's ten via boxes "
+                     "off), so the MCU's piece and the first are one. The two pieces, U38.6 and U48.6 are not joined yet (3 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6): "
                      "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
     # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most)
     "HS4_G": (("Q43.3@F.Cu",), "run s7x: Q38.4 to R148.2 is laid; the link Q38.4 to Q43.3 (5.0 mm apart) has no way on this copper"),

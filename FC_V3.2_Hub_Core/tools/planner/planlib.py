@@ -5,7 +5,7 @@ import sys, os, json, math, ctypes, time, numpy as np, shapely
 from scipy import ndimage
 from rv import *
 from conn import components
-from grid import VR, P, X0, Y0, NX, NY, XS, YS, RL, stamp_seg, stamp_poly, win, sh, is_i2c, QUIET, WEB
+from grid import VR, P, X0, Y0, NX, NY, XS, YS, RL, stamp_seg, stamp_poly, win, sh, is_i2c, QUIET
 HERE = os.path.dirname(os.path.abspath(__file__))
 LIB = ctypes.CDLL(os.path.join(os.environ["PLANNER_WORK"], "astar.dylib"))      # built by mkbase.sh from astar.c
 LIB.search.restype = ctypes.c_long
@@ -21,6 +21,7 @@ LOADSW = lambda n: ("FACE" in n and "ENABLE" in n) or n in ("PAYLOAD_PWR_ENABLE"
 DX = (1, 1, 0, -1, -1, -1, 0, 1); DY = (0, 1, 1, 1, 0, -1, -1, -1)
 RNAMES = ("reserve", "fid", "xtal", "viabar", "indcourt", "swnode", "hizvia", "keepspot", "keepway", "keepbox", "u50", "round", "firegap", "held"); RBIT = {n: np.uint32(1 << i) for i, n in enumerate(RNAMES)}
 import cal as _cal
+WEB = VR + _cal.C["web"]      # a via's centre to another barrel's land edge, at cal.py's reading
 import viabar as _viabar
 CALX = _cal.STOCKX if _cal.MODE == "stock" else _cal.GATEX
 import f9nets as _f9

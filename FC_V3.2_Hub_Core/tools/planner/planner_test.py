@@ -133,8 +133,12 @@ cutbox = [(175.4 + i * 0.05, 131.3 + j * 0.05) for i in range(81) for j in range
 case("via bars: viabar.txt shuts build b1's via place (177.50, 131.35) and every node within 0.15 mm of the standing via (177.50, 131.20)", shut(177.50, 131.35) and all(shut(x, y) for x, y in ring))
 case("via bars: every node of the VBUSP leg's minimum cut (175.4..179.4, 131.3..132.8) is shut", all(shut(x, y) for x, y in cutbox), [q for q in cutbox if not shut(*q)][:5])
 case("via bars: a node east of the neck (181.50, 131.20) and one north of it (177.50, 127.50) stay open", not shut(181.50, 131.20) and not shut(177.50, 127.50))
-pa_list = ";".join(open(VB.FILE).read().strip().split(";")[:10])
-case("via bars: with plan pa's ten boxes alone the same place is open (the list run s7w planned with)", len(VB.boxes()) > VB.PLAN_PA == len(VB.boxes(pa_list)) == 10 and not shut(177.50, 131.35, pa_list))
+# plan pa's ten boxes (run s7u), in viabar.txt until run s7z: hand-drawn, wider than any measure
+pa_list = "125,122.5,140,127.82;125,128.4,140,136;133.1,122,140,136;125,127.82,129.48,128.4;130.58,127.98,133.1,128.4;130.53,127.82,131.72,127.97;131.88,127.82,133.02,127.97;133.03,127.82,133.07,127.92;150,117.6,158,123.5;147.9,107.4,148.6,108.5"
+case("via bars: with plan pa's ten boxes alone the same place is open (the list run s7w planned with)", len(VB.boxes(pa_list)) == 10 and not shut(177.50, 131.35, pa_list))
+free = [(156.50, 118.50), (148.25, 108.00), (137.00, 124.00)]      # run s7z: places plan pa's boxes shut where one more via takes no leg under the limit (legprobe.py)
+case("via bars: viabar.txt is the measured leg boxes alone: none of plan pa's ten boxes is in it, and three places they shut for no leg's sake are open",
+     VB.PLAN_PA == 0 and not set(VB.boxes(pa_list)) & set(VB.boxes()) and all(shut(x, y, pa_list) for x, y in free) and not any(shut(x, y) for x, y in free), [q for q in free if shut(*q)])
 m2 = [(180.60, 152.75), (182.70, 152.75), (181.50, 157.50), (182.00, 155.00)]      # review M, M2: one more via at each leaves the leg Q38 to U48 1.7, 1.9, 2.0 and 2.6 mm
 u48cut = [(179.4 + i * 0.05, 152.7 + j * 0.05) for i in range(81) for j in range(3)]      # that leg's minimum cut as the gate prints it, HS2_G's via in it
 case("via bars: viabar.txt shuts review M's four places in the VBUSP leg from Q38 to U48 and every node of that leg's minimum cut (179.4..183.4, 152.7..152.8)",
@@ -143,6 +147,12 @@ case("via bars: plan pa's ten boxes alone leave those four places open", not any
 strays = [(107.70, 128.40), (123.55, 132.15), (132.15, 136.60), (143.10, 127.65), (151.55, 135.70)]      # run s7y: failing nodes between passing points of the 0.25 mm grid
 case("via bars: viabar.txt shuts five failing nodes that the 0.25 mm grid's boxes leave open (lines one node wide, found by legprobe.py nodes and outside)", all(shut(x, y) for x, y in strays), [q for q in strays if not shut(*q)])
 case("via bars: a box shuts its edge nodes and nothing a node outside", shut(110.0, 110.0, "110,110,111,111") and shut(111.0, 111.0, "110,110,111,111") and not shut(111.05, 111.0, "110,110,111,111") and not shut(110.0, 109.95, "110,110,111,111"))
+
+# the plane web (run s7z): a via keeps DRC's 0.2 mm of copper from another barrel's land, not the 1.30 mm of two antipads and a web; what a merged
+# antipad does to a plane is the slot and leg gates' to judge (planes.py, the cases above)
+import cal as CAL
+case("web: the static map's web bar is its via clearance bar (cal.py: both DRC's 0.2 mm of copper), and the stock reading stays 1.30 mm for a replay",
+     CAL.GATE["web"] == CAL.GATE["cvv"] and abs(0.3 + 0.3 + CAL.STOCK["web"] - 1.2999) < 1e-9)
 
 # the ground fingers (gndfinger.py, run s7z): a card-edge ground finger that stands alone gets a via and an F.Cu line to it, or stays open by name
 import gndfinger as GF
@@ -238,6 +248,15 @@ try:
     u8, f32, u16, i32 = (np.ctypeslib.ndpointer(t, flags="C_CONTIGUOUS") for t in (np.uint8, np.float32, np.uint16, np.int32))
     L.search.argtypes = [ctypes.c_int, ctypes.c_int, u8, f32, u8, f32, u16, u8, i32, ctypes.c_int, f32, ctypes.c_float, ctypes.c_float, ctypes.c_int, ctypes.c_float, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long, i32, ctypes.c_long, ctypes.POINTER(ctypes.c_float)]
     NX = NY = 40; MINRUN = 3
+    os.environ["PLANNER_WORK"] = work      # planlib loads the search from there
+    import planlib as PLB
+
+    class _Maps: pass
+    _m = _Maps(); _m.Vd = np.zeros((PLB.NY, PLB.NX), np.uint64); _m.folV = np.zeros((PLB.NY, PLB.NX), np.uint64); _m._occ = lambda *a: None
+    PLB.Plan.stamp_via(_m, {"bit": np.uint64(1)}, 150.0, 150.0, 0.6)
+    _vd = lambda x, y: bool(_m.Vd[int(round((y - PLB.Y0) / PLB.P)), int(round((x - PLB.X0) / PLB.P))])
+    case("web: a via of the plan shuts later vias under 0.80 mm from its centre and none at 0.80 or beyond (0.75 shut; 0.80, 0.85 and 1.25 open)",
+         _vd(150.75, 150.0) and _vd(150.5, 150.55) and not _vd(150.80, 150.0) and not _vd(150.85, 150.0) and not _vd(151.25, 150.0), [_vd(150.0 + k, 150.0) for k in (0.75, 0.80, 0.85, 1.25)])
 
     def search(start, goals, blocked=(), app=()):
         """Runs of the way found on layer 0: [(direction, cells)], None when there is none. start (i, j, d); goals {(i, j): bits}."""

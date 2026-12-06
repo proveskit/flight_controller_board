@@ -64,7 +64,8 @@ for i, n in enumerate(names):
                     d = g.distance(G[m][k][j][0])
                     if d < mn["plan"][0]: mn["plan"] = (d, (n, m, RL[k], a))
                     if d < (0.15 if MCU.contains(g) and MCU.contains(G[m][k][j][0]) else 0.2) - 2e-4: bad.append(("gap %.3f to planned %s" % (d, m), n, RL[k], a, c))
-# vias: hole to hole, plane web (antipad = land + 0.25 on the planes), every other net's barrel
+# vias: hole to hole, every other net's barrel. The plane web (antipad = land + 0.25 on the planes) is printed, not judged: DRC asks 0.2 mm of copper
+# (the gap check above), and what a thin or missing web does to a plane is planes.py's to judge (the slot and leg gates; run s7z)
 hh = web = (9, None); pv = [(x, y, n) for n, e in nets.items() for x, y in e["vias"]] + [(x, y, "GND") for x, y in plan.get("_gnd", {}).get("vias", [])]
 for i, (x, y, n) in enumerate(pv):
     for X, Y, dr, d, on in bar + [(q[0], q[1], 0.3, 0.6, q[2]) for q in pv[i + 1:]]:
@@ -77,7 +78,6 @@ for i, (x, y, n) in enumerate(pv):
         if on != "GND" and n != "GND":
             w = dist - 0.55 - (max(d, dr) / 2 + 0.25)
             if w < web[0]: web = (w, (n, on, x, y))
-            if w < 0.2 - 1e-6: bad.append(("plane web %.3f to %s" % (w, on), n, (x, y)))
 # keep-outs
 court = lambda r: poly(b.fp[r]["court"])
 xv = unary_union([court(r).buffer(1.0) for r in ("Y2", "Y3")] + [court(r).buffer(0.8) for r in ("C89", "C90", "C91", "C92")])

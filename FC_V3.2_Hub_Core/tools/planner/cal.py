@@ -6,7 +6,10 @@ STOCK = dict(ct=0.2030, cvv=0.2040, clr=0.2030, padx=0.006, mcu_pad=0.1525, mcu_
 GATE = dict(STOCK,
             ct=0.2 - 1e-7, cvv=0.2 - 1e-7, clr=0.2 - 1e-7,      # KiCad DRC, netclass clearance 0.2 mm (0.1 nm under, for the float compare: KiCad's unit is 1 nm, so a gap of 199999 nm is shut; the planner's own lines use 0.1999)
             padx=0.0, padx_round=0.006,             # a rounded pad's outline polygon is drawn inside its true shape: the 0.006 stays there only
-            mcu_pad=0.15 - 1e-7, mcu_trk=0.15 - 1e-7)         # .kicad_dru "MCU escape under U18": 0.15 mm between items wholly inside the area
+            mcu_pad=0.15 - 1e-7, mcu_trk=0.15 - 1e-7,         # .kicad_dru "MCU escape under U18": 0.15 mm between items wholly inside the area
+            web=0.2 - 1e-7)      # a via's centre to another net's land or through-hole pad: KiCad DRC, 0.2 mm of copper (0.80 mm between two 0.6 mm vias). The stock
+                                 # 0.6999 (1.30 mm: both antipads and a 0.2 mm web) kept a slot from forming in a plane; plane_slot_check.py and
+                                 # l5_leg_check.py now judge every new via on the virtual board, in the loop (f9joint.py) and in vcheck.sh (run s7z)
 STOCK["padx_round"] = STOCK["padx"]
 def arcs(p, l):
     """The chords of a pad outline's round corners (or of a round pad): the outline polygon lies up to 0.005 mm inside the true shape there, and
