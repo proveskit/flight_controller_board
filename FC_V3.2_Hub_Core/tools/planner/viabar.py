@@ -9,8 +9,8 @@ measure them again after a build that puts a via into a fed pour or moves one th
 The file's first line, "# copper <hash>", names the copper the boxes were measured on (tools/board_hash.py; review N, N3). mkbase.sh writes
 the hash of the board it dumps to base0/copper.txt, and hold() stops a plan whose base is other copper than the list's.
   viabar.py write <base0 dir> <boxes file> [<boxes file> ...]   viabar.txt from the output of `legprobe.py boxes`, named for the base's copper;
-                                                                 each boxes file must name that copper in its first line (review P, P6), or
-                                                                 nothing is written
+                                                                 each boxes file must name that copper in its first line (review P, P6)
+                                                                 and no copper in a later line (review Q, Q4), or nothing is written
   viabar.py check <base0 dir>                                    one line: the list is this copper's, or the FAIL line of hold() (exit 1)"""
 import os
 import sys
@@ -56,6 +56,8 @@ if __name__ == "__main__":
     if sys.argv[1] == "write":
         now = open(os.path.join(sys.argv[2], "copper.txt")).read().strip(); texts = [open(f).read() for f in sys.argv[3:]]
         for f, t in zip(sys.argv[3:], texts):      # boxes measured on other copper, or on none that is known, never get this copper's name
+            late = [k for k, line in enumerate(t.splitlines(), 1) if line.startswith(HEAD) and k > 1]
+            if late: sys.exit("FAIL viabar: the boxes of %s name a copper again in line %d (files joined by hand?): nothing written" % (f, late[0]))
             if copper(t) != now: sys.exit("FAIL viabar: the boxes of %s were measured on %s and the base is copper %s: nothing written" % (f, "copper " + copper(t) if copper(t) else "no copper they name", now))
         bx = ";".join("%.10g,%.10g,%.10g,%.10g" % q for t in texts for q in boxes(t))
         open(FILE, "w").write("%s%s\n%s\n" % (HEAD, now, bx)); print("viabar.txt: %d boxes, copper %s" % (len(boxes()), now))

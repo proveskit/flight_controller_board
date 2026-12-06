@@ -505,6 +505,34 @@ try:
     case("leg probe: a probe file names the copper of its base in its first line, the rows read the same with it, `boxes` prints it before the boxes, and `boxes` over files of two coppers stops",
          open(work + "/p0.tsv").readline() == "# copper 0123456789abcdef\n" and len(LP.rows_of([work + "/p0.tsv"])) > 100 and LP.rows_of([work + "/p0.tsv"]) == LP.rows_of([work + "/p2.tsv"]) and r.returncode == 0
          and r.stdout == "# copper 0123456789abcdef\n" + LP.boxes([work + "/p0.tsv"]) + "\n" and r2.returncode == 1 and r2.stderr.startswith("FAIL legprobe: the files were measured on more than one copper"), (r.stdout[:80], r2.stderr[-200:]))
+    # review Q, Q3: no case held `fill`'s first line (without it `write` refuses pass 2's boxes: it failed safe, and nothing said so)
+    quiet = sys.stdout; sys.stdout = open(os.devnull, "w")
+    try: LP.fill(work + "/base0/now.json", work + "/f0.tsv", feed=nfeed, bars=coarse)
+    finally: sys.stdout = quiet
+    rf = lp_cli("boxes", work + "/f0.tsv", "0.02", "0.05")
+    case("leg probe: `fill` names the copper of its base in its file's first line as `probe` does, and `boxes` carries it",
+         open(work + "/f0.tsv").readline() == "# copper 0123456789abcdef\n" and len(LP.rows_of([work + "/f0.tsv"])) > 0 and rf.returncode == 0 and rf.stdout.startswith("# copper 0123456789abcdef\n")
+         and rf.stdout == "# copper 0123456789abcdef\n" + LP.boxes([work + "/f0.tsv"], 0.02, 0.05) + "\n", (open(work + "/f0.tsv").readline(), rf.stdout[:60], rf.stderr[-200:]))
+    # review Q, Q4: `check` and `legs` read probe files with no look at their copper, and two files of two coppers joined into one were stamped
+    # for the first one's (a later "# copper" line read as a comment)
+    r_ck = lp_cli("check", work + "/base0/now.json", "3", work + "/p1.tsv"); r_ck0 = lp_cli("check", work + "/base0/now.json", "3", work + "/p2.tsv")
+    import io
+    quiet = sys.stdout; sys.stdout = ck_out = io.StringIO()
+    try: ck_off = LP.check(work + "/base0/now.json", 3, [work + "/p0.tsv"], feed=nfeed)
+    finally: sys.stdout = quiet
+    case("leg probe: `check` stops with one FAIL line on a file of other copper than the base and on a file that names none, before it measures; on the base's own copper it measures",
+         r_ck.returncode == 1 and r_ck.stderr.strip() == "FAIL legprobe: the files were measured on copper fedcba9876543210 and the base is copper 0123456789abcdef: %s/p1.tsv" % work and "CHECKDONE" not in r_ck.stdout
+         and r_ck0.returncode == 1 and "were measured on no copper they name and the base is copper 0123456789abcdef" in r_ck0.stderr and "CHECKDONE" not in r_ck0.stdout
+         and ck_off == 0 and "CHECKDONE 3 points by the gate's own grid and solver, 0 differ" in ck_out.getvalue(), (r_ck.stderr[-200:], r_ck0.stderr[-200:], ck_out.getvalue()[-100:]))
+    open(work + "/p3.tsv", "w").write("# copper %s\n" % VB.copper() + "".join(open(work + "/p0.tsv").readlines()[1:]))
+    r_lg = lp_cli("legs", work + "/p0.tsv"); r_lg0 = lp_cli("legs", work + "/p2.tsv"); r_lgok = lp_cli("legs", work + "/p3.tsv")
+    case("leg probe: `legs` stops with one FAIL line on files of other copper than viabar.txt's and on files that name none; on the list's own copper it counts",
+         r_lg.returncode == 1 and r_lg.stderr.strip() == "FAIL legprobe: the files were measured on copper 0123456789abcdef and viabar.txt is copper %s: %s/p0.tsv" % (VB.copper(), work) and r_lg.stdout == ""
+         and r_lg0.returncode == 1 and "were measured on no copper they name" in r_lg0.stderr and r_lgok.returncode == 0 and "all -> legs: least cut with one more via" in r_lgok.stdout, (r_lg.stderr[-200:], r_lg0.stderr[-200:], r_lgok.stdout[-100:], r_lgok.stderr[-200:]))
+    open(work + "/pj.tsv", "w").write(open(work + "/p0.tsv").read() + open(work + "/p1.tsv").read()); open(work + "/pjs.tsv", "w").write(open(work + "/p0.tsv").read() * 2)
+    r_j = [lp_cli(*c) for c in (("boxes", work + "/pj.tsv"), ("check", work + "/base0/now.json", "3", work + "/pj.tsv"), ("legs", work + "/pj.tsv"), ("boxes", work + "/pjs.tsv"))]; n_p0 = len(open(work + "/p0.tsv").readlines())
+    case("leg probe: two probe files joined into one (a second '# copper' line, of another copper or of the same) stop `boxes`, `check` and `legs` with one FAIL line that names the line",
+         all(q.returncode == 1 and q.stdout == "" and q.stderr.strip().startswith("FAIL legprobe: %s names a copper again in line %d (files joined by hand?)" % (work + ("/pjs.tsv" if k == 3 else "/pj.tsv"), n_p0 + 1)) for k, q in enumerate(r_j)), [q.stderr[-200:] for q in r_j])
     os.makedirs(work + "/vbcopy"); shutil.copy(os.path.join(HERE, "viabar.py"), work + "/vbcopy/viabar.py"); open(work + "/vbcopy/viabar.txt", "w").write("# copper 1111111111111111\n1,1,2,2\n")
     vb_write = lambda *fs: subprocess.run([sys.executable, "-B", work + "/vbcopy/viabar.py", "write", work + "/base0"] + list(fs), capture_output=True, text=True)
     open(work + "/ok.box", "w").write(r.stdout); open(work + "/other.box", "w").write("# copper fedcba9876543210\n3,3,4,4\n"); open(work + "/bare.box", "w").write("5,5,6,6\n")
@@ -513,6 +541,11 @@ try:
          r_other.returncode == 1 and r_other.stderr.startswith("FAIL viabar: the boxes of %s/other.box were measured on copper fedcba9876543210 and the base is copper 0123456789abcdef" % work)
          and r_bare.returncode == 1 and "were measured on no copper they name" in r_bare.stderr and kept == "# copper 1111111111111111\n1,1,2,2\n" and r_ok.returncode == 0
          and open(work + "/vbcopy/viabar.txt").read() == "# copper 0123456789abcdef\n" + ";".join([LP.boxes([work + "/p0.tsv"])] * 2) + "\n", (r_other.stderr[-200:], r_bare.stderr[-200:], r_ok.stderr[-200:]))
+    open(work + "/vbcopy/viabar.txt", "w").write("# copper 1111111111111111\n1,1,2,2\n"); open(work + "/join.box", "w").write(open(work + "/ok.box").read() + open(work + "/other.box").read())
+    r_join = vb_write(work + "/join.box")
+    case("viabar: `write` refuses two boxes files joined into one, this copper's first (review Q, Q4: it was written, the second file's boxes named for the base's copper)",
+         r_join.returncode == 1 and r_join.stderr.strip() == "FAIL viabar: the boxes of %s/join.box name a copper again in line 3 (files joined by hand?): nothing written" % work
+         and open(work + "/vbcopy/viabar.txt").read() == "# copper 1111111111111111\n1,1,2,2\n", r_join.stderr[-200:])
 
     # the planner's python: one rule (env.sh), and one line when it is not there. The default named a venv that a disk cleanup had removed (review N, N4)
     nopy = dict(os.environ, PLANNER_WORK=work + "/nopy", HUBCORE_PLANNER_PY=work + "/no/python3")

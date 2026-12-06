@@ -272,6 +272,19 @@ That order now stops: `fill`, `outside` and `nodes` hold the list against the ba
 node, `probe` and `fill` write `# copper <hash>` as the first line of their files, `boxes` carries it into its output and refuses files
 of two coppers, and `viabar.py write` writes nothing when a boxes file names other copper than the base, or none.
 
+**What review Q found open (run s8c; Q4).** `check` and `legs` read probe files without a look at their copper, and two files of two
+coppers joined into one by hand were stamped for the first one's (a later `# copper` line was read as a comment).
+
+| Entry point | Stops with one `FAIL` line when |
+| --- | --- |
+| `legprobe.py check` | its files are not of the base's copper, or name none |
+| `legprobe.py legs` | its files are not of `viabar.txt`'s copper, or name none |
+| `legprobe.py boxes`, `check`, `legs` | a file names a copper in any line but its first |
+| `viabar.py write` | a boxes file names a copper in any line but its first |
+
+Not closed, because it is not cheap: a row carries no copper. Rows moved by hand into a file of other copper, or a joined file whose
+second `# copper` line was taken out, read as that file's copper. The README's block never joins or edits files.
+
 **Tests of the measure (run s8a; review N, N1).** Until then the case of `planner_test.py` that named the row-wise grid never ran it:
 its pour had 44 edges, and `fast_grid` rasters rows by itself only when a quarter of the edges or fewer change. The cases now use a pour of
 236 edges and read `legprobe.ROWWISE` to know the path ran; `gridflow.c` is held against the gate's solver on 120 seeded random pours;

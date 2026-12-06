@@ -32,6 +32,10 @@ Every measure is of one copper (review P, P6). `probe` and `fill` write "# coppe
 beside the dump (base0/copper.txt); `boxes` prints it before its boxes and stops when its files name two coppers; `viabar.py write` takes only
 boxes of the base's copper. `fill`, `outside` and `nodes` read viabar.txt as the list of shut nodes: each stops with the FAIL line of
 viabar.hold() when the list is of other copper than the base, so pass 2 cannot run against the old list and be named for the new copper.
+`check` stops when its files are not of the base's copper, `legs` when they are not of viabar.txt's (review Q, Q4). A file that names a copper
+in any line but its first (two files joined by hand) stops `boxes`, `legs` and `check`, and a boxes file of that kind stops `viabar.py write`.
+What stays open: the rows carry no copper, so rows moved by hand into a file of other copper, or a joined file with its second line taken out,
+read as that file's copper.
 Planner's python (numpy, shapely); cc for gridflow.c."""
 import sys, os, json, re, math, ctypes, subprocess, tempfile, atexit, shutil
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -154,11 +158,24 @@ def hold(now):
 
 
 def files_copper(files):
-    """The copper the probe files name in their first lines: one hash, None when none names one; stops when they name two."""
+    """The copper the probe files name in their first lines: one hash, None when none names one; stops when they name two, and when a file
+    names a copper in any later line (two files joined by hand: `rows_of` reads such a line as a comment; review Q, Q4)."""
     import viabar
-    got = {viabar.copper(open(fn).readline()) for fn in files}
+    got = set()
+    for fn in files:
+        with open(fn) as fh:
+            got.add(viabar.copper(fh.readline()))
+            late = next((k for k, t in enumerate(fh, 2) if t.startswith(viabar.HEAD)), None)
+        if late: sys.exit("FAIL legprobe: %s names a copper again in line %d (files joined by hand?): a file names its copper in its first line alone" % (fn, late))
     if len(got) > 1: sys.exit("FAIL legprobe: the files were measured on more than one copper (%s): %s" % (", ".join(sorted(str(c) for c in got)), " ".join(files)))
     return got.pop() if got else None
+
+
+def same_copper(files, want, what):
+    """Stop when the probe files were not measured on the copper `want` (of `what`: the base, or viabar.txt)."""
+    cu = files_copper(files)
+    if cu != want or cu is None:
+        sys.exit("FAIL legprobe: the files were measured on %s and %s is %s: %s" % ("copper " + cu if cu else "no copper they name", what, "copper " + want if want else "of no copper it names", " ".join(files)))
 
 
 def rows_of(files):
@@ -238,6 +255,7 @@ def legs(files, bx=None):
     """[(pour, load, (least cut, x, y), points under the limit, boxes of bx that hold one of them)], and a last row for all legs together.
     bx: the leg boxes of viabar.txt when None."""
     import planes as PL, viabar
+    if bx is None: same_copper(files, viabar.copper(), "viabar.txt")      # its boxes are counted against the files' points
     R = rows_of(files); least = {}; fails = {}; inb = {}; bx = viabar.boxes()[viabar.PLAN_PA:] if bx is None else bx
     for (x, y), rs in R.items():
         for cut, bad, net, cuts in rs:
@@ -283,8 +301,8 @@ def nodes(now, reach, n, seed=1):
     return held(now, sorted(pts), "nodes", "nodes within %g mm of the %d leg boxes and in none" % (reach, len(leg)))
 
 
-def check(now, n, files):
-    now = json.load(open(now)); slow = measure(now, gate=True); R = rows_of(files); lim = slow.limit
+def check(now, n, files, feed=None):
+    same_copper(files, copper_of(now), "the base"); now = json.load(open(now)); slow = measure(now, gate=True, feed=feed); R = rows_of(files); lim = slow.limit
     order = sorted((q for q in R if any(r[3] for r in R[q])), key=lambda q: (abs(min(r[0] for r in R[q]) - lim + 0.05), q))[:n]; off = 0
     for x, y in order:
         got = {net: cuts for net, cut, bad, cuts in slow(x, y)}; want = {r[2]: r[3] for r in R[(x, y)] if r[3]}
