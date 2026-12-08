@@ -30,6 +30,9 @@ Run s7z (plan a1, every other net's copper frozen): S7ZA holds the LED links of 
 (buses.SW group STATUS).
 S7ZB (plan b1, the planner's own scope on frozen copper, the via web at DRC's reading and plan pa's ten via boxes off): ~{EFUSE_FLT} U39.6 to U43.6,
 3 vias, which joins the MCU's pin to the e-fuses of the first piece.
+Run s9a (plan c2, the three nets alone on frozen copper, the bound of INH_EN3's pocket at Q41.4 at 0.004 by the owner's decision of 2026-12-08):
+S9A holds the battery protector's links at U31: PROT_COUT U31.2 to Q6.4 and PROT_DOUT Q5.4 to U31.1 (2 vias each, on L3 between them) and
+PROT_VM C83.1 to U31.3 on F.Cu (buses.SW group SENSE).
 Still to come: FACE2 / FACE3_ENABLE, PAYLOAD_PWR_ENABLE, the links of INH_EN1 / INH_EN2 to J8.2 / J29.2, INH_EN3 and the rest of ~{EFUSE_FLT} and the
 other ILM current-monitor lines. Generated: every item is a line of a plan
 made on the routed board by a grid search (0.05 mm grid, 45-degree turns only, 0.2 mm lines with 0.2 mm as a hard
@@ -72,6 +75,8 @@ PLACED = {
     'Q41': (142.25, 175.0, 180.0),
     'Q42': (184.4991, 150.7491, 90.0),
     'Q43': (184.4991, 145.4991, 90.0),
+    'Q5': (138.75, 169.75, 180.0),
+    'Q6': (139.25, 164.0, 180.0),
     'Q7': (180.9991, 160.2491, 180.0),
     'Q8': (181.7491, 156.4991, 90.0),
     'Q9': (173.0, 126.5, 270.0),
@@ -498,4 +503,20 @@ S7ZB = [
     ('via', 'U18.84@U18', (-5.85, -41.55)),
     ('via', 'U18.84@U18', (19.6, -43.05)),
 ]
-GROUPS = [('fire', FIRE), ('firea', FIREA), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES), ('ilm', ILM), ('ilm2', ILM2), ('joint', JOINT), ('s7pa', S7PA), ('s7px', S7PX), ('s7pd', S7PD), ('s7u', S7U), ('s7w', S7W), ('s7xa', S7XA), ('s7xc', S7XC), ('s7za', S7ZA), ('s7zb', S7ZB)]
+S9A = [
+    # PROT_COUT
+    ('trk', 'Q6.4@U18', [(-16.85, 8.65), (-16.45, 8.65), (-16.25, 8.85)], 0.2, 'F'),
+    ('trk', 'Q6.4@U18', [(-16.25, 8.85), (-16.65, 9.25), (-20.85, 9.25), (-21.95, 8.15), (-21.95, 2.1)], 0.2, 'L3'),
+    ('trk', 'Q6.4@U18', [(-21.95, 2.1), (-21.35, 1.5)], 0.2, 'F'),
+    ('via', 'Q6.4@U18', (-16.25, 8.85)),
+    ('via', 'Q6.4@U18', (-21.95, 2.1)),
+    # PROT_DOUT
+    ('trk', 'Q5.4@U18', [(-21.0, 6.9), (-21.0, 6.25)], 0.2, 'F'),
+    ('trk', 'Q5.4@U18', [(-21.0, 6.25), (-20.3, 6.25), (-19.6, 5.55), (-17.9, 5.55), (-16.25, 7.2), (-16.25, 8.0)], 0.2, 'L3'),
+    ('trk', 'Q5.4@U18', [(-16.25, 8.0), (-16.55, 8.0), (-16.85, 7.7)], 0.2, 'F'),
+    ('via', 'Q5.4@U18', (-21.0, 6.25)),
+    ('via', 'Q5.4@U18', (-16.25, 8.0)),
+    # PROT_VM
+    ('trk', 'C83.1@U18', [(-18.8, 8.9), (-18.35, 9.35), (-17.95, 9.35)], 0.2, 'F'),
+]
+GROUPS = [('fire', FIRE), ('firea', FIREA), ('paybatt', PAYBATT), ('arm', ARM), ('enables', ENABLES), ('ilm', ILM), ('ilm2', ILM2), ('joint', JOINT), ('s7pa', S7PA), ('s7px', S7PX), ('s7pd', S7PD), ('s7u', S7U), ('s7w', S7W), ('s7xa', S7XA), ('s7xc', S7XC), ('s7za', S7ZA), ('s7zb', S7ZB), ('s9a', S9A)]

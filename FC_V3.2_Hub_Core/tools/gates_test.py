@@ -25,7 +25,10 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 the PACK- tap back on its old diagonal through Q11.1's named via spot (review C2-1); a PACK- stub 0.237 mm from that pad (C2-6);
                 pads whose one via spot needs the via's land on a pad of the net (ruling 04:27Z: U31.1, and R177.1 with U41.2) without
                 their entries; with via-in-pad spots counted again U31.1's entry is not needed and R177.1's still is (run s7q: ILM_F3 on L3
-                passes 0.64 mm from the centre of its via-in-pad spot and leaves 0.0056 mm2 of it)
+                passes 0.64 mm from the centre of its via-in-pad spot and leaves 0.0056 mm2 of it). Since run s9a PROT_DOUT is whole and
+                U31.1 has no entry: its cases are read on the board with PROT_DOUT's lines and vias taken off, the entry put back on
+                the routed board fails as not needed, and the pocket at Q41 (bound 0.004 by the owner's decision of 2026-12-08, spot
+                0.0051 mm2) fails at the 0.008 it held before
   shared pocket item B laid again (INH_EN3 through the door at D20.3: one via site left for BIAS_BAT, BIAS_SOL and RBF_IN, review I F1); the same with
                 no room asked between two sites
   double escape one barrel taken away at each of the four MCU pads; the L3 strap taken away; a line that hangs on one barrel without its reason
@@ -982,23 +985,32 @@ def main():
     gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
     os.makedirs(os.path.join(work, "esc"), exist_ok=True)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: the routed board has no walled pad but the listed ones: INH_EN3's joined pads in the pocket at Q41, and two with no via spot clear of their own pad",
-         rc == 0 and " 0 walled in and not listed, 3 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 3
-         and "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3]" in out, out + err)
-    # ruling 04:27Z: a via spot counts only with the via's land clear of the net's surface-mount pads
-    d = tools(work, "esc_ownpad", [("buses.py", '    "U31.1": ("PROT_DOUT", 0.008, "i2c", ', '    "U31.0": ("PROT_DOUT", 0.008, "?", '), ("buses.py", '    "R177.1": ("FACE3_ENABLE", 0.0, "i2c", ', '    "R177.0": ("FACE3_ENABLE", 0.0, "?", ')])
+    case("escape: the routed board has no walled pad but the listed ones: INH_EN3's joined pads in the pocket at Q41 (0.0051 mm2 over its bound 0.004, run s9a), and R177.1 with U41.2, no via spot clear of their own pads",
+         rc == 0 and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 2
+         and "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3] largest via spot 0.0051 mm2, under 0.05 (bound 0.004)" in out, out + err)
+    # run s9a: Q5.4 to U31.1 is laid, PROT_DOUT is whole and U31.1's WALLED_EARLIER entry is gone: put back, the gate names it not needed
+    u31 = '    "U31.1": ("PROT_DOUT", 0.008, "i2c", "put back"),\n'
+    d = tools(work, "esc_u31_back", [("buses.py", "WALLED_EARLIER = {\n", "WALLED_EARLIER = {\n" + u31)])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    case("escape: U31.1 listed again as walled by earlier copper fails on the routed board, PROT_DOUT is whole (run s9a)",
+         rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "FAIL escape: U31.1" not in out and ", 1 failures" in out, out + err)
+    # ruling 04:27Z: a via spot counts only with the via's land clear of the net's surface-mount pads. U31.1's cases are read on the board with
+    # PROT_DOUT's lines and vias taken off again (the pad as it stood before run s9a, beside the new PROT_COUT and PROT_VM copper)
+    nodout = without_tracks(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "prot_dout_off.kicad_pcb"), "PROT_DOUT", vias=True)
+    d = tools(work, "esc_ownpad", [("buses.py", '    "R177.1": ("FACE3_ENABLE", 0.0, "i2c", ', '    "R177.0": ("FACE3_ENABLE", 0.0, "?", ')])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), nodout, os.path.join(work, "esc")])
     case("escape: a pad whose only via spot stands on a pad of its net fails without its entry",
          rc == 1 and "FAIL escape: R177.1, U41.2 [FACE3_ENABLE]" in out and "is walled in: no via spot in reach" in out and "FAIL escape: U31.1 [PROT_DOUT]" in out
-         and "largest via spot 0.0084 mm2" in out and " 2 walled in and not listed" in out, out + err)
-    d = tools(work, "esc_viainpad", [("escape_check.py", "                if smd:      # no via in a pad", "                if False:      # no via in a pad")])
-    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
+         and "largest via spot 0.0141 mm2" in out and " 2 walled in and not listed" in out, out + err)
+    d = tools(work, "esc_viainpad", [("escape_check.py", "                if smd:      # no via in a pad", "                if False:      # no via in a pad"),
+                                     ("buses.py", "WALLED_EARLIER = {\n", "WALLED_EARLIER = {\n" + u31)])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), nodout, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
     case("escape: with via-in-pad spots counted again U31.1 passes and its entry fails as not needed; R177.1 with U41.2 stays walled and listed (run s7q)",
          rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "the WALLED_EARLIER entry R177.1 is not needed" not in out
          and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and ", 1 failures" in out, out + err)
     # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot (0.0084 clear of their pads); each passed as the other's way out.
     # Run s7u laid the link between them (one cluster, one entry), so the two-pad case is read on the board with that 1.2 mm line taken off
-    pocket = ['    "%s": ("INH_EN3", 0.008, "late", _Q41_POCKET),\n' % k for k in ("Q41.4", "R136.1")]
+    pocket = ['    "%s": ("INH_EN3", 0.004, "late", _Q41_POCKET + _Q41_BOUND),\n' % k for k in ("Q41.4", "R136.1")]
     d = tools(work, "esc_pocket_joined", [("buses.py", pocket[0], "")])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
     case("escape: the pocket's two joined pads fail as one cluster without their entry",
@@ -1009,9 +1021,11 @@ def main():
     case("escape: two pads that reach only each other in a closed pocket with no via spot fail without their entries",
          rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "it reaches only R136.1, walled in with it" in out and "FAIL escape: R136.1 [INH_EN3]" in out
          and "it reaches only Q41.4, walled in with it" in out and " 2 walled in and not listed" in out, out + err)
-    d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.008", "0.009"))])
+    # run s9a: the bound is 0.004 by the owner's decision (2026-12-08); at the 0.008 it held before, the pocket's 0.0051 mm2 fails
+    d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.004", "0.008"))])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: a pad of the pocket fails once its via spot is under its entry's bound", rc == 1 and "FAIL escape: Q41.4, R136.1 [INH_EN3]" in out and "worse than the bound 0.009 of its entry" in out, out + err)
+    case("escape: a pad of the pocket fails once its via spot is under its entry's bound (0.0051 mm2 under the 0.008 of before run s9a)",
+         rc == 1 and "FAIL escape: Q41.4, R136.1 [INH_EN3]" in out and "largest via spot 0.0051 mm2" in out and "worse than the bound 0.008 of its entry" in out, out + err)
     # review I, F1: pads of different nets that share a pocket are tested together. Item B laid again (INH_EN3 through the door at D20.3) leaves
     # D20's three pads 0.09 / 0.09 / 0.12 mm2 of via spot each, so each passes alone, in one 0.25 mm2 site that holds one via
     # Run s7x laid BIAS_SOL (D20.2 to R161.1) and RBF_IN (J30.1 to D20.3): those two pads need no via spot any more, so the case is read on the
@@ -1067,7 +1081,8 @@ def main():
     # entry of FIRE_DEPLOY1_A's run in L4's keep zone (review F, F1)
     # 13 since run s7q3: the four FIRE_KEEP_NAMED entries of the fault line at L5 (stage sw) are not needed on this board either
     # 12 since run s7u: R136.1's WALLED_EARLIER entry is gone with the link Q41.4 to R136.1 laid
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 12, out + err)
+    # 11 since run s9a: U31.1's is gone with the link Q5.4 to U31.1 laid
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 11, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
@@ -1503,8 +1518,10 @@ def main():
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), fb])
     case("plane bounds: with the size bounds left out of its report the slot gate passes that board", rc == 0 and "plane slot check: 0 failures" in out, (out + err)[-300:])
     nb = [t for t in slot0[1] if t.startswith("plane slot bounds")]
-    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 37 slots, 82 rows, 1 + 2 named; L5: 84 slots, 78 rows, 5 + 3 named)",
-         len(nb) == 3 and all("37 slots of merged antipads" in t and "; 1 named); 82 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "84 slots of merged antipads" in nb[2] and "; 5 named); 78 rows" in nb[2]
+    # run s9a: two more slots on each plane (37 -> 39, 84 -> 86): PROT_DOUT's via (141.25, 167.00) with the standing PACK_LS barrel at (141.93, 165.91), 1.93 mm2, and the vias of
+    # PROT_COUT and PROT_DOUT at U31 (146.00, 169.60) and (146.00, 168.75), 1.80 mm2; both under the bounds, no line of another net across them
+    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 39 slots, 82 rows, 1 + 2 named; L5: 86 slots, 78 rows, 5 + 3 named)",
+         len(nb) == 3 and all("39 slots of merged antipads" in t and "; 1 named); 82 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "86 slots of merged antipads" in nb[2] and "; 5 named); 78 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])

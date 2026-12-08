@@ -318,6 +318,11 @@ Q41.4 / R136.1 a via spot of 0.0051 mm2, where its entry holds 0.008, and the es
 to Q43.3, SOL_G3 Q40.4 to R152.1 and to R150.2, BIAS_BAT R133.2 to D20.1, SW_COM J30.2 to D21.1 and J15.1 to D21.1, TS R159.2 to TH1.1 (no
 way within 6 vias on this copper).
 
+Run s9a (2026-12-08) laid the three PROT links as group `S9A` of `recipes_sw.py` (plan c2: the three nets alone, frozen, no start list, 4 vias then
+6; 22.8 mm, 4 vias), with the bound of the pocket's entry `buses.WALLED_EARLIER` "Q41.4" at 0.004 by the owner's decision of that day; the pocket
+holds 0.0051 mm2. For a plan of nets outside the stock scope, set `F9_ALONE` and `F9_EXTRA` before `mkbase.sh` as well as before `plan.sh`: a base
+made without them holds the pads of those nets as standing copper of another net, and every link reads "no way even across other lines" (plan c1).
+
 ### Subsystem (b), switch control: no link closes on this copper
 
 The planner's own scope holds 16 open links on the board of build b1 (d43a86f5bf131c6b): FACE2_ENABLE U18.40 to R176.1, FACE3_ENABLE U18.59

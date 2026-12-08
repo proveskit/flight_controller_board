@@ -312,12 +312,18 @@ _Q41_POCKET = ("INH_EN3's low-side end: Q41.4 and R136.1 reach only each other i
                "clear of the net's own pads (ruling 04:27Z). No place of R136 changes that (late move tried, "
                "stage 6 step s6y); no via in the FET's pad (coordinator ruling 2026-11-29 00:42Z). Freed by earlier copper: the option list in "
                "HANDOFF.md (STATE of the s6y run) and routing/stage6/inh/, waiting for the coordinator's call")
+# Run s9a (study step C): THE BOUND OF Q41.4 IS 0.004, THE OWNER'S DECISION (Michael, typed in the project thread 2026-12-08 20:17Z: yes to step C of the
+# open-links study, relayed to the run by the lead). It was 0.008, under the 0.0084 mm2 the pocket held. With the protector's three links at U31 laid
+# (plan c2: PROT_COUT, PROT_DOUT, PROT_VM) the gate reads 0.0051 mm2 here; run s7x read the same figure with PROT_VM's link U31.3 to C83.1 alone, and
+# with the bound at 0.008 the gate refused that link. No other bound moved, and this one is no way out for INH_EN3: its links Q3.4 to Q41.4 and
+# Q11.1 to R136.1 stay open (SW_OPEN) until earlier copper is laid again.
+_Q41_BOUND = ("; bound 0.004 since run s9a by the owner's decision of 2026-12-08 20:17Z (study step C): with the protector's links at U31 laid the pocket "
+              "holds 0.0051 mm2 of via spot (0.0084 before them)")
 _OWN_PAD = ("no via spot clear of its own pad on earlier copper: %s. Free on the board before the I2C pass and with the I2C copper taken off, walled with it "
             "(%s); coordinator ruling 2026-11-29 04:27Z (a via spot on the net's own surface-mount pad does not count), no copper moved")
 WALLED_EARLIER = {
-    "Q41.4": ("INH_EN3", 0.008, "late", _Q41_POCKET),
-    "U31.1": ("PROT_DOUT", 0.008, "i2c", _OWN_PAD % ("the 0.775 mm2 spot it passed by needs the via's land on the pad; clear of the pad 0.0084 mm2 is left",
-                                                     "BATT_SCL on B.Cu beside the B-, PACK_LS and BM copper round U31")),
+    "Q41.4": ("INH_EN3", 0.004, "late", _Q41_POCKET + _Q41_BOUND),
+    # (U31.1, PROT_DOUT, stood here until run s9a laid Q5.4 to U31.1: the net is whole and the gate asked for the entry to go.)
     "R177.1": ("FACE3_ENABLE", 0.0, "i2c", _OWN_PAD % ("R177.1 and U41.2, joined, passed by a 0.18 mm2 spot that needs the via's land on a pad; clear of the pads none is left. Since run s7q "
                                                        "(placement proposal C) 0.0056 mm2 of that spot is left: ILM_F3's L3 lane passes 0.64 mm from its centre (measured by run s7q3 with item B, INH_EN3's link, taken off again: B's B.Cu run 0.15 mm from the centre took the rest)",
                                                        "BATT_SCL on L3, BATT_SDA on B.Cu and F0_SDA on F.Cu beside the +3V3 and GND copper round U41")),
@@ -476,9 +482,11 @@ SW = {
     # run s7x (plan a2 on the board of run s7w, that copper frozen): the gate, bias, sense and inhibit-switch nets of the pack, inhibit and solar sheets that
     # the planner laid (stage 6 step 5, second half: PLAN.md). In a group so that the gate holds each to "whole, or open only at the pads SW_OPEN names" and to
     # SW_VIAS between two parts; they are no switch control lines and none of the beside-rules names them. Laid: 24 links of 16 nets, 155 mm, 13 vias; the most
-    # between two parts is 4 (RBF_IN J30.1 to D20.3), then 3 (SW_COM), 2 (HS2_G, HS3_G, SOL_G2). Not laid, so in no group yet: BIAS_BAT, PROT_COUT, PROT_DOUT, TS.
-    "SENSE": dict(nets=("BIAS_SOL", "HS1_G", "HS2_G", "HS3_G", "HS4_G", "PROT_VC", "PROT_VDD", "PROT_VM", "RBF_IN", "SOL_G", "SOL_G2", "SOL_G3", "SOL_PD", "SOL_PD2",
-                        "SOL_PD3", "SW_COM")),
+    # between two parts is 4 (RBF_IN J30.1 to D20.3), then 3 (SW_COM), 2 (HS2_G, HS3_G, SOL_G2). Not laid, so in no group yet: BIAS_BAT, TS.
+    # Run s9a (plan c2, every other net's copper frozen, the bound of Q41.4 at 0.004): the protector's three links at U31 join the group: PROT_COUT
+    # U31.2 to Q6.4 (13.9 mm, 2 vias), PROT_DOUT Q5.4 to U31.1 (7.9 mm, 2 vias) and PROT_VM C83.1 to U31.3 (1.0 mm of F.Cu). All three nets are whole.
+    "SENSE": dict(nets=("BIAS_SOL", "HS1_G", "HS2_G", "HS3_G", "HS4_G", "PROT_COUT", "PROT_DOUT", "PROT_VC", "PROT_VDD", "PROT_VM", "RBF_IN", "SOL_G", "SOL_G2", "SOL_G3",
+                        "SOL_PD", "SOL_PD2", "SOL_PD3", "SW_COM")),
     # run s7x (plan c1, every other net's copper frozen): FC_RESET from the button SW2 to the test point TP2 and the debug header J16.2, by the F.Cu way
     # kept for it since review A5 (I2C_RESERVED) and 50.2 mm on L3. In a group so that the gate holds it to its one named open piece and to SW_VIAS.
     "RESET": dict(nets=("FC_RESET",)),
@@ -516,8 +524,6 @@ SW_OPEN = {
                      "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
     # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most)
     "HS4_G": (("Q43.3@F.Cu",), "run s7x: Q38.4 to R148.2 is laid; the link Q38.4 to Q43.3 (5.0 mm apart) has no way on this copper"),
-    "PROT_VM": (("U31.3@F.Cu",), "run s7x: R132.2 to C83.1 is laid; the link U31.3 to C83.1 (1.8 mm) leaves INH_EN3's pocket Q41.4 / R136.1 a via spot "
-                                 "of 0.0051 mm2 (its entry holds 0.008: the escape gate fails it; the planner's loop took the link off again)"),
     "SOL_G3": (("Q40.4@F.Cu", "R152.1@F.Cu"), "run s7x: R150.2 to D18.2 is laid; the links Q40.4 to R152.1 and Q40.4 to R150.2 (4.7 and 5.4 mm) have no way on this copper"),
     "SW_COM": (("D21.1@F.Cu", "J15.1@F.Cu"), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; the links J30.2 to D21.1 and J15.1 to D21.1 (22.9 and 26.4 mm) have no way on this copper"),
     "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
