@@ -574,6 +574,15 @@ J18.6 is open. It is the first copper to take off if a plan needs room from (173
 `UART` and the RX0 entry of `SW_OPEN` go together (41 open, 879 vias, the L5 slot at (174.20..176.55, 148.10..151.25) back at 2.63 mm2; review
 T's figures, not built). The note stands in `buses.SW_OPEN["RX0"]`, which the bus gate prints.
 
+## Run s10a: review U's condition, and the slot retry (2026-12-09)
+
+**Review U, U1: an OFF item names copper only of a net its own group lays copper of.** A group of `buses.SW` holds a net's pads, not its copper.
+Five F.Cu segments of `~{EFUSE_FLT}` (3.886 mm, the escape of pad U38.6, a pad `SW_OPEN` names open), named in `recipes_sw.OFF` under group
+`s9b`, came off and were not laid again, with 0 FAIL lines in every gate. `route_recipes.py --sw` now fails such an item before it touches
+copper, one FAIL line an item, and does not write the board: `s9b` lays no copper of that net. The 15 standing items name PACK-, which `s9b`
+lays again. What it does not hold: a group that lays copper of a net may still name any copper of that net; whether the net's pads stay joined
+is then the bus gate's to say, and a piece that joins no two pads of the tables is held by the fan-out gate (an MCU pin's stub) or by nothing.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

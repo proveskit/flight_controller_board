@@ -1350,6 +1350,22 @@ def main():
     case("sw pass: with PACK- out of SW_WHOLE each of the 15 items of the s9b list fails, and the board file is not written",
          rc == 1 and out.count("FAIL s9b D21.2@U18: recipes_sw.OFF names copper of PACK-, a net that neither buses.SW_WHOLE nor a group of buses.SW holds") == 15
          and "taken off" not in out and open(fb, "rb").read() == before, out + err)
+    # review U, U1: a group of buses.SW holds a net's pads, not its copper. The reviewer's case: the five F.Cu segments of ~{EFUSE_FLT}'s escape at pad U38.6
+    # (3.886 mm to (178.15, 166.53); SW_OPEN names that pad open), named in OFF under group s9b, came off and were not laid again, with 0 FAIL lines in
+    # every gate. An OFF item now names copper only of a net its own group lays copper of; s9b lays none of ~{EFUSE_FLT}
+    esc = [(17.0, 8.8), (17.0, 7.255), (16.8, 7.055), (16.1, 7.055), (15.9, 6.855), (15.9, 5.78)]
+    rc, on, err = run([py, "-c", "import sys, pcbnew\nb = pcbnew.LoadBoard(sys.argv[1]); u = b.FindFootprintByReference('U18').GetPosition(); esc = %r\n"
+                       "P = [(u.x + int(round(x * 1e6)), u.y + int(round(y * 1e6))) for x, y in esc]\n"
+                       "n = sum(1 for a, e in zip(P, P[1:]) for t in b.GetTracks() if t.GetClass() == 'PCB_TRACK' and t.GetNetname().split('/')[-1] == '~{EFUSE_FLT}' and t.GetLayer() == pcbnew.F_Cu "
+                       "and {(t.GetStart().x, t.GetStart().y), (t.GetEnd().x, t.GetEnd().y)} == {a, e})\n"
+                       "pad = next(p for p in b.FindFootprintByReference('U38').Pads() if p.GetNumber() == '6')\nprint('ESC', n, pad.HitTest(pcbnew.VECTOR2I(*P[0])))" % (esc,), routed])
+    d = tools(work, "sw_off_unlaid", [("recipes_sw.py", "OFF = {\n    's9b': [\n", "OFF = {\n    's9b': [\n" + "".join("        ('trk', 'U38.6@U18', %r, 0.2, 'F'),\n" % ([q0, q1],) for q0, q1 in zip(esc, esc[1:])))])
+    fb = copy_board(routed, os.path.join(work, "sw_off_unlaid.kicad_pcb"))
+    before = open(fb, "rb").read()
+    rc, out, err = run([py, os.path.join(d, rr), fb, "--sw"])
+    case("sw pass: the five segments of ~{EFUSE_FLT}'s escape at pad U38.6, named in recipes_sw.OFF under group s9b, fail item by item: s9b lays no copper of that net; nothing is taken off and the board file is not written (review U, U1)",
+         "ESC 5 True" in on and rc == 1 and out.count("FAIL s9b U38.6@U18: recipes_sw.OFF names copper of ~{EFUSE_FLT}, and group s9b lays no copper of that net") == 5 and out.count("FAIL") == 5
+         and "taken off" not in out and "; 5 drawing errors" in out and open(fb, "rb").read() == before, on + out + err)
     # the group's first PACK- line named on B.Cu: the board then does not hold the group's copper, and the listed copper is off it since the build
     d = tools(work, "sw_stale", [("recipes_sw.py", "    ('trk', 'D21.2@U18', [(23.0, -14.05), (23.85, -14.9), (23.85, -21.15), (22.75, -22.25)], 0.25, 'F'),", "    ('trk', 'D21.2@U18', [(23.0, -14.05), (23.85, -14.9), (23.85, -21.15), (22.75, -22.25)], 0.25, 'B'),")])
     rc, out, err = run([py, os.path.join(d, rr), copy_board(routed, os.path.join(work, "sw_stale.kicad_pcb")), "--sw"])

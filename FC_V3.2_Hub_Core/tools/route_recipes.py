@@ -19,6 +19,12 @@ of that group already (the pass run a second time; it then says how many listed 
 An OFF item may name copper only of a net that a gate holds afterwards: a net of buses.SW_WHOLE or of a group of
 buses.SW (bus_report.py fails a break of either). Any other net fails the pass before any copper is touched, and the
 board is not written (review T, T1: one item naming a B- segment took it off and every gate passed).
+And only of a net that its own group lays copper of (review U, U1): a group of buses.SW holds a net's pads, not its
+copper, so copper that joins no two of those pads could come off with every gate silent (five segments of
+~{EFUSE_FLT}'s escape at pad U38.6, named under group s9b, which lays none of that net). Such an item fails the pass
+in the same way, before any copper is touched. What this does not hold: a group that lays copper of a net may still
+name any copper of that net in OFF; whether the net's pads stay joined is the bus gate's to say, and a pad escape that
+joins no two pads of the tables is then held by the fan-out gate (MCU pins) or by nothing.
 --late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
 table gives an orientation (a courtyard that then overlaps another part's is a drawing error). A tile may name
 copper_late_off=: tracks of its own copper= that were drawn for a moved part's first place; the late pass takes
@@ -174,8 +180,12 @@ if n_off:
 if SW and getattr(recipes_sw, "OFF", None):      # review T, T1: OFF takes copper off only of a net that the bus gate holds afterwards
     import buses  # noqa: E402
     held_nets = set(buses.SW_WHOLE) | {n for g in buses.SW.values() for n in g["nets"]}
-    foreign = [f"{g_name} {it[1]}: recipes_sw.OFF names copper of {n}, a net that neither buses.SW_WHOLE nor a group of buses.SW holds: the pass stops before it touches copper and the board is not written"
-               for g_name, g_off in recipes_sw.OFF.items() for it in g_off for n in [frame(it[1])[0].GetNet().GetNetname().split("/")[-1]] if n not in held_nets]
+    leaf = lambda it: frame(it[1])[0].GetNet().GetNetname().split("/")[-1]
+    lays = {g_name: {leaf(it) for it in g_items if it[0] in ("trk", "via")} for g_name, g_items in recipes_sw.GROUPS}      # review U, U1: the nets a group lays copper of
+    foreign = [f"{g_name} {it[1]}: recipes_sw.OFF names copper of {n}, " + ("a net that neither buses.SW_WHOLE nor a group of buses.SW holds" if n not in held_nets else
+                                                                             f"and group {g_name} lays no copper of that net: an OFF item is copper its own group lays again in another place")
+               + ": the pass stops before it touches copper and the board is not written"
+               for g_name, g_off in recipes_sw.OFF.items() for it in g_off for n in [leaf(it)] if n not in held_nets or n not in lays.get(g_name, ())]
     if foreign:
         print(f"reference copper, switch control pass: 0 segments, 0 vias, 0 zones, all locked; {len(bad + foreign)} drawing errors")
         for x in bad + foreign:
