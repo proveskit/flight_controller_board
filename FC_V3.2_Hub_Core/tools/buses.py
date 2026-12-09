@@ -509,7 +509,7 @@ SW = {
     # Run s10a (plan a4, joint: SDA1 and ~{MUX_RESET} of the I2C plan laid again, every other net's copper as it stood): RX1 from the MCU's pin U18.24 to the
     # payload connector's pin J18.10 (36.9 mm, 3 vias; 4 between U18 and J18) joins the group, whole.
     "UART": dict(nets=("RX0", "RX1")),
-    # run s10a (plan a4): the clock's event input, Net-(IC3-EVI), from its pull-down R14.1 to the test point TP6.1 (76.7 mm, 4 vias; 55.9 mm of it on L3).
+    # run s10a (plan a4): the clock's event input, Net-(IC3-EVI), from its pull-up R14.1 (10 k to +3V3) to the test point TP6.1 (76.7 mm, 4 vias; 55.9 mm of it on L3).
     # In a group so that the gate holds it whole and to SW_VIAS between two parts; it is a slow logic line and none of the beside-rules names it.
     "RTC": dict(nets=("Net-(IC3-EVI)",)),
 }
