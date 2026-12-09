@@ -306,19 +306,24 @@ ESCAPE_NAMED = {
 # Islands of a net that reach only each other are walled in together and each is listed (review C2-2).
 # (Q11.1, INH_EN3, stood here until the PACK- taps at Q11.2 were laid again round a named via spot north-west of the
 # gate: maze_route.N_SPOT, N_DRAWN, N_PAD_KEEP. It passes the escape gate as an ordinary pad.)
-_Q41_POCKET = ("INH_EN3's low-side end: Q41.4 and R136.1 reach only each other in a closed 7.3 mm2 F.Cu pocket (PACK_LS pad west, the PACK- pour and source "
+_Q41_POCKET = ("INH_EN3's low-side end: Q41.4 and R136.1 reach only each other in a closed F.Cu pocket, 5.62 mm2 since run s9a (7.27 mm2 before it; PACK_LS pad west, the PACK- pour and source "
                "pads south, the PACK- reference chain's root Q3.1 - R136.2 - (147.16, 172.6) east, R131 / C82 and the BM vias north); a via centre fits only "
-               "in a 0.018 mm band between SPI0_SCK on L3 (y 173.35) and the PACK- pour's edge (y 174.468): 0.027 mm2, and 0.0084 mm2 with the via's land "
-               "clear of the net's own pads (ruling 04:27Z). No place of R136 changes that (late move tried, "
+               "in a 0.018 mm band between SPI0_SCK on L3 (y 173.35) and the PACK- pour's edge (y 174.468), x 144.480 to 144.775, y 173.950 to 173.968: 0.0051 mm2 with the via's land "
+               "clear of the net's own pads (ruling 04:27Z), before run s9a and after it (review S, S2; review C2-2 read 0.027 mm2 with the land on those pads). No place of R136 changes that (late move tried, "
                "stage 6 step s6y); no via in the FET's pad (coordinator ruling 2026-11-29 00:42Z). Freed by earlier copper: the option list in "
                "HANDOFF.md (STATE of the s6y run) and routing/stage6/inh/, waiting for the coordinator's call")
 # Run s9a (study step C): THE BOUND OF Q41.4 IS 0.004, THE OWNER'S DECISION (Michael, typed in the project thread 2026-12-08 20:17Z: yes to step C of the
-# open-links study, relayed to the run by the lead). It was 0.008, under the 0.0084 mm2 the pocket held. With the protector's three links at U31 laid
+# open-links study, relayed to the run by the lead). It was 0.008, under the 0.0084 mm2 the pocket's largest via spot held. With the protector's three links at U31 laid
 # (plan c2: PROT_COUT, PROT_DOUT, PROT_VM) the gate reads 0.0051 mm2 here; run s7x read the same figure with PROT_VM's link U31.3 to C83.1 alone, and
-# with the bound at 0.008 the gate refused that link. No other bound moved, and this one is no way out for INH_EN3: its links Q3.4 to Q41.4 and
+# with the bound at 0.008 the gate refused that link.
+# CORRECTED BY REVIEW S (S2, 2026-12-08; text only, run s9c): the 0.0084 mm2 never stood in the band at Q41. It was a sliver 0.065 mm wide between U31's pad
+# rows 4.3 mm north of Q41.4 (x 145.935 to 146.000, y 169.571 to 169.879), with a second of 0.0065 mm2 (y 168.716 to 168.929), both reached through a
+# 1.65 mm2 F.Cu corridor round (145.35, 168.80). PROT_VM's 1.0 mm line shuts that corridor and the two PROT vias stand where the slivers were. The band at
+# Q41 held 0.0051 mm2 before and holds it now: step C did not halve it, and the pocket went from 7.27 to 5.62 mm2. No other bound moved, and this one is no way out for INH_EN3: its links Q3.4 to Q41.4 and
 # Q11.1 to R136.1 stay open (SW_OPEN) until earlier copper is laid again.
-_Q41_BOUND = ("; bound 0.004 since run s9a by the owner's decision of 2026-12-08 20:17Z (study step C): with the protector's links at U31 laid the pocket "
-              "holds 0.0051 mm2 of via spot (0.0084 before them)")
+_Q41_BOUND = ("; bound 0.004 since run s9a by the owner's decision of 2026-12-08 20:17Z (study step C): with the protector's links at U31 laid the pocket's "
+              "largest via spot is the band's 0.0051 mm2; the 0.0084 mm2 before them was a sliver between U31's pad rows 4.3 mm north of Q41.4 "
+              "(x 145.935 to 146.000, y 169.571 to 169.879), which PROT_VM's line and the two PROT vias took (review S, S2)")
 _OWN_PAD = ("no via spot clear of its own pad on earlier copper: %s. Free on the board before the I2C pass and with the I2C copper taken off, walled with it "
             "(%s); coordinator ruling 2026-11-29 04:27Z (a via spot on the net's own surface-mount pad does not count), no copper moved")
 WALLED_EARLIER = {
@@ -499,14 +504,17 @@ SW = {
     "STATUS": dict(nets=("Net-(D1-K)", "Net-(D2-K)", "Net-(D3-A)", "~{CHARGE}")),
     # run s9b (plan f1: every other net's copper frozen but PACK-'s north-east L3 run, which the plan lays again, SW_WHOLE below): RX0 from the MCU's pin U18.69
     # to the LED D2.2 (67.5 mm, 6 new vias; 6 between U18 and D2, the limit, so no entry). In a group so that the gate holds it to its one named open pad
-    # and to SW_VIAS; it is a UART line and none of the beside-rules names it.
+    # and to SW_VIAS; it is a UART line and none of the beside-rules names it. ROUTING DEBT (review T, T2): an LED tap, the first copper to take off if room is needed
+    # (SW_OPEN's entry carries the note).
     "UART": dict(nets=("RX0",)),
 }
-# Nets that a group of recipes_sw.py lays copper of and that stand in no group of SW: net -> why. The via walk of bus_report.py reads track ends only, and
-# such a net holds copper of an earlier stage that the walk cannot read (a pour over several pads), so the gate holds the net whole by KiCad's own
-# connectivity and prints its vias without a limit. An entry for a net of a group in SW fails.
+# Nets that a group of recipes_sw.py lays copper of and that stand in no group of SW: net -> (the vias on the net, why). The via walk of bus_report.py reads
+# track ends only, and such a net holds copper of an earlier stage that the walk cannot read (a pour over several pads), so the gate holds the net whole by
+# KiCad's own connectivity and holds the count of its vias to the figure here: more fails, and fewer fails too until the entry names the new count (review T,
+# T3: the count was printed and not held). An entry for a net of a group in SW fails. recipes_sw.OFF may name copper only of a net here or in a group of SW
+# (route_recipes.py, review T, T1).
 SW_WHOLE = {
-    "PACK-": "run s9b (study step D, the owner's decision of 2026-12-08 20:17Z): the pack stage's L3 run from Q11.2 to Q43.2 (14.4 mm, 2 vias) walled HS4_G and SOL_G3. recipes_sw.OFF takes it off with its F.Cu ends (32.1 mm, 2 vias) and group S9B lays the two links again: Q11.2 to Q10.2 (26.6 mm, 4 vias) and Q43.2 to Q10.2 (9.0 mm of F.Cu). PACK- is the reference of the inhibit drivers; its pour over Q41 and Q3 is no track end, so the via walk cannot hold it. 6 vias between Q11.2 and D21.2: 4 new, 2 standing on the south L3 run, which is not moved",
+    "PACK-": (6, "run s9b (study step D, the owner's decision of 2026-12-08 20:17Z): the pack stage's L3 run from Q11.2 to Q43.2 (14.4 mm, 2 vias) walled HS4_G and SOL_G3. recipes_sw.OFF takes it off with its F.Cu ends (32.1 mm, 2 vias) and group S9B lays the two links again: Q11.2 to Q10.2 (26.6 mm, 4 vias) and Q43.2 to Q10.2 (9.0 mm of F.Cu). PACK- is the reference of the inhibit drivers; its pour over Q41 and Q3 is no track end, so the via walk cannot hold it. 6 vias between Q11.2 and D21.2, all six in series: 4 new, 2 standing on the south L3 run, which is not moved. Any one open inhibits the solar input (review T, T5): a later plan adds no seventh"),
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
 # An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than
@@ -536,7 +544,7 @@ SW_OPEN = {
                      "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
     # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most); run s9b laid HS4_G's and SOL_G3's
     "SW_COM": (("D21.1@F.Cu", "J15.1@F.Cu"), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; the links J30.2 to D21.1 and J15.1 to D21.1 (22.9 and 26.4 mm) have no way on this copper"),
-    "RX0": (("J18.6@*",), "run s9b: U18.69 to D2.2 is laid (67.5 mm, 6 vias); the link U18.69 to the payload connector's pin J18.6 has no way on this copper while PACK- keeps its south L3 run (trial w1 of that run lays it with the run moved, and then finds no way to D2.2)"),
+    "RX0": (("J18.6@*",), "run s9b: U18.69 to D2.2 is laid (67.5 mm, 6 vias, an LED tap; routing debt, review T: the first copper to take off if room is needed); the link U18.69 to the payload connector's pin J18.6 has no way on this copper while PACK- keeps its south L3 run (trial w1 of that run lays it with the run moved, and then finds no way to D2.2)"),
     "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
                  "run s7x: SW2.A, SW2.A', TP2.1 and J16.2 are one laid piece (2 vias between SW2 and TP2); the MCU's pin U18.14 with its pull-up R1 and capacitor C94 "
                  "is the other. The link between them (40.9 mm apart, across the MCU's west side) has no way within 6 vias on this copper, and none within 8 "

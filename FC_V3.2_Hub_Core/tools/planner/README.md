@@ -557,6 +557,23 @@ Four of the new vias stand at the edge of the VBUSP pour of L5 (HS4_G's at (178.
 as before; points under the limit per leg: U45 3400, U49 1918, U48 1114, U10 2515, U12 2173, U37 1678, RF_VCC U13 187 (4797 in all).
 `outside 0.2`: 0 of 1457 fail; `nodes 0.5 6000`: 0 fail; `check 60`: 0 differ.
 
+## Run s9c: the conditions of reviews S and T, tools and text only (2026-12-09)
+
+No copper moved (copper hash 522acae16fb28ea8 before and after).
+
+| Finding | What holds it now | Where |
+| --- | --- | --- |
+| T1: `recipes_sw.OFF` could take off copper of any net with 0 FAIL lines | an OFF item may name copper only of a net in `buses.SW_WHOLE` or in a group of `buses.SW`; any other net fails the pass before it touches copper, and the board is not written | `route_recipes.py --sw` |
+| T3: PACK-'s vias were printed, not held | the `SW_WHOLE` entry is (vias on the net, why): PACK- 6. More fails; fewer fails until the entry names the new count | `buses.py`, `bus_report.py` |
+| T8: the case "run again on the routed board" passed on a pass without OFF | the second pass prints how many listed items are off the board already (15), and the case reads that line | `route_recipes.py`, `gates_test.py` |
+| S1: U31.1's name and figure were tested as two substrings | `on_one_line()`: both on one line of the gate's output | `gates_test.py` |
+| S2: the Q41.4 entry put 0.0084 mm2 in the band at Q41 | text only, bound 0.004 as decided 2026-12-08: the band held 0.0051 mm2 before and after; the 0.0084 mm2 was a sliver between U31's pad rows 4.3 mm north; the pocket is 5.62 mm2 (7.27 before run s9a) | `buses.py` |
+
+**Routing debt named by review T (T2): RX0 U18.69 to D2.2.** 67.5 mm and 6 vias (the limit, no entry) for an LED tap, while the data link U18.69 to
+J18.6 is open. It is the first copper to take off if a plan needs room from (173.65, 157.55) to (187.20, 113.75): its lines in `S9B`, the group
+`UART` and the RX0 entry of `SW_OPEN` go together (41 open, 879 vias, the L5 slot at (174.20..176.55, 148.10..151.25) back at 2.63 mm2; review
+T's figures, not built). The note stands in `buses.SW_OPEN["RX0"]`, which the bus gate prints.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

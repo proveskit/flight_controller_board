@@ -33,6 +33,8 @@ off it; --check fails when a barrel or the second join is gone, and when a line 
 Connectivity cross-check (review G, G2 / G3): the via walk joins a track by its ends only, so every net it walked is held against KiCad's
 own connectivity (the board's CONNECTIVITY_DATA): both must join the same pads, piece for piece, twin pads of one pin whose copper overlaps
 taken as one land. --check fails on a difference and prints the net, the pads and both sources.
+Nets of buses.SW_WHOLE (review T, T3): copper of an earlier stage that a group of recipes_sw.py lays again and that the walk cannot read (PACK-: a pour
+over several pads). Each is held whole by KiCad's connectivity and to the count of vias its entry names: --check fails on a break, on more vias and on fewer.
 """
 import math
 import os
@@ -803,14 +805,18 @@ for name, v in SW.items():
             bad.append(f"{n} (analog) runs beside the switching line {nz[0]} for {nz[1]:.1f} mm at under {SW_NOISY_GAP} mm, over {SW_NOISY_MAX:.0f} mm")
 bad += [f"SW_VIA_WAIVER names {n_}: no net of a group in buses.SW" for n_ in sorted(SW_VIA_WAIVER) if not any(n_ in v_["nets"] for v_ in SW.values())]
 # nets a group of recipes_sw.py lays copper of that are in no group of buses.SW, because the via walk cannot read their earlier copper (buses.SW_WHOLE):
-# held whole by KiCad's own connectivity, their vias printed and not gated
-for n, why in SW_WHOLE.items():
+# held whole by KiCad's own connectivity, and to the count of vias their entry names (review T, T3)
+for n, (most, why) in SW_WHOLE.items():
     r = measure(n, SW_NOISY_GAP)
     GRAPH.pop(n, None)      # the walk reads track ends only and such a net holds pours: it is not held against KiCad's connectivity below
-    print(f"sw whole {n}: {'whole' if r['whole'] else 'OPEN'}, {sum(r['length'].values()):.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0) + f"), {r['vias']} vias on the net (not gated), beside at under {SW_NOISY_GAP}: "
+    print(f"sw whole {n}: {'whole' if r['whole'] else 'OPEN'}, {sum(r['length'].values()):.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0) + f"), {r['vias']} vias on the net (its entry names {most}), beside at under {SW_NOISY_GAP}: "
           + (", ".join(f"{o} {d:.1f} mm" for o, d in sorted(r["beside"].items(), key=lambda kv: -kv[1])[:6] if d >= 0.5) or "nothing for 0.5 mm or more") + f", not over solid ground {r['off_ground']:.1f} mm: {why}")
     if not r["whole"]:
         bad.append(f"{n} is not whole")
+    if r["vias"] > most:
+        bad.append(f"{n} holds {r['vias']} vias, over the {most} its SW_WHOLE entry names")
+    if r["vias"] < most:
+        bad.append(f"{n} holds {r['vias']} vias: its SW_WHOLE entry names {most}, write the count the board holds")
     if any(n in v_["nets"] for v_ in SW.values()):
         bad.append(f"SW_WHOLE names {n}: a net of a group in buses.SW is held by that group")
 

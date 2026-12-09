@@ -136,6 +136,11 @@ def case(name, ok, detail=""):
     print("%s  %s%s" % ("ok  " if ok else "FAIL", name, (": " + detail.strip().splitlines()[-1][:150]) if detail.strip() else ""))
 
 
+def on_one_line(out, *parts):
+    """Some one line of the output holds every part (review S, S1: two parts tested apart were met by two different lines)."""
+    return any(all(p in line for p in parts) for line in out.splitlines())
+
+
 def copy_board(src, dst):
     for e in ("kicad_pcb", "kicad_pro", "kicad_dru"):
         shutil.copyfile(src[:-len("kicad_pcb")] + e, dst[:-len("kicad_pcb")] + e)
@@ -987,7 +992,9 @@ def main():
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
     case("escape: the routed board has no walled pad but the listed ones: INH_EN3's joined pads in the pocket at Q41 (0.0051 mm2 over its bound 0.004, run s9a), and R177.1 with U41.2, no via spot clear of their own pads",
          rc == 0 and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 2
-         and "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3] largest via spot 0.0051 mm2, under 0.05 (bound 0.004)" in out, out + err)
+         and "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3] largest via spot 0.0051 mm2, under 0.05 (bound 0.004)" in out
+         and on_one_line(out, "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3]", "5.62 mm2 since run s9a", "a sliver between U31's pad rows 4.3 mm north of Q41.4")      # review S, S2: the entry's text names where each figure stood
+         and "0.0084 mm2 with the via's land" not in out, out + err)
     # run s9a: Q5.4 to U31.1 is laid, PROT_DOUT is whole and U31.1's WALLED_EARLIER entry is gone: put back, the gate names it not needed
     u31 = '    "U31.1": ("PROT_DOUT", 0.008, "i2c", "put back"),\n'
     d = tools(work, "esc_u31_back", [("buses.py", "WALLED_EARLIER = {\n", "WALLED_EARLIER = {\n" + u31)])
@@ -1000,8 +1007,15 @@ def main():
     d = tools(work, "esc_ownpad", [("buses.py", '    "R177.1": ("FACE3_ENABLE", 0.0, "i2c", ', '    "R177.0": ("FACE3_ENABLE", 0.0, "?", ')])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), nodout, os.path.join(work, "esc")])
     case("escape: a pad whose only via spot stands on a pad of its net fails without its entry",
-         rc == 1 and "FAIL escape: R177.1, U41.2 [FACE3_ENABLE]" in out and "is walled in: no via spot in reach" in out and "FAIL escape: U31.1 [PROT_DOUT]" in out
-         and "largest via spot 0.0141 mm2" in out and " 2 walled in and not listed" in out, out + err)
+         rc == 1 and on_one_line(out, "FAIL escape: R177.1, U41.2 [FACE3_ENABLE]", "is walled in: no via spot in reach")
+         and on_one_line(out, "FAIL escape: U31.1 [PROT_DOUT]", "largest via spot 0.0141 mm2") and " 2 walled in and not listed" in out, out + err)
+    # review S, S1: until run s9c this case tested U31.1's name and its figure as two substrings, and on 342d1d2 two different lines met them (U31.1's own
+    # line read 0.0168, the 0.0084 was the pocket's). The two lines as that board printed them: the old test passes on them, the one-line test must not
+    two = ("    WALLED-EARLIER: Q41.4, R136.1 [INH_EN3] largest via spot 0.0084 mm2, under 0.05 (bound 0.008): text\n"
+           "FAIL escape: U31.1 [PROT_DOUT] at (145.92, 168.72) is walled in: largest via spot 0.0168 mm2 (under 0.05), no way to another island of the net\n")
+    case("escape: a pad's name and a figure count only on one line of the gate's output (342d1d2's two lines: U31.1 with 0.0168, the pocket with 0.0084)",
+         "FAIL escape: U31.1 [PROT_DOUT]" in two and "largest via spot 0.0084 mm2" in two and not on_one_line(two, "FAIL escape: U31.1 [PROT_DOUT]", "largest via spot 0.0084 mm2")
+         and on_one_line(two, "FAIL escape: U31.1 [PROT_DOUT]", "largest via spot 0.0168 mm2"), two)
     d = tools(work, "esc_viainpad", [("escape_check.py", "                if smd:      # no via in a pad", "                if False:      # no via in a pad"),
                                      ("buses.py", "WALLED_EARLIER = {\n", "WALLED_EARLIER = {\n" + u31)])
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), nodout, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
@@ -1009,6 +1023,7 @@ def main():
          rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "the WALLED_EARLIER entry R177.1 is not needed" not in out
          and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and ", 1 failures" in out, out + err)
     # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot (0.0084 clear of their pads); each passed as the other's way out.
+    # [review S, S2: that 0.0084 was a sliver between U31's pad rows, not the band at Q41, which held 0.0051 then as now: buses._Q41_POCKET]
     # Run s7u laid the link between them (one cluster, one entry), so the two-pad case is read on the board with that 1.2 mm line taken off
     pocket = ['    "%s": ("INH_EN3", 0.004, "late", _Q41_POCKET + _Q41_BOUND),\n' % k for k in ("Q41.4", "R136.1")]
     d = tools(work, "esc_pocket_joined", [("buses.py", pocket[0], "")])
@@ -1283,13 +1298,30 @@ def main():
     fb = without_longest(rb, copy_board(routed, os.path.join(work, "packfault.kicad_pcb")), "PACK-", "L3_SIG")
     rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
     case("sw: PACK- with its longest L3 line taken out fails as not whole (SW_WHOLE), and by no other line", rc == 1 and "FAIL PACK- is not whole" in out and out.count("FAIL") == 1, out + err)
+    # review T, T3: the SW_WHOLE entry names the vias the net holds (PACK-: 6, all in series on the solar drivers' reference) and the gate holds the board to it
+    rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: PACK- passes with the 6 vias its SW_WHOLE entry names", rc == 0 and on_one_line(out, "sw whole PACK-: whole", "6 vias on the net (its entry names 6)"), out + err)
+    v7 = copy_board(routed, os.path.join(work, "pack_via7.kicad_pcb"))      # a seventh via on PACK-'s own F.Cu line Q43.2 to Q10.2, by a process of its own
+    rc, out, err = run([py, "-c", "import sys, pcbnew\nb = pcbnew.LoadBoard(sys.argv[1])\n"
+                        "t = max((t for t in b.GetTracks() if t.GetClass() == 'PCB_TRACK' and t.GetNetname().endswith('/PACK-') and t.GetLayer() == pcbnew.F_Cu), key=lambda t: (t.GetLength(), t.GetStart().x, t.GetStart().y))\n"
+                        "v = pcbnew.PCB_VIA(b); v.SetPosition(pcbnew.VECTOR2I((t.GetStart().x + t.GetEnd().x) // 2, (t.GetStart().y + t.GetEnd().y) // 2)); v.SetWidth(pcbnew.FromMM(0.6)); v.SetDrill(pcbnew.FromMM(0.3))\n"
+                        "v.SetNet(t.GetNet()); b.Add(v); b.Save(sys.argv[1]); print('VIA7', sum(1 for x in b.GetTracks() if x.GetClass() == 'PCB_VIA' and x.GetNetname().endswith('/PACK-')))", v7])
+    seven = "VIA7 7" in out
+    rc, out, err = run([py, os.path.join(sound, br), v7, "--check"])
+    case("sw: PACK- with a seventh via fails (review T, T3), whole as it is, and by that line alone",
+         seven and rc == 1 and "FAIL PACK- holds 7 vias, over the 6 its SW_WHOLE entry names" in out and "FAIL PACK- is not whole" not in out and out.count("FAIL") == 1, out + err)
+    d = tools(work, "sw_whole_loose", [("buses.py", '    "PACK-": (6, "run s9b', '    "PACK-": (7, "run s9b')])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a SW_WHOLE entry that names more vias than the net holds fails (no room kept in the table)",
+         rc == 1 and "FAIL PACK- holds 6 vias: its SW_WHOLE entry names 7, write the count the board holds" in out and out.count("FAIL") == 1, out + err)
     d = tools(work, "sw_whole_twice", [("buses.py", '    "UART": dict(nets=("RX0",)),', '    "UART": dict(nets=("RX0", "PACK-")),')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a net named in SW_WHOLE and in a group of SW fails", rc == 1 and "SW_WHOLE names PACK-: a net of a group in buses.SW is held by that group" in out, out + err)
     rr = "route_recipes.py"
     rc, out, err = run([py, os.path.join(sound, rr), copy_board(routed, os.path.join(work, "sw_again.kicad_pcb")), "--sw"])
-    case("sw pass: run again on the routed board it takes nothing off, lays nothing and passes",
-         rc == 0 and "taken off" not in out and "switch control pass: 0 segments, 0 vias, 0 zones, all locked; 0 drawing errors" in out, out + err)
+    case("sw pass: run again on the routed board it takes nothing off, lays nothing, names the 15 listed items as off the board already and passes",      # review T, T8: the line of the 15 is what a pass without OFF does not print
+         rc == 0 and "taken off" not in out and "switch control pass: 0 segments, 0 vias, 0 zones, all locked; 0 drawing errors" in out
+         and "switch control pass: 15 segments and vias of recipes_sw.OFF are off the board already, their groups' copper is laid (the pass run again)" in out, out + err)
     # one standing F.Cu segment of the pack stage's PACK- copper, from U18's centre, read by a process of its own (a board loaded here leaves later loads bare)
     rc, seg, err = run([py, "-c", "import sys, pcbnew\nb = pcbnew.LoadBoard(sys.argv[1]); u = b.FindFootprintByReference('U18').GetPosition()\n"
                         "t = min((t for t in b.GetTracks() if t.GetClass() == 'PCB_TRACK' and not t.IsLocked() and t.GetNetname().endswith('/PACK-') and t.GetLayer() == pcbnew.F_Cu), "
@@ -1299,6 +1331,25 @@ def main():
     rc, out, err = run([py, os.path.join(d, rr), copy_board(routed, os.path.join(work, "sw_off_more.kicad_pcb")), "--sw"])
     case("sw pass: a standing segment of the pack stage named in recipes_sw.OFF comes off, matched to the nm (1 taken off, 0 drawing errors)",
          rc == 0 and "switch control pass: 1 segments and vias of an earlier stage taken off (recipes_sw.OFF)" in out and "; 0 drawing errors" in out, out + err)
+    # review T, T1: OFF may name copper only of a net that buses.SW_WHOLE or a group of buses.SW holds. The reviewer's case: one more item naming the standing
+    # L3 segment of B- (the cells' negative, pack stage) from (141.65, 169.38) took it off with 0 FAIL lines in every gate. It fails now, and the board file is not written
+    rc, seg, err = run([py, "-c", "import sys, pcbnew\nb = pcbnew.LoadBoard(sys.argv[1]); u = b.FindFootprintByReference('U18').GetPosition()\n"
+                        "t = next(t for t in b.GetTracks() if t.GetClass() == 'PCB_TRACK' and t.GetNetname().endswith('/B-') and b.GetLayerName(t.GetLayer()) == 'L3_SIG' and (t.GetStart().x, t.GetStart().y) == (141650000, 169380000))\n"
+                        "print('SEG', [(round((q.x - u.x) / 1e6, 6), round((q.y - u.y) / 1e6, 6)) for q in (t.GetStart(), t.GetEnd())])", routed])
+    seg = next((l[4:] for l in seg.splitlines() if l.startswith("SEG ")), "[(0, 0), (1, 0)]")
+    d = tools(work, "sw_off_foreign", [("recipes_sw.py", "OFF = {\n    's9b': [\n", "OFF = {\n    's9b': [\n        ('trk', 'U31.6@U18', %s, 0.25, 'L3'),\n" % seg)])
+    fb = copy_board(routed, os.path.join(work, "sw_off_foreign.kicad_pcb"))
+    before = open(fb, "rb").read()
+    rc, out, err = run([py, os.path.join(d, rr), fb, "--sw"])
+    case("sw pass: a recipes_sw.OFF item naming a B- segment fails, B- is held by no table; nothing is taken off and the board file is not written (review T, T1)",
+         rc == 1 and seg.startswith("[(-20.6, 8.63)") and "FAIL s9b U31.6@U18: recipes_sw.OFF names copper of B-, a net that neither buses.SW_WHOLE nor a group of buses.SW holds" in out
+         and out.count("FAIL") == 1 and "taken off" not in out and "; 1 drawing errors" in out and open(fb, "rb").read() == before, out + err)
+    d = tools(work, "sw_off_unheld", [("buses.py", '    "PACK-": (6, "run s9b', '    "PACK--": (6, "run s9b')])
+    fb = copy_board(routed, os.path.join(work, "sw_off_unheld.kicad_pcb"))
+    rc, out, err = run([py, os.path.join(d, rr), fb, "--sw"])
+    case("sw pass: with PACK- out of SW_WHOLE each of the 15 items of the s9b list fails, and the board file is not written",
+         rc == 1 and out.count("FAIL s9b D21.2@U18: recipes_sw.OFF names copper of PACK-, a net that neither buses.SW_WHOLE nor a group of buses.SW holds") == 15
+         and "taken off" not in out and open(fb, "rb").read() == before, out + err)
     # the group's first PACK- line named on B.Cu: the board then does not hold the group's copper, and the listed copper is off it since the build
     d = tools(work, "sw_stale", [("recipes_sw.py", "    ('trk', 'D21.2@U18', [(23.0, -14.05), (23.85, -14.9), (23.85, -21.15), (22.75, -22.25)], 0.25, 'F'),", "    ('trk', 'D21.2@U18', [(23.0, -14.05), (23.85, -14.9), (23.85, -21.15), (22.75, -22.25)], 0.25, 'B'),")])
     rc, out, err = run([py, os.path.join(d, rr), copy_board(routed, os.path.join(work, "sw_stale.kicad_pcb")), "--sw"])

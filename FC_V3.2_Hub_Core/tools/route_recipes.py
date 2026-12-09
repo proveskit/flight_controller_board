@@ -15,7 +15,10 @@ lines, group by group, each a plan made on the routed board) in the same way, af
 A group may name copper of an earlier stage that it lays again in another place (recipes_sw.OFF, group name -> items in
 the groups' own form): the pass takes exactly those segments and vias off before it lays the groups, the one removal
 it makes. A listed item that is not on the board is a drawing error (a stale list), unless the board holds every track
-of that group already (the pass run a second time).
+of that group already (the pass run a second time; it then says how many listed items are off the board already).
+An OFF item may name copper only of a net that a gate holds afterwards: a net of buses.SW_WHOLE or of a group of
+buses.SW (bus_report.py fails a break of either). Any other net fails the pass before any copper is touched, and the
+board is not written (review T, T1: one item naming a B- segment took it off and every gate passed).
 --late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
 table gives an orientation (a courtyard that then overlaps another part's is a drawing error). A tile may name
 copper_late_off=: tracks of its own copper= that were drawn for a moved part's first place; the late pass takes
@@ -52,7 +55,7 @@ LAYER = {"F": pcbnew.F_Cu, "L3": pcbnew.In2_Cu, "B": pcbnew.B_Cu, "L5": pcbnew.I
 VIA_D, VIA_DR = 0.6, 0.3
 I2C = "--i2c" in sys.argv
 SW = "--sw" in sys.argv
-LATE = "--late" in sys.argv or SKETCH or I2C or SW      # a pass that adds to the board and removes nothing
+LATE = "--late" in sys.argv or SKETCH or I2C or SW      # a pass that adds to the board; it removes only what copper_late_off (--late) and recipes_sw.OFF (--sw) name
 removed_t = [] if LATE else [t for t in b.GetTracks() if t.IsLocked()]      # kept referenced, like the zones below
 for t in removed_t:
     b.Remove(t)
@@ -168,6 +171,17 @@ for t_ in (T.TILES if LATE and not SKETCH and not I2C and not SW else ()):
                 n_off += 1
 if n_off:
     print(f"late moves: {n_off} segments drawn for a moved part's first place taken off")
+if SW and getattr(recipes_sw, "OFF", None):      # review T, T1: OFF takes copper off only of a net that the bus gate holds afterwards
+    import buses  # noqa: E402
+    held_nets = set(buses.SW_WHOLE) | {n for g in buses.SW.values() for n in g["nets"]}
+    foreign = [f"{g_name} {it[1]}: recipes_sw.OFF names copper of {n}, a net that neither buses.SW_WHOLE nor a group of buses.SW holds: the pass stops before it touches copper and the board is not written"
+               for g_name, g_off in recipes_sw.OFF.items() for it in g_off for n in [frame(it[1])[0].GetNet().GetNetname().split("/")[-1]] if n not in held_nets]
+    if foreign:
+        print(f"reference copper, switch control pass: 0 segments, 0 vias, 0 zones, all locked; {len(bad + foreign)} drawing errors")
+        for x in bad + foreign:
+            print("FAIL", x)
+        sys.exit(1)
+n_gone = 0
 for g_name, g_off in (getattr(recipes_sw, "OFF", {}).items() if SW else ()):      # copper of an earlier stage that the group lays again elsewhere
     g_items = dict(recipes_sw.GROUPS)[g_name]
     g_segs = [(frame(it[1])[0].GetNetname(), LAYER[it[4]] if len(it) > 4 else pcbnew.F_Cu, V(a), V(e))
@@ -194,6 +208,7 @@ for g_name, g_off in (getattr(recipes_sw, "OFF", {}).items() if SW else ()):    
                     want.append(f"segment {a}-{e}")
         if want and not g_laid:
             bad += [f"{g_name} {it[1]}: recipes_sw.OFF {w} is not on the board (a stale list), and the group's copper is not laid yet" for w in want]
+        n_gone += len(want) if g_laid else 0
         for tr in found:
             have.discard((tr.GetNetname(), tr.GetClass(), tr.GetLayer(), tr.GetStart().x, tr.GetStart().y, tr.GetEnd().x, tr.GetEnd().y))
             b.Remove(tr)
@@ -201,6 +216,8 @@ for g_name, g_off in (getattr(recipes_sw, "OFF", {}).items() if SW else ()):    
             n_off += 1
 if SW and n_off:
     print(f"switch control pass: {n_off} segments and vias of an earlier stage taken off (recipes_sw.OFF)")
+if SW and n_gone:
+    print(f"switch control pass: {n_gone} segments and vias of recipes_sw.OFF are off the board already, their groups' copper is laid (the pass run again)")
 for tile_name, tile_copper in PASSES:
     t = dict(name=tile_name)
     for it in tile_copper:
