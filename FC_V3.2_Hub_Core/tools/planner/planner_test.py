@@ -247,6 +247,104 @@ r_real = [PL.SLOT.bounds(pl_, []) for pl_ in PL.SLOT.ADJ]
 case("plane bounds: on a plane without its voids every entry of NAMED is not needed (%d entries, each plane it names)" % len(real_named),
      sum(len(r["stale"]) for r in r_real) == sum(len(e[0]) for e in real_named) and all(len(e) == 6 and e[1] in ("slot", "row") and len(e[5]) > 20 for e in real_named), r_real)
 
+# run s10a, the slot retry (retry.py; item J3 of the open-links study scope3): a link the plane slot gate refused came off and stayed open. Now the
+# place the gate names is barred and the link is searched again, and the gate judges the new way like the first. The cases drive retry.judged(),
+# the function f9joint.py takes every link by, with the slot gate itself (planes.py on made-up planes) as the judge and a search that offers
+# its ways in a fixed order and leaves out the barred ones
+import retry as RT
+from shapely.geometry import LineString as _LS
+PL.SLOT.NAMED = (); PL.SLOT.NAMED_CROSS = ()
+res, said = pgate(planes(), pair(20.0, 15.0), thru(20.0, 15.0)); s_x = RT.slot_of(res["slots"][0]) if len(res["slots"]) == 1 else None
+res_b, said = pgate(planes(), vrow(n_slot, 0.9)); res_r, said = pgate(planes(), vrow(n_row, 1.35)); res_l5, said = pgate(planes(), pair(20.0, 3.5), thru(20.0, 3.5, "B.Cu", net="~{N}"))
+s_b = RT.slot_of(res_b["slots"][0]) if len(res_b["slots"]) == 1 else None; s_r = RT.slot_of(res_r["slots"][0]) if len(res_r["slots"]) == 1 else None
+s_5 = [RT.slot_of(t) for t in res_l5["slots"] if t.startswith("FAIL L5 slot (")]
+case("slot retry: the slot gate's own FAIL lines give the place to bar: the slot's box with the layer and net of the line across it (F.Cu, and B.Cu over an L5 cut), a slot over a size bound its box alone; a row over its length gives none",
+     s_x is not None and s_x[1] == (0, "Z") and s_x[0][0] < 20.0 and s_x[0][1] > 21.25 and s_x[0][2] < 15.0 < s_x[0][3] and s_b is not None and s_b[1] is None and s_b[0][1] - s_b[0][0] > BD["length"]
+     and len(res_r["slots"]) == 1 and res_r["slots"][0].startswith("FAIL L2 slot row (") and s_r is None and len(s_5) == 1 and s_5[0][1] == (2, "~{N}"), (res["slots"], res_b["slots"], res_r["slots"], res_l5["slots"]))
+case("slot retry: a FAIL line that names no slot's box (an entry that gives more than the board holds, a leg, another gate) gives no place and so no bar",
+     RT.slot_of("FAIL plane slot bounds: the entry of a test gives 4.5 mm2 and 4 mm, more than the board holds (3.95 mm2, 4.00 mm)") is None
+     and RT.slot_of("FAIL L5 leg VBUSP S -> LD: minimum cut 2.6 mm at (175.4..179.4, 131.6..132.8)") is None and RT.slot_of("FAIL escape: Q3.4 is walled in") is None)
+_REACH = 0.3 + PL.ANTIPAD + 0.05; _DISCS = (0.15, 0.3)
+case("slot retry: the bars. The link's own line across: its layer is shut to lines in the slot's box, once. Another net's line across or a size bound: the link's vias within an antipad's reach of the box "
+     "are barred by a disc of 0.15 mm, then 0.3 mm, then the box is; a via out of reach is not barred and the box is taken at once",
+     RT.slot_bars(((1.0, 2.0, 3.0, 4.0), (0, "Z")), "Z", [(1.5, 3.5)], 0, _DISCS, _REACH) == [("trk", 0, 1.0, 2.0, 3.0, 4.0)]
+     and RT.slot_bars(((1.0, 2.0, 3.0, 4.0), (0, "Z")), "Z", [], 1, _DISCS, _REACH, have=[("trk", 0, 1.0, 2.0, 3.0, 4.0)]) == []
+     and RT.slot_bars(((1.0, 2.0, 3.0, 4.0), (0, "Z")), "X", [(1.5, 3.5), (9.0, 9.0)], 0, _DISCS, _REACH) == [("disc", 1.5, 3.5, 0.15)]
+     and RT.slot_bars(((1.0, 2.0, 3.0, 4.0), None), "X", [(1.5, 3.5)], 1, _DISCS, _REACH) == [("disc", 1.5, 3.5, 0.3)]
+     and RT.slot_bars(((1.0, 2.0, 3.0, 4.0), None), "X", [(1.5, 3.5)], 2, _DISCS, _REACH) == [("box", 1.0, 2.0, 3.0, 4.0)]
+     and RT.slot_bars(((1.0, 2.0, 3.0, 4.0), None), "X", [(9.0, 9.0)], 0, _DISCS, _REACH) == [("box", 1.0, 2.0, 3.0, 4.0)]
+     and RT.via_bars([(1.0, 2.0, 3.0, 4.0)], [(1.5, 3.5)], 0, _DISCS, _REACH) == [("disc", 1.5, 3.5, 0.15)])
+
+
+def drive(net, ways, standing_vias=(), standing_tracks=(), retry_on=True, tries=3):
+    """One link of net taken by retry.judged() as f9joint.py takes it. ways: the search's ways in its order of choice, each (vias [(x, y)], lines
+    [(layer index, a, e)]); the search lays the first one no bar shuts. The judge is the slot gate on the plan as it stands. Returns (taken, the ways
+    laid, the gate's verdict on each, the bars set, the link's copper left on the plan)."""
+    state = dict(vias=[], tracks=[]); bars = []; laid = []; verdicts = []; lname = ("F.Cu", "L3_SIG", "B.Cu")
+
+    def barred(w):
+        for x, y in w[0]:
+            if any((q[0] == "disc" and math.hypot(x - q[1], y - q[2]) <= q[3] + 1e-9) or (q[0] == "box" and q[1] - _REACH <= x <= q[2] + _REACH and q[3] - _REACH <= y <= q[4] + _REACH) for q in bars): return True
+        return any(q[0] == "trk" and q[1] == k and _LS([a_, e_]).intersects(box(q[2], q[4], q[3], q[5]).buffer(0.1)) for k, a_, e_ in w[1] for q in bars)
+
+    def lay():
+        w = next((w for w in ways if not barred(w)), None)
+        if w is None: return False
+        state["vias"] = [via(net, x, y) for x, y in w[0]]; state["tracks"] = [t for k, a_, e_ in w[1] for t in trk(net, [a_, e_], lname[k])]; laid.append(w); return True
+
+    def judge():
+        r_, _ = pgate(planes(), list(standing_vias) + state["vias"], list(standing_tracks) + state["tracks"]); verdicts.append(list(r_["slots"])); return r_["slots"] or None
+
+    def refuse(why, again):
+        set_ = [(v["x"], v["y"]) for v in state["vias"]]; state["vias"] = []; state["tracks"] = []
+        slot = RT.slot_of(why[0]) if retry_on else None
+        new = RT.slot_bars(slot, net, set_, again, _DISCS, _REACH, bars) if (slot and again < tries) else []
+        bars.extend(new); return bool(new)
+
+    return RT.judged(lay, judge, refuse, tries), laid, verdicts, bars, state
+
+
+Yv = [via("Y", 21.2, 15.0)]; Zl = trk("Z", [(20.6, 13), (20.6, 17)])
+via_ways = [([(20.0, 15.0)], []), ([(19.9, 15.0)], []), ([(19.7, 15.0)], [])]      # 1.2, 1.3 and 1.5 mm from the standing via of Y: the web stands from 1.301 mm (0.2 mm of copper)
+took, laid, verdicts, bars, state = drive("X", via_ways, Yv, Zl)
+case("slot retry: a link whose via merges with a standing via under another net's line is refused, its via is barred 0.15 mm round where it stood, and the next way (1.5 mm off the standing via) is judged and taken",
+     took and [w[0][0] for w in laid] == [(20.0, 15.0), (19.7, 15.0)] and len(verdicts) == 2 and len(verdicts[0]) == 1 and " Z " in verdicts[0][0] and verdicts[1] == [] and bars == [("disc", 20.0, 15.0, 0.15)]
+     and [(v["x"], v["y"]) for v in state["vias"]] == [(19.7, 15.0)], (took, laid, verdicts, bars))
+took0, laid0, verdicts0, bars0, state0 = drive("X", via_ways, Yv, Zl, retry_on=False)
+case("slot retry: with the retry off (S7_SLOTRETRY=0, the loop as it was) the same link is refused once and stays open with no bar set",
+     not took0 and len(laid0) == 1 and len(verdicts0) == 1 and bars0 == [] and state0["vias"] == [], (took0, laid0, verdicts0, bars0))
+Wv = Yv + [via("W", 18.8, 15.0)]; Zl2 = Zl + trk("Z", [(19.4, 13), (19.4, 17)])
+wall_ways = [([(20.0, 15.0)], []), ([(19.8, 15.0)], []), ([(20.3, 15.0)], []), ([(19.6, 15.0)], [])]      # every site between the two standing vias merges with one of them under a line of Z
+took, laid, verdicts, bars, state = drive("X", wall_ways, Wv, Zl2)
+case("slot retry: where every way the search finds merges with a standing via under another net's line, each way laid is judged, the gate refuses each, and the link ends open with none of its copper on the plan "
+     "(a retried way is not taken on trust)",
+     not took and len(laid) >= 3 and len(verdicts) == len(laid) and all(len(v) >= 1 for v in verdicts) and state["vias"] == [] and state["tracks"] == [] and any(q[0] == "box" for q in bars), (took, laid, verdicts, bars))
+slot2 = [via("Y", 21.2, 15.0), via("V", 20.0, 15.0)]      # a standing slot of two vias, under the bounds, no line across it
+line_ways = [([], [(0, (20.6, 13.0), (20.6, 17.0))]), ([], [(1, (20.6, 13.0), (20.6, 17.0))]), ([], [(0, (23.0, 13.0), (23.0, 17.0))])]      # across the slot on F.Cu, across it on L3, round it on F.Cu
+took, laid, verdicts, bars, state = drive("X", line_ways, slot2)
+case("slot retry: a link whose own line runs across a standing slot is refused and F.Cu is shut to lines in the slot's box; the next way crosses the slot on L3 and the gate refuses that too (the bar was one layer's, "
+     "the judgment is the gate's); the third way, round the slot, is taken",
+     took and [w[1][0][0] for w in laid] == [0, 1, 0] and laid[-1][1][0][1] == (23.0, 13.0) and len(verdicts) == 3 and "F.Cu X " in verdicts[0][0] and "L3 X " in verdicts[1][0] and verdicts[2] == []
+     and [q[:2] for q in bars] == [("trk", 0), ("trk", 1)], (took, laid, verdicts, bars))
+calls = []
+took = RT.judged(lambda: calls.append("lay") or True, lambda: calls.append("judge") or ("a gate's reason",), lambda why, again: calls.append("refuse %d" % again) or True, 2)
+case("slot retry: judged() lays at most 1 + tries ways, judges every one, and gives False when the gates named the last one too, whatever refuse() answers",
+     took is False and calls == ["lay", "judge", "refuse 0", "lay", "judge", "refuse 1", "lay", "judge", "refuse 2"], calls)
+calls = []
+took = RT.judged(lambda: calls.append("lay") or len(calls) < 3, lambda: calls.append("judge") or ("a gate's reason",), lambda why, again: calls.append("refuse") or True, 5)
+case("slot retry: when the search finds no way after a refusal the link is open, and nothing is judged that was not laid", took is False and calls == ["lay", "judge", "refuse", "lay"], calls)
+PL.SLOT.NAMED = real_named; PL.SLOT.NAMED_CROSS = real_cross
+import buses_lim as BLM
+
+
+def stops(text):
+    try: BLM.named(text); return False
+    except AssertionError: return True
+
+
+case("via limits by net (SWQ_NETLIM): 'A=6:8,~{B}=4' gives A 6 then 8 and ~{B} 4, nothing gives no net; a limit over the 8 a named entry may hold, limits that fall and a net without a limit stop the plan",
+     BLM.named("A=6:8,~{B}=4") == {"A": (6, 8), "~{B}": (4,)} and BLM.named("") == {} and BLM.named(None) == {} and BLM.MOST == 8 and stops("A=6:9") and stops("A=8:6") and stops("A=") and stops("=6"))
+
 # the via bars (viabar.py, viabar.txt): the VBUSP neck on L5 reads 2.8 mm of 2.8, and the loop steps a via 0.15 mm off a failure (review L, L1)
 import viabar as VB
 vix = lambda x: int(round((x - 100.0) / 0.05)); viy = lambda y: int(round((y - 100.0) / 0.05))

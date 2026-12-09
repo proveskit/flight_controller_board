@@ -38,6 +38,7 @@ and the search against made-up boards.
 | `viabar.py`, `legprobe.py`, `gridflow.c` | The boxes of `viabar.txt` as the plan and `gndv.py` read them; the point-by-point measure of where one more via cuts any L5 leg of `tiles.L5_FEED` under the limit, the boxes made from it, and the checks of those boxes ("Leg boxes" below). |
 | `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
 | `vcheck.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks. |
+| `retry.py` | What the loop does with a link a gate refused: `judged()` takes every link (a way is kept only when the gates pass the plan as it then stands), `slot_of()` and `slot_bars()` read the place of a slot gate refusal and give the bars for the next search ("Run s10a"). |
 | `planes.py` | The build's plane gates on the virtual board, by the gates' own code: `l5_leg_check.judge()`, `plane_slot_check.judge()`, `l5_whole.count()` (the count of `layer_plan.py --check`). |
 | `kfill.py` | The same three gates on KiCad's own fill: the virtual board's vias and tracks put on the base board in memory, the zones filled, nothing saved. The measure `planes.py` is held against. |
 | `pb_s7u.json` | Plan pb of run s7u as tracks and vias off and on: a case of `gates_test.py`. |
@@ -98,7 +99,8 @@ Since run s7v the same virtual board must also pass the build's plane gates (`pl
 plane slot check and the count of `layer_plan.py --check`. A link whose via cuts an L5 leg under the limit comes off and is searched again
 with its via barred from where it stood: a disc of 0.15 mm round the via, then 0.3 mm (`S7_LEGDISC`), and last the box of the cut as the gate
 prints it with 0.6 mm round it. The gate judges each new place. Every bar stays for the rest of the plan (`legbars` in the report). A link that
-fails the slot gate or splits a pour comes off and stays open.
+fails the slot gate is searched again in the same way since run s10a ("Run s10a": its own line across a slot shuts that layer in the slot's box,
+else its vias are barred as for a leg cut; `S7_SLOTRETRY=0` leaves it open as before). A link that splits a pour comes off and stays open.
 
 ### The virtual planes
 
@@ -583,6 +585,41 @@ copper, one FAIL line an item, and does not write the board: `s9b` lays no coppe
 lays again. What it does not hold: a group that lays copper of a net may still name any copper of that net; whether the net's pads stay joined
 is then the bus gate's to say, and a piece that joins no two pads of the tables is held by the fan-out gate (an MCU pin's stub) or by nothing.
 
+**The slot retry (item J3 of the open-links study, routing/stage6/scope3).** Until this run a link that the plane slot gate refused came off and
+stayed open. `retry.py` holds what the loop does with a refused link, and `f9joint.py` takes every link through `retry.judged()`: a way is laid,
+the gates judge the plan as it then stands, and the link stays only when they name nothing. After a refusal the way is off again. `slot_of()` reads
+the slot's box, and the layer and net of the line across it, from the gate's own FAIL line; `slot_bars()` gives the bars for the next search:
+
+| The slot gate's line | Bar for the next search |
+| --- | --- |
+| the link's own line runs across a slot | that layer is shut to lines within 0.1 mm of the slot's box |
+| another net's line across the cut that the link's via made, or a slot over its area or length bound | each via of the try within an antipad's reach of the box: a disc of 0.15 mm, then 0.3 mm (`S7_LEGDISC`), then the box with 0.6 mm round it, as for an L5 leg cut |
+| a row over its length bound; an entry that gives more than the board holds | none: the link stays open |
+
+A bar is no judgment: the way found after it goes through the same gates, and one they refuse comes off like the first (`planner_test.py`, the
+"slot retry" cases, with the slot gate itself as the judge). Bars stay for the rest of the plan (`legbars` in the report). `S7_SLOTRETRY=0` gives
+the loop as it was. A row is not retried: its box is the whole row's, and the last bar would shut that box to vias for the rest of the plan (plan
+jn below: FACE3_ENABLE's row refusal ended with (153.2..157.1, 169.8..172.7) barred).
+
+`SWQ_NETLIM=net=6:8,...` gives a named net its own via limits in place of `SWQ_LIM` and `SWQ_HARD` (`buses_lim.named()`, 8 at most). The study
+planned the enable, fault and inhibit lines at 6 then 8 beside the other open nets at 4 then 6, and its run jt1 cannot be made again without the
+setting. A link laid over the gate's limit still needs its named entry in `tools/buses.py`.
+
+Measured on the board of copper hash 522acae16fb28ea8 (40 open links), no start list, 4 vias then 6. None of these plans is built.
+
+| Plan | Settings | Links closed | Slot refusals (searched again) | Reviewed nets laid again | New mm, vias | `vcheck.sh` |
+| --- | --- | --- | --- | --- | --- | --- |
+| xold, x0, xs | frozen, the 26 open signal nets alone (32 links): the tools of a47c561, retry off, retry on | 0 of 32; the three logs are equal line for line | 0 | none | 0 | not run |
+| j0 | joint, two passes: the stock scope and the 15 other open nets (62 nets, 58 links); retry off | 3: Net-(IC3-EVI) R14.1 to TP6.1, RX1 U18.24 to J18.10, and in pass 2 SW_COM J30.2 to D21.1 | 15 (0) | SDA1, `~{MUX_RESET}` | 381, 19 | PASS |
+| jr | as j0 with the retry on and the study's `SWQ_NETLIM` (seven nets at 6:8) | the same 3 links, all in pass 1 | 11 (3; SW_COM's ends in the link) | BATT_SCL, SDA1, `~{MUX_RESET}` | 475, 25 | FAIL: 1 clearance breach |
+| jn | as j0 with the retry on and rows retried too (not kept) | 4: `~{EFUSE_FLT}` U49.4 to U18.84, BIAS_BAT, SW_COM J30.2 to D21.1, Net-(IC3-EVI) | 9 (9) | BATT_SCL, BATT_SDA, F0_SDA, SCL0, SDA1 | 983, 38 | not run |
+
+Plan jr is the study's run jt1 item for item (tracks, vias, links, held spots, bars) and its log line for line. **It fails the virtual board,
+which the study did not run:** BATT_SCL laid again leaves pad U35.1 from (173.20, 143.05), 0.1 mm west of where its reviewed line left
+(173.30, 143.05), and its F.Cu line to (174.15, 142.10) stands 0.175 mm from the ground pad U35.2 (`check.py`, 1 breach; the netclass asks 0.2).
+The clearance check runs in `vcheck.sh` only, not in the loop ("Not modelled"), so the loop took the link that moved BATT_SCL. Why the search
+left the pad from a node 0.275 mm from the neighbour pad's copper was not traced, and nothing is fixed here: read `vcheck.sh` before any use of a plan.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.
@@ -591,6 +628,7 @@ is then the bus gate's to say, and a piece that joins no two pads of the tables 
 - The ILM bar does not follow a movable line that is laid again, and the load-enable rule (`buses.SW_LOAD`) has no bar: the loop refuses the
   link that breaks either rule, it does not steer the search away.
 - Run jg8 of the F9 replay cannot be made again: its links lie on their own net's copper.
-- A link the loop refuses is not searched another way, but for the held spots and the L5 leg cuts: a refused link stays open.
+- A link the loop refuses is not searched another way, but for the held spots, the L5 leg cuts and (run s10a) the plane slots: a link refused by the
+  beside-rules, the angle gate or a split pour stays open.
 - The loop runs the escape gate, the beside-rules, the angle gate and the plane gates. The via and FIRE keep-outs and the clearance check run in `vcheck.sh` only
   (their bars held in every plan so far).

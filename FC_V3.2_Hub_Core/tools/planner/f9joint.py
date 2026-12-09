@@ -8,6 +8,7 @@ import study, f9nets as s7nets
 os.environ["SWQ_NETS"] = ",".join(s7nets.ALL)
 from planlib import *
 import viabar as _viabar
+import retry
 import defq, defs
 tag = sys.argv[1]; spec = json.loads(sys.argv[2]) if len(sys.argv) > 2 else {}; NIT = int(os.environ.get("SWQ_NIT", "10"))
 LIM = int(os.environ.get("SWQ_LIM", "6")); HARD = int(os.environ.get("SWQ_HARD", "8")); P0 = float(os.environ.get("SWQ_P0", "0.6")); PG = float(os.environ.get("SWQ_PG", "1.5")); HINC = 0.7
@@ -201,7 +202,8 @@ def newcu():
 t0 = time.time()
 MODE = os.environ.get("SWQ_MODE", "greedy"); DEPTH = int(os.environ.get("SWQ_DEPTH", "2")); SOFTS = [float(x) for x in os.environ.get("SWQ_SOFTS", "5,60").split(",")]
 VERB = os.environ.get("SWQ_VERB", "0") == "1"; ONLY = [x for x in os.environ.get("SWQ_ONLY", "").split(",") if x]
-lims = lambda n: (GLIM(n),) if (n in s7nets.MOVABLE or "ILM" in n or "FIRE" in n) else (LIM, HARD)      # an analog current-monitor line has no 8-via entry
+NETLIM = buses_lim.named(os.environ.get("SWQ_NETLIM")); assert all(n in s7nets.ALL for n in NETLIM), "SWQ_NETLIM names nets the plan does not hold: %s" % [n for n in NETLIM if n not in s7nets.ALL]
+lims = lambda n: (GLIM(n),) if (n in s7nets.MOVABLE or "ILM" in n or "FIRE" in n) else NETLIM.get(n, (LIM, HARD))      # an analog current-monitor line has no 8-via entry; SWQ_NETLIM: a named net's own limits
 
 
 CORR = {}; CW = float(os.environ.get("SWQ_CW", "0.076"))
@@ -288,7 +290,8 @@ PLANES = ORACLE and os.environ.get("S7_PLANES", "1") != "0"; BASEPLANE = set(); 
 if PLANES:
     import planes as _pn, re as _re
     from shapely.geometry import Point as _spoint
-    BARTXT = lambda q: ("%.2f mm round (%.2f, %.2f)" % (q[3], q[1], q[2])) if q[0] == "disc" else "(%.1f..%.1f, %.1f..%.1f) and %.2f mm round it" % (q[1:] + (VR + _pn.ANTIPAD + 0.05,))
+    REACH = VR + _pn.ANTIPAD + 0.05      # an antipad's radius round a cut's box: a via within it can have made the cut
+    BARTXT = lambda q: ("vias barred: %.2f mm round (%.2f, %.2f)" % (q[3], q[1], q[2])) if q[0] == "disc" else ("lines barred on %s in (%.2f..%.2f, %.2f..%.2f)" % ((_RLN[q[1]],) + q[2:])) if q[0] == "trk" else "vias barred: (%.1f..%.1f, %.1f..%.1f) and %.2f mm round it" % (q[1:] + (REACH,))
     _PLN = _pn.Planes(B0 + "/now.json")
     _ESCS = open(B0 + "/esc.json").read()
 
@@ -299,41 +302,54 @@ def virtual_now():
 
 
 def oracle(base=False):
-    """None when the plan as it stands passes the gates, else (the reason, the pads whose via spots are to be held, the boxes to shut to new vias)."""
+    """None when the plan as it stands passes the gates, else (the reason, the pads whose via spots are to be held, the boxes of the plane cuts to
+    bar, the slot of a slot gate refusal as retry.slot_of() reads it or None)."""
     d_, plan = virtual_now(); res, reg, said = _ks.gate(d_); w = _ks.walled(said); bad, _ = _bg.breaches(d_["tracks"], list(plan))
     if base:
         BASEFAIL.update(x[0] for x in w); BASEBUS.update((b_[0], b_[2]) for b_ in bad)
         if PLANES: BASEPLANE.update(t for ts in _PLN.check(d_, say=lambda t: None).values() for t in ts)
         return None
     w = [x for x in w if x[0] not in BASEFAIL]; bad = [b_ for b_ in bad if (b_[0], b_[2]) not in BASEBUS]
-    if w: return ("escape, " + w[0][0][len("FAIL escape: "):][:110], sorted({p for _, ps in w for p in ps}), [])
-    if bad: return ("bus spacing, %s %.1f mm beside %s" % (bad[0][0], bad[0][3], bad[0][2]), [], [])
+    if w: return ("escape, " + w[0][0][len("FAIL escape: "):][:110], sorted({p for _, ps in w for p in ps}), [], None)
+    if bad: return ("bus spacing, %s %.1f mm beside %s" % (bad[0][0], bad[0][3], bad[0][2]), [], [], None)
     j = _jt.joints(d_, plan) + _jt.beside_own(d_, plan)
-    if j: return ("joint, " + j[0], [], [])
+    if j: return ("joint, " + j[0], [], [], None)
     if PLANES:
         pr = _PLN.check(d_, say=lambda t: None)
         for g, name in (("leg", "L5 leg"), ("slots", "plane slot"), ("whole", "L5 pour")):
             f = [t for t in pr[g] if t not in BASEPLANE]
             if f:      # the place of a cut: the box the leg gate prints
                 boxes = sorted({tuple(float(v) for v in m) for t in f for m in _re.findall(r"at \(([0-9.]+)\.\.([0-9.]+), ([0-9.]+)\.\.([0-9.]+)\)", t)}) if g == "leg" else []
-                return (name + ", " + f[0][len("FAIL "):][:130], [], boxes)
+                slot = retry.slot_of(f[0]) if (g == "slots" and SLOTRETRY) else None      # run s10a: the slot gate's first line names the place to bar
+                return (name + ", " + f[0][len("FAIL "):][:130], [], [slot[0]] if slot else boxes, slot)
     return None
+
+
+SLOTRETRY = os.environ.get("S7_SLOTRETRY", "1") != "0"      # run s10a: a link the slot gate refused is searched again (0: it stays open, as before)
+
+
+def shut(bars):
+    """The bars of retry.via_bars() and retry.slot_bars() shut on the maps for the rest of the plan and kept in LEGBARS. A disc or a box is shut to
+    new vias (a box with an antipad's radius round it); a "trk" bar shuts its layer to lines whose centre comes within 0.1 mm of the slot's box."""
+    pl.cur = "viabar"
+    for q in bars:
+        if q[0] == "disc": pl.bar(None, _spoint(q[1], q[2]), q[3])
+        elif q[0] == "box": pl.bar(None, _sbox(q[1], q[3] - 1e-3, q[2], q[4] + 1e-3), REACH)
+        else: pl.bar(q[1], _sbox(q[2], q[4] - 1e-3, q[3], q[5] + 1e-3), 0.1)
+        LEGBARS.append(q)
+    pl.cur = "reserve"; return bars
 
 
 def legbar(boxes, vias, k):
     """The k-th bar for a link whose via cut an L5 leg under the limit. boxes: the cuts, (x0, x1, y0, y1) as the gate prints them; vias: the vias
     the link set. While k is under len(LEGDISC), each of those vias that stands within an antipad's reach of a cut is barred by a disc of
     LEGDISC[k] mm; after that the boxes themselves are, an antipad's radius round them. Returns the new bars."""
-    reach = VR + _pn.ANTIPAD + 0.05; new = []
-    if k < len(LEGDISC):
-        new = [("disc", x, y, LEGDISC[k]) for x, y in sorted(vias) if any(x0 - reach <= x <= x1 + reach and y0 - reach <= y <= y1 + reach for x0, x1, y0, y1 in boxes)]
-    if not new: new = [("box",) + q for q in boxes]
-    new = [q for q in new if q not in LEGBARS]; pl.cur = "viabar"
-    for q in new:
-        if q[0] == "disc": pl.bar(None, _spoint(q[1], q[2]), q[3])
-        else: pl.bar(None, _sbox(q[1], q[3] - 1e-3, q[2], q[4] + 1e-3), reach)
-        LEGBARS.append(q)
-    pl.cur = "reserve"; return new
+    return shut(retry.via_bars(boxes, vias, k, LEGDISC, REACH, LEGBARS))
+
+
+def slotbar(slot, net, vias, k):
+    """The k-th bar for a link of net that the plane slot gate refused (retry.slot_bars()). Returns the new bars."""
+    return shut(retry.slot_bars(slot, net, vias, k, LEGDISC, REACH, LEGBARS))
 
 
 def hold(pads):
@@ -352,19 +368,29 @@ def greedy():
             if joined(leg): continue
             name = "%s %s-%s" % leg[:3]; ok = False; t1 = time.time()
             for soft in [0.0] + SOFTS:
-                for again in range(1 + (LEGTRIES if PLANES else 1)):      # again: once more at this price after the via spots of the pads the link walled were held (once), or after the place of an L5 leg cut was shut to vias
-                    s = pl.snap(); b0 = set(blob); nlog = len(pl.log)
+                st = {}
+
+                def back():
+                    pl.restore(st["snap"]); blob.clear(); blob.update(st["blob"]); del pl.log[st["nlog"]:]
+
+                def lay_way():
+                    st.update(snap=pl.snap(), blob=set(blob), nlog=len(pl.log))
                     ok = hard(leg) if not soft else place(leg, DEPTH, set(), soft)
                     if ok and soft:      # every reviewed net whole again, within its limit
                         opn, worst = stats(); ok = not any(opn[m] or worst.get(m, 0) > GLIM(m) for m in s7nets.MOVABLE if m not in blob)
-                    why = oracle() if (ok and ORACLE) else None
-                    if ok and not why: break
-                    vnow = {tuple(v) for N in pl.nets.values() for v in N["vias"]} if (why and why[2]) else set()
-                    pl.restore(s); blob.clear(); blob.update(b0); del pl.log[nlog:]; ok = False
-                    new = hold(why[1]) if (why and why[1] and not again) else []
-                    bars = legbar(why[2], vnow - {tuple(v) for N in pl.nets.values() for v in N["vias"]}, again) if (why and why[2] and again < LEGTRIES) else []
-                    if why: NORACLE[why[0].split(",")[0]] += 1; print("  pass %d %s: taken off again (soft %.0f): %s; %d via spots held for %s%s" % (ps, name, soft, why[0], len(new), ", ".join(why[1]) or "none", "".join("; vias barred: " + BARTXT(q) for q in bars)), flush=True)
-                    if not new and not bars: break
+                    if not ok: back()
+                    return ok
+
+                def refuse(why, again):      # again: once more at this price after the via spots of the pads the link walled were held (once), or after the place of a plane cut was barred
+                    vnow = {tuple(v) for N in pl.nets.values() for v in N["vias"]} if why[2] else set()
+                    back()
+                    new = hold(why[1]) if (why[1] and not again) else []
+                    set_ = vnow - {tuple(v) for N in pl.nets.values() for v in N["vias"]}      # the vias this try set
+                    bars = (slotbar(why[3], leg[0], set_, again) if why[3] else legbar(why[2], set_, again)) if (why[2] and again < LEGTRIES) else []
+                    NORACLE[why[0].split(",")[0]] += 1; print("  pass %d %s: taken off again (soft %.0f): %s; %d via spots held for %s%s" % (ps, name, soft, why[0], len(new), ", ".join(why[1]) or "none", "".join("; " + BARTXT(q) for q in bars)), flush=True)
+                    return bool(new or bars)
+
+                ok = retry.judged(lay_way, oracle if ORACLE else (lambda: None), refuse, LEGTRIES if PLANES else 1)
                 if ok: break
             got += ok
             print("  pass %d %s: %s%s, %.0f s" % (ps, name, "laid" if ok else "no way", "" if not ok or not soft else " with rip-up (soft %.0f); reviewed nets laid again so far %s" % (soft, sorted(set(s7nets.MOVABLE) - blob)), time.time() - t1), flush=True)
@@ -378,7 +404,7 @@ if MODE == "greedy":
     if ORACLE: oracle(base=True); print("gates in the loop: on the base the escape gate names %d failures of copper, the bus rules %d, the plane gates %d%s" % (len(BASEFAIL), len(BASEBUS), len(BASEPLANE), "" if PLANES else " (off)"), flush=True)
     greedy()
     if ORACLE: print("gates in the loop: links taken off again %s; via spots held %d: %s" % (dict(NORACLE), len(HELD), ", ".join("%s %s" % (h["net"], "/".join(h["pads"][:2])) for h in HELD)), flush=True)
-    if PLANES: print("gates in the loop: L5 leg cuts shut to new vias %d: %s" % (len(LEGBARS), "; ".join(BARTXT(q) for q in LEGBARS) or "none"), flush=True)
+    if PLANES: print("gates in the loop: plane cuts barred %d: %s" % (len(LEGBARS), "; ".join(BARTXT(q) for q in LEGBARS) or "none"), flush=True)
 else:
     c0 = conflicts(0.0); print("base: %d movable nets held, conflicts among them and the board %s" % (len(blob), c0), flush=True)
     opn, worst = stats(); print("base: open in scope %d of %d %s" % (sum(opn[n] for n in SC), NL, {n: opn[n] for n in SC if opn[n]}), flush=True)
