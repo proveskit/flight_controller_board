@@ -3,6 +3,7 @@ re-laid net taken off and the plan's lines and vias (new links and re-laid nets)
 fire_keepout_check.py), <out>/now.json + slots.json + plan.json (for check.py) and <out>/moved.json (what each re-laid reviewed net changed)."""
 import sys, os, json, math
 from emit_cut import cut, inside
+from cal import linew
 HERE = os.path.dirname(os.path.abspath(__file__)); S = os.environ["PLANNER_WORK"]
 BL = json.load(open(S + "/base0/blobs.json")); RL = ["F.Cu", "L3_SIG", "B.Cu"]; sh = lambda n: n.split("/")[-1]; r4 = lambda v: round(v, 4)
 
@@ -26,7 +27,8 @@ def virtual(d, plan, relaid, gnd=()):
                 ts = [0.0] + cut(a, c) + [1.0]
                 for t0, t1 in zip(ts, ts[1:]):
                     p0 = (a[0] + t0 * (c[0] - a[0]), a[1] + t0 * (c[1] - a[1])); p1 = (a[0] + t1 * (c[0] - a[0]), a[1] + t1 * (c[1] - a[1])); mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
-                    w = 0.15 if inside(mid) and inside(p0) and inside(p1) else 0.2
+                    w = 0.15 if inside(mid) and inside(p0) and inside(p1) else linew(n)
+                    assert w >= linew(n) or linew(n) == 0.2, "%s: a wide line inside the 0.15 mm region" % n
                     d["tracks"].append(dict(tmpl_t, net=full[n], layer=RL[k], w=w, x1=p0[0], y1=p0[1], x2=p1[0], y2=p1[1], arc=False)); nt += 1
         for x, y in e["vias"]:
             d["vias"].append(dict(tmpl_v, net=full[n], x=x, y=y, d=0.6, drill=0.3, top="F.Cu", bot="B.Cu")); nv += 1

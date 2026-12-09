@@ -1278,6 +1278,32 @@ def main():
     fb = without_longest(rb, copy_board(routed, os.path.join(work, "swfault.kicad_pcb")), "FIRE_DEPLOY2_B", "L3_SIG")
     rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
     case("sw: a FIRE line with a line taken out fails as not whole", rc == 1 and "FAIL FIRE_DEPLOY2_B is not whole" in out, out + err)
+    # run s9b: PACK- is a net that a group of recipes_sw.py lays copper of and that stands in no group of SW (buses.SW_WHOLE): held whole by KiCad's
+    # connectivity. The pass that lays the group takes off exactly the copper recipes_sw.OFF names (the pack stage's L3 run from Q11.2 to Q43.2)
+    fb = without_longest(rb, copy_board(routed, os.path.join(work, "packfault.kicad_pcb")), "PACK-", "L3_SIG")
+    rc, out, err = run([py, os.path.join(sound, br), fb, "--check"])
+    case("sw: PACK- with its longest L3 line taken out fails as not whole (SW_WHOLE), and by no other line", rc == 1 and "FAIL PACK- is not whole" in out and out.count("FAIL") == 1, out + err)
+    d = tools(work, "sw_whole_twice", [("buses.py", '    "UART": dict(nets=("RX0",)),', '    "UART": dict(nets=("RX0", "PACK-")),')])
+    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a net named in SW_WHOLE and in a group of SW fails", rc == 1 and "SW_WHOLE names PACK-: a net of a group in buses.SW is held by that group" in out, out + err)
+    rr = "route_recipes.py"
+    rc, out, err = run([py, os.path.join(sound, rr), copy_board(routed, os.path.join(work, "sw_again.kicad_pcb")), "--sw"])
+    case("sw pass: run again on the routed board it takes nothing off, lays nothing and passes",
+         rc == 0 and "taken off" not in out and "switch control pass: 0 segments, 0 vias, 0 zones, all locked; 0 drawing errors" in out, out + err)
+    # one standing F.Cu segment of the pack stage's PACK- copper, from U18's centre, read by a process of its own (a board loaded here leaves later loads bare)
+    rc, seg, err = run([py, "-c", "import sys, pcbnew\nb = pcbnew.LoadBoard(sys.argv[1]); u = b.FindFootprintByReference('U18').GetPosition()\n"
+                        "t = min((t for t in b.GetTracks() if t.GetClass() == 'PCB_TRACK' and not t.IsLocked() and t.GetNetname().endswith('/PACK-') and t.GetLayer() == pcbnew.F_Cu), "
+                        "key=lambda t: (t.GetStart().x, t.GetStart().y, t.GetEnd().x, t.GetEnd().y))\nprint('SEG', [(round((q.x - u.x) / 1e6, 6), round((q.y - u.y) / 1e6, 6)) for q in (t.GetStart(), t.GetEnd())])", routed])
+    seg = next(l[4:] for l in seg.splitlines() if l.startswith("SEG "))
+    d = tools(work, "sw_off_more", [("recipes_sw.py", "OFF = {\n    's9b': [\n", "OFF = {\n    's9b': [\n        ('trk', 'D21.2@U18', %s, 0.25, 'F'),\n" % seg)])
+    rc, out, err = run([py, os.path.join(d, rr), copy_board(routed, os.path.join(work, "sw_off_more.kicad_pcb")), "--sw"])
+    case("sw pass: a standing segment of the pack stage named in recipes_sw.OFF comes off, matched to the nm (1 taken off, 0 drawing errors)",
+         rc == 0 and "switch control pass: 1 segments and vias of an earlier stage taken off (recipes_sw.OFF)" in out and "; 0 drawing errors" in out, out + err)
+    # the group's first PACK- line named on B.Cu: the board then does not hold the group's copper, and the listed copper is off it since the build
+    d = tools(work, "sw_stale", [("recipes_sw.py", "    ('trk', 'D21.2@U18', [(23.0, -14.05), (23.85, -14.9), (23.85, -21.15), (22.75, -22.25)], 0.25, 'F'),", "    ('trk', 'D21.2@U18', [(23.0, -14.05), (23.85, -14.9), (23.85, -21.15), (22.75, -22.25)], 0.25, 'B'),")])
+    rc, out, err = run([py, os.path.join(d, rr), copy_board(routed, os.path.join(work, "sw_stale.kicad_pcb")), "--sw"])
+    case("sw pass: a recipes_sw.OFF list the board does not follow fails item by item when the group's copper is not all laid (13 segments and 2 vias, each a FAIL line)",
+         rc == 1 and out.count("FAIL s9b D21.2@U18: recipes_sw.OFF ") == 15 and out.count("is not on the board (a stale list), and the group's copper is not laid yet") == 15 and "taken off" not in out, out + err)
     # the enables of run s6z (group ENABLES): FACE4_ENABLE holds 8 vias by its named, bounded entry of SW_VIA_WAIVER and by nothing else
     w0 = '"FACE4_ENABLE": (8, 8,'
     for name, edits, want in (
@@ -1520,8 +1546,13 @@ def main():
     nb = [t for t in slot0[1] if t.startswith("plane slot bounds")]
     # run s9a: two more slots on each plane (37 -> 39, 84 -> 86): PROT_DOUT's via (141.25, 167.00) with the standing PACK_LS barrel at (141.93, 165.91), 1.93 mm2, and the vias of
     # PROT_COUT and PROT_DOUT at U31 (146.00, 169.60) and (146.00, 168.75), 1.80 mm2; both under the bounds, no line of another net across them
-    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 39 slots, 82 rows, 1 + 2 named; L5: 86 slots, 78 rows, 5 + 3 named)",
-         len(nb) == 3 and all("39 slots of merged antipads" in t and "; 1 named); 82 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "86 slots of merged antipads" in nb[2] and "; 5 named); 78 rows" in nb[2]
+    # run s9b: four more slots on each plane (39 -> 43, 86 -> 90), all under the bounds, no line of another net across them. L2 and L4: PACK-'s via (173.20, 133.90)
+    # with the standing VSOLAR barrel (172.95, 133.00), 1.85 mm2; RX0's (176.00, 150.70) with SCL0's (175.40, 150.10), 1.80 mm2; HS4_G's (178.95, 144.25) with HS2_G's
+    # (178.10, 144.25), 1.80 mm2; RX0's (181.00, 134.85) and PACK-'s (182.05, 135.05) with SOL_G2's (181.65, 134.25), 2.69 mm2. L5: the last one (2.69 mm2); RX0's
+    # (187.20, 113.75) with a ground barrel (187.84, 114.45), 1.87 mm2; two cuts that no hole holds (the crossing case below: 23 -> 25); and the slot at
+    # (174.20..176.55, 148.10..151.25) holds RX0's via (176.00, 150.70) as its fourth barrel, 3.47 mm2 (2.63 before; bound 4). L5 rows 78 -> 77
+    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 43 slots, 82 rows, 1 + 2 named; L5: 90 slots, 77 rows, 5 + 3 named)",
+         len(nb) == 3 and all("43 slots of merged antipads" in t and "; 1 named); 82 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "90 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
@@ -1577,8 +1608,8 @@ def main():
          and sum(t.startswith("FAIL plane slot crossing: the NAMED_CROSS entry") and "is not needed" in t for t in out.splitlines()) == 1, (out + err)[-300:])
     nx = [t for t in slot0[1] if t.startswith("plane slot crossings")]
     case("plane crossing: the routed board holds one standing line over a cut that no hole holds, named with its measure (F2_SCL on B.Cu, 0.34 mm over the L5 cut at (102.40, 147.50)); "
-         "23 such cuts are judged on L5, none on L2 and L4",
-         nx == ["plane slot crossings L5: 23 cuts of two or more vias that no hole holds are judged as slots; 1 standing crossings named"], str(nx))
+         "25 such cuts are judged on L5 (23 before run s9b), none on L2 and L4",
+         nx == ["plane slot crossings L5: 25 cuts of two or more vias that no hole holds are judged as slots; 1 standing crossings named"], str(nx))
     d = tools(work, "cross_unnamed", [("plane_slot_check.py", "NAMED_CROSS = (\n", "NAMED_CROSS = ()\n_WASX = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
     case("plane crossing: without its named entry the routed board fails once, by F2_SCL's line",

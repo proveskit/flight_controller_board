@@ -12,6 +12,10 @@ PLACED stands elsewhere; with no recipe file, or an empty one, it passes without
 moves no part.
 --sw lays the switch control and fault lines (recipes_sw.py: the FIRE lines, the enables, ~{EFUSE_FLT} and the ILM
 lines, group by group, each a plan made on the routed board) in the same way, after the I2C pass, and moves no part.
+A group may name copper of an earlier stage that it lays again in another place (recipes_sw.OFF, group name -> items in
+the groups' own form): the pass takes exactly those segments and vias off before it lays the groups, the one removal
+it makes. A listed item that is not on the board is a drawing error (a stale list), unless the board holds every track
+of that group already (the pass run a second time).
 --late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
 table gives an orientation (a courtyard that then overlaps another part's is a drawing error). A tile may name
 copper_late_off=: tracks of its own copper= that were drawn for a moved part's first place; the late pass takes
@@ -92,7 +96,7 @@ for ref in (T.LATE_MOVE if LATE and not SKETCH and not I2C and not SW else {}):
             bad.append(f"{ref} moved to ({mm(to.x):.3f}, {mm(to.y):.3f}) overlaps the courtyard of {o.GetReference()}")
 
 
-def frame(spec):
+def frame(spec, nd=4):
     spec, _, other = spec.partition("@")        # "U8.3@R108": net of U8.3, coordinates in R108's frame
     ref, num = spec.split(".")
     pad = next(p for p in fps[ref].Pads() if p.GetNumber() == num)
@@ -101,7 +105,7 @@ def frame(spec):
 
     def to_board(q):
         x, y = rot(q[0], q[1], deg)
-        return round(ox + x, 4), round(oy + y, 4)
+        return round(ox + x, nd), round(oy + y, nd)
     return pad, to_board
 
 
@@ -164,6 +168,39 @@ for t_ in (T.TILES if LATE and not SKETCH and not I2C and not SW else ()):
                 n_off += 1
 if n_off:
     print(f"late moves: {n_off} segments drawn for a moved part's first place taken off")
+for g_name, g_off in (getattr(recipes_sw, "OFF", {}).items() if SW else ()):      # copper of an earlier stage that the group lays again elsewhere
+    g_items = dict(recipes_sw.GROUPS)[g_name]
+    g_segs = [(frame(it[1])[0].GetNetname(), LAYER[it[4]] if len(it) > 4 else pcbnew.F_Cu, V(a), V(e))
+              for it in g_items if it[0] == "trk" for pts in [[frame(it[1])[1](q) for q in it[2]]] for a, e in zip(pts, pts[1:])]
+    g_laid = bool(g_segs) and all((n, "PCB_TRACK", l, a.x, a.y, e.x, e.y) in have for n, l, a, e in g_segs)
+    Vn = lambda q: pcbnew.VECTOR2I(int(round(q[0] * 1e6)), int(round(q[1] * 1e6)))      # to the nm: pcbnew.FromMM cuts 170.724118 mm to 170724117
+    for it in g_off:
+        pad, to_board = frame(it[1], 6)      # a searched stage's copper stands off the 0.1 um lattice the drawn copper keeps
+        netname = pad.GetNet().GetNetname()
+        if it[0] == "via":
+            q = Vn(to_board(it[2]))
+            found = [x for x in b.GetTracks() if x.GetClass() == "PCB_VIA" and x.GetNetname() == netname and x.GetPosition() == q]
+            want = [f"via at {to_board(it[2])}"] if not found else []
+        else:
+            pts = [to_board(q) for q in it[2]]
+            layer = LAYER[it[4]] if len(it) > 4 else pcbnew.F_Cu
+            found, want = [], []
+            for a, e in zip(pts, pts[1:]):
+                ends = {(Vn(a).x, Vn(a).y), (Vn(e).x, Vn(e).y)}
+                hit = [x for x in b.GetTracks() if x.GetClass() == "PCB_TRACK" and x.GetLayer() == layer and x.GetNetname() == netname
+                       and {(x.GetStart().x, x.GetStart().y), (x.GetEnd().x, x.GetEnd().y)} == ends]
+                found += hit
+                if not hit:
+                    want.append(f"segment {a}-{e}")
+        if want and not g_laid:
+            bad += [f"{g_name} {it[1]}: recipes_sw.OFF {w} is not on the board (a stale list), and the group's copper is not laid yet" for w in want]
+        for tr in found:
+            have.discard((tr.GetNetname(), tr.GetClass(), tr.GetLayer(), tr.GetStart().x, tr.GetStart().y, tr.GetEnd().x, tr.GetEnd().y))
+            b.Remove(tr)
+            removed_t.append(tr)
+            n_off += 1
+if SW and n_off:
+    print(f"switch control pass: {n_off} segments and vias of an earlier stage taken off (recipes_sw.OFF)")
 for tile_name, tile_copper in PASSES:
     t = dict(name=tile_name)
     for it in tile_copper:

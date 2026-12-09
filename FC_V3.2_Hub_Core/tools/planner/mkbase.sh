@@ -5,6 +5,7 @@
 #   base0/now.json        the board dump (dump.py); base0/esc.json the gates' dump (tools/escape_dump.py), the base of the virtual board
 #   base0/blobs.json      the plan-laid copper of every recipe net (mkblobs.py: recipes_i2c.I2C and every group of recipes_sw.GROUPS)
 #   basef/gate.npz        the static maps with the reason of every shut cell (gridr.py; bars at the gates' reading, cal.py)
+#   basef/gate_w.npz      with F9_WIDE set: the same maps for a line of that width (a wider planned net reads these: cal.py, planlib.py)
 #   basef/slots.json      the merged-antipad slots of the planes (slots.py)
 # About 2 minutes. Run it again after any build that changes copper: a plan holds for the board it was made on.
 B=$(cd "$(dirname "$1")" && pwd)/$(basename "$1")
@@ -17,5 +18,7 @@ $KP mkblobs.py "$B" "$W/base0/now.json" "$W/base0/pre.json" "$W/base0/blobs.json
 rm -f "$W/base0/pre.json"; cp "$W/base0/now.json" "$W/basef/now.json"
 export SWQ_NETS="$($V -c "import f9nets; print(','.join(f9nets.ALL))")"
 $V gridr.py "$W/basef/now.json" "$W/basef/gate.npz" > "$W/basef/gate.log" 2>&1 || { echo "FAILED: gridr.py"; exit 1; }
+# a wider line (F9_WIDE, cal.py) reads static maps made for its width
+[ -z "$F9_WIDE" ] || F9_HALFW=$($V -c "import cal; print(max(cal.WIDE.values()) / 2)") $V gridr.py "$W/basef/now.json" "$W/basef/gate_w.npz" > "$W/basef/gate_w.log" 2>&1 || { echo "FAILED: gridr.py (wide)"; exit 1; }
 $V slots.py "$W/basef/now.json" "$W/basef/slots.json" > "$W/basef/slots.log" 2>&1 || { echo "FAILED: slots.py"; exit 1; }
 tail -1 "$W/base0/dump.log"; head -1 "$W/base0/blobs.log"; $V viabar.py check "$W/base0"; echo BASEDONE

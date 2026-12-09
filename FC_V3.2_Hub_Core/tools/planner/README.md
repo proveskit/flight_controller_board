@@ -515,6 +515,48 @@ Two slots that stand one behind the other with a web of 0.30 mm or more between 
 when the void is narrower than `neck`. The leg gate, not this rule, judges what a via does to a fed pour.
 `python3 tools/plane_slot_check.py <board> --list` (KiCad python) prints the counts, the largest and each named item.
 
+## Run s9b: a line of the pack stage laid again, and a wider line (2026-12-09)
+
+Study step D (routing/stage6/scope2, runs pk6b, pk6o, pko): PACK-, the reference of the inhibit drivers, ran two 0.25 mm lines on L3 that the
+pack stage had searched, and the study read them as the wall of 19 open links. Two things were missing to plan them again.
+
+- **A net laid wider than 0.2 mm.** `F9_WIDE=<net>=<mm>` (one width, over 0.2 and under 0.3 mm; set it for every step, `mkbase.sh` too, like
+  `F9_EXTRA`). `mkbase.sh` then writes a second set of static maps for that width (`gate_w.npz`: `gridr.py` with `F9_HALFW`), the search reads
+  them for the named net, keeps it out of the MCU's escape area and 0.2 mm round it (a line is 0.15 mm wide inside), and reads the other planned
+  nets' copper and pads at the wider line's own distance (`Plan.occ_wide`: their stamps made again for its half width; a frozen plan only).
+  `check.py`, the virtual board and `emit_recipes.py` hold the line at its width. Two earlier forms are in the run's trail: one node grown round
+  every shut cell cost PACK- a via at tight places and let it into the 0.15 mm region; one node more to planned nets alone shut it out at Q11.1.
+- **Copper of an earlier stage taken off by the pass that lays it again.** `recipes_sw.OFF` names, group by group, segments and vias of an earlier
+  stage in the groups' own form (frame of U18), to the nm: a searched stage's copper stands off the 0.1 um lattice of drawn copper.
+  `route_recipes.py --sw` takes exactly those off before it lays the groups; a listed item that is not on the board is a drawing error, unless
+  the board holds the group's copper already. The planner reads such a plan from a what-if base: the dump of `mkbase.sh` with the listed copper
+  taken off (scratch/s9b/drop.py), and `kfill.py` is given the dump as it stood (`now_orig.json`) so that KiCad's fill takes it off too.
+
+Measured on the board of copper hash d12011c1849fa465 (44 open links), every plan frozen, no start list, 4 vias then 6, PACK- at 0.25 mm:
+
+| Trials | Off the base | Order | PACK- | Other links laid |
+| --- | --- | --- | --- | --- |
+| o2, o4 | both L3 runs | the other nets first | NOT whole: R134.2 to D21.2 has no way, also across other lines | 6 (o2), 6 (o4) |
+| o1, w1, z1, z2 | both L3 runs | PACK- first | whole, 72.5 to 73.0 mm, 6 vias between its farthest parts (both runs moved) | 4: HS4_G, SOL_G3 x2 (34.0 mm and 3 vias, 2.1 mm), RX0 to J18.6 (76.4 mm, 2 vias) |
+| w5 | both L3 runs | RX1, PACK-, RX0, SW_COM | whole, 6 vias | 4: RX1 in place of RX0 |
+| w6, w7, v6 | both L3 runs | HS4_G, SOL_G3, PACK-, then the rest | whole; the south run comes back in its own lane (2 vias), the north-east link takes 4 | 4: HS4_G, SOL_G3 x2 on F.Cu, RX0 to D2.2 (67.5 mm, 6 vias) |
+| j1 | both L3 runs, with the stock scope (64 nets) | PACK- first, 6 vias then 8 | NOT whole | INH_EN3 J15.2 to Q3.4 with rip-up; FDCAN1_RX at 8 vias |
+| y1 | both L3 runs, all 29 open nets | switch control first | NOT whole: no way beside INH_EN3 J15.2 to Q3.4 | |
+| f1, built | the north-east run alone | as w6 | whole: Q11.2 to Q10.2 26.6 mm, 4 vias; Q43.2 to Q10.2 9.0 mm of F.Cu | the same 4 as w6 |
+
+No trial with PACK- whole closed more than four other links, and the study's estimate was five. The south run (27 mm under the MCU's south
+edge) is the one way west to east there: SW_COM, RX0 and RX1 close together only without it (o2), and INH_EN3's link from J15.2 only with PACK-
+at 5 vias (j1, read from its worst count), over 6 with the north-east link. Moving it buys a swap of one RX0 link for the other, so plan f1 leaves it where
+it was reviewed and takes off the north-east run alone (14.4 mm of L3, 2 vias, with 17.7 mm of F.Cu at its ends). Plan f1 is group `S9B` of
+`recipes_sw.py` with its `OFF` list, 44 -> 40 open links. PACK- is in no group of `buses.SW`: the via walk of `bus_report.py` cannot read its
+pour over Q41 and Q3, so `buses.SW_WHOLE` holds it whole by KiCad's connectivity.
+
+Four of the new vias stand at the edge of the VBUSP pour of L5 (HS4_G's at (178.95, 144.25), RX0's at (173.65, 157.55), (178.70, 147.65) and
+(178.70, 145.95)); every gated leg still reads 2.8 mm of 2.8. The leg boxes were measured again on the built board (copper hash
+522acae16fb28ea8): pass 1 372 boxes, both passes 426 (414 before); least cut with one more via 1.4 mm on every VBUSP leg and 1.7 mm on RF_VCC,
+as before; points under the limit per leg: U45 3400, U49 1918, U48 1114, U10 2515, U12 2173, U37 1678, RF_VCC U13 187 (4797 in all).
+`outside 0.2`: 0 of 1457 fail; `nodes 0.5 6000`: 0 fail; `check 60`: 0 differ.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

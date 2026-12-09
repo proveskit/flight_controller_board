@@ -606,6 +606,23 @@ try:
     case("search: a T is reached down its lane at a right angle, by a full run", r is not None and r[-1][0] == 2 and r[-1][1] >= MINRUN, r)
     r = search((5, 5, 0), {(20, 10): 1 << 2}, wall)
     case("search: without the lane the own-copper bar holds (no way onto the line)", r is None, r)
+
+    # run s9b: a net laid wider than 0.2 mm (F9_WIDE, cal.py). check.py and the virtual board read its width: a 0.25 mm line 0.62 mm (centre) from a
+    # 0.6 mm via of another net leaves 0.195 mm, a 0.2 mm line 0.22 mm
+    wenv = lambda **kv: dict(os.environ, SWQ_BASE=work + "/chk", SWQ_NETS="x", **kv)
+    json.dump({"B": dict(tracks=[[0, [[5.0, 10.62], [15.0, 10.62]]]], vias=[])}, open(work + "/chk/plan.json", "w"))
+    r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "check.py"), work + "/chk/plan.json", "g1", "40"], capture_output=True, text=True, env=wenv())
+    r2 = subprocess.run([sys.executable, "-B", os.path.join(HERE, "check.py"), work + "/chk/plan.json", "g1", "40"], capture_output=True, text=True, env=wenv(F9_WIDE="B=0.25"))
+    case("wide: check.py reads a 0.2 mm line 0.62 mm from a via as no breach and the same line of a 0.25 mm net as one (gap 0.195)",
+         "\nBREACHES 0\n" in r.stdout and "\nBREACHES 1\n" in r2.stdout and "gap 0.195 to A" in r2.stdout, (r.stdout + r2.stdout + r2.stderr)[-400:])
+    cw = lambda v: subprocess.run([sys.executable, "-B", "-c", "import cal; print(cal.linew('B'), cal.linew('C'))"], capture_output=True, text=True, cwd=HERE, env=dict(os.environ, F9_WIDE=v))
+    case("wide: cal.linew gives the named net its width and every other net 0.2; a width of 0.3 mm or more, or two widths, stop",
+         cw("B=0.25").stdout.split() == ["0.25", "0.2"] and cw("").stdout.split() == ["0.2", "0.2"] and cw("B=0.35").returncode != 0 and cw("B=0.25,C=0.22").returncode != 0, cw("B=0.25").stdout + cw("B=0.35").stderr[-200:])
+    os.makedirs(work + "/wvb/base0"); json.dump({}, open(work + "/wvb/base0/blobs.json", "w")); shutil.copy(lib, work + "/wvb/astar.dylib")
+    vbw = lambda v: subprocess.run([sys.executable, "-B", "-c", "import vb\nd = dict(pads=[dict(net='/s/B')], tracks=[dict(net='x', layer='F.Cu', w=0.2, x1=0, y1=0, x2=1, y2=0, arc=False)], "
+                                    "vias=[dict(net='x', x=0, y=0, d=0.6, drill=0.3, top='F.Cu', bot='B.Cu')])\nvb.virtual(d, {'B': dict(tracks=[(0, [(1, 1), (5, 1)])], vias=[])}, [])\nprint(d['tracks'][-1]['w'])"],
+                                   capture_output=True, text=True, cwd=HERE, env=dict(os.environ, PLANNER_WORK=work + "/wvb", SWQ_NETS="B", F9_WIDE=v))
+    case("wide: the virtual board holds the line at its width (0.25), and at 0.2 without the setting", vbw("B=0.25").stdout.strip() == "0.25" and vbw("").stdout.strip() == "0.2", vbw("B=0.25").stdout + vbw("B=0.25").stderr[-300:])
 finally: shutil.rmtree(work, ignore_errors=True)
 print("planner_test: %d cases, %d failed%s" % (NCASE[0], len(FAILED), (": " + "; ".join(FAILED)) if FAILED else ""))
 sys.exit(1 if FAILED else 0)

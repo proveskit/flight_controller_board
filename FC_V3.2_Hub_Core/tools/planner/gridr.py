@@ -6,6 +6,8 @@ from rv import *
 from grid import *
 from grid import VR, OWNPADS, P, X0, Y0, X1, Y1, NX, NY, RL, CLR, CT, CVV, RT, RV, RM, WEB, QUIET, sh, is_i2c, is_bus, SWITCHING, court
 import cal
+import os
+HW = float(os.environ.get("F9_HALFW", "0.1")); HX = HW - 0.1 if HW != 0.1 else 0.0      # half the planned line's width: 0.1, or half of cal.WIDE's for the maps of a wider line (mkbase.sh, gate_w.npz)
 TB = dict(trk=0, via=1, pad=2, zone=3, edge=4, xtal=5, u13=6, rf=7, gndth=8, hiz=9, finger=10, fuse=11)
 VB = dict(trk=0, via=1, pad=2, zone=3, edge=4, xtal=5, u13=6, rf=7, web=8, gndweb=9, pthweb=10, fuse=11, mcu=12)
 if __name__ == "__main__":
@@ -13,11 +15,11 @@ if __name__ == "__main__":
     T = [np.zeros((NY, NX), np.uint16) for _ in RL]; TM = [np.zeros((NY, NX), np.uint16) for _ in RL]; V = np.zeros((NY, NX), np.uint16)
     SW = [np.zeros((NY, NX), bool) for _ in RL]; IC = [np.zeros((NY, NX), bool) for _ in RL]; SC = [np.zeros((NY, NX), bool) for _ in RL]; IL = [np.zeros((NY, NX), bool) for _ in RL]
     mcu0 = [poly(z["outline"]) for z in b.zones if z["keepout"] and z["name"] == "mcu_escape"][0]
-    CT_, CVV_, CLR_ = C["ct"], C["cvv"], C["clr"]; RT_ = 0.1 + CLR_; RV_ = VR + CLR_; RM_ = 0.075 + C["mcu_pad"]; RM2 = 0.075 + CLR_; WEB_ = VR + C["web"]; PADX = C["padx"]
+    CT_, CVV_, CLR_ = C["ct"], C["cvv"], C["clr"]; RT_ = HW + CLR_; RV_ = VR + CLR_; RM_ = 0.075 + C["mcu_pad"]; RM2 = 0.075 + CLR_; WEB_ = VR + C["web"]; PADX = C["padx"]
     for t in b.tracks:
         if is_i2c(t["net"]) or t["layer"] not in RL: continue
         k = RL.index(t["layer"]); a, e = (t["x1"], t["y1"]), (t["x2"], t["y2"])
-        cal.stamp_seg_sag(T[k], a, e, t["w"] / 2 + 0.1 + CT_, tb("trk")); stamp_seg(V, a, e, t["w"] / 2 + VR + CT_, vb("trk")); cal.stamp_seg_sag(TM[k], a, e, t["w"] / 2 + (0.075 + C["mcu_trk"] if mcu0.contains(seg_geom(t)) else RM2), tb("trk"))
+        cal.stamp_seg_sag(T[k], a, e, t["w"] / 2 + HW + CT_, tb("trk")); stamp_seg(V, a, e, t["w"] / 2 + VR + CT_, vb("trk")); cal.stamp_seg_sag(TM[k], a, e, t["w"] / 2 + (0.075 + C["mcu_trk"] if mcu0.contains(seg_geom(t)) else RM2), tb("trk"))
         if SWITCHING(t["net"]): stamp_seg(SW[k], a, e, t["w"] / 2 + 0.1 + 0.33)
         if is_bus(t["net"]): stamp_seg(IC[k], a, e, t["w"] / 2 + 0.1 + 0.33)
         if "SCL" in sh(t["net"]): stamp_seg(SC[k], a, e, t["w"] / 2 + 0.1 + 0.33)
@@ -25,7 +27,7 @@ if __name__ == "__main__":
     for v in b.vias:
         if is_i2c(v["net"]): continue
         c = (v["x"], v["y"])
-        for k in range(3): cal.stamp_seg_sag(T[k], c, c, v["d"] / 2 + 0.1 + CVV_, tb("via")); cal.stamp_seg_sag(TM[k], c, c, v["d"] / 2 + (0.075 + C["mcu_trk"] if mcu0.contains(Point(c).buffer(v["d"] / 2)) else RM2), tb("via"))
+        for k in range(3): cal.stamp_seg_sag(T[k], c, c, v["d"] / 2 + HW + CVV_, tb("via")); cal.stamp_seg_sag(TM[k], c, c, v["d"] / 2 + (0.075 + C["mcu_trk"] if mcu0.contains(Point(c).buffer(v["d"] / 2)) else RM2), tb("via"))
         stamp_seg(V, c, c, v["d"] / 2 + VR + CVV_, vb("via"))
         if sh(v["net"]) != "GND": stamp_seg(V, c, c, v["d"] / 2 + WEB_, vb("web"))
         else: stamp_seg(V, c, c, VR + C["gndweb"] + v["drill"] / 2, vb("gndweb"))
@@ -56,7 +58,7 @@ if __name__ == "__main__":
                 if SWITCHING(z["net"]): stamp_poly(SW[k], g, 0.1 + 0.31)
     print("zones done", flush=True)
     edge = poly(b.d["edge"])
-    off = np.zeros((NY, NX), bool); stamp_poly(off, box(X0 - 1, Y0 - 1, X1 + 1, Y1 + 1).difference(edge.buffer(-C["edge_trk"])))
+    off = np.zeros((NY, NX), bool); stamp_poly(off, box(X0 - 1, Y0 - 1, X1 + 1, Y1 + 1).difference(edge.buffer(-(C["edge_trk"] + HX))))
     mcu = mcu0
     xt = unary_union([court(b, r).buffer(1.05) for r in ("Y2", "Y3")] + [court(b, r).buffer(0.85) for r in ("C89", "C90", "C91", "C92")])
     xtf = unary_union([court(b, r).buffer(0.62) for r in ("Y2", "Y3", "C89", "C90", "C91", "C92")])
@@ -64,7 +66,7 @@ if __name__ == "__main__":
     rf = []
     for n in b.bynet:
         if sh(n) in ("RF1_ANT", "RF2_ANT"):
-            for t in b.bynet[n]["tracks"]: rf.append(LineString([(t["x1"], t["y1"]), (t["x2"], t["y2"])]).buffer(1.0 + 0.3 + 0.1))
+            for t in b.bynet[n]["tracks"]: rf.append(LineString([(t["x1"], t["y1"]), (t["x2"], t["y2"])]).buffer(1.0 + 0.3 + 0.1 + HX))
             for p in b.bynet[n]["pads"]: rf.append(Point(p["x"], p["y"]).buffer(1.5))
     rf = unary_union(rf)
     for k in range(3): T[k][off] |= tb("edge"); TM[k][off] |= tb("edge")
@@ -82,7 +84,7 @@ if __name__ == "__main__":
         x0, y0, x1, y1 = court(b, r).bounds; both(1, box(x0 - C["hiz_box"], y0 - C["hiz_box"], x1 + C["hiz_box"], y1 + C["hiz_box"]), 0.0, "hiz")
     for t in b.tracks:
         if sh(t["net"]) in HIZ_NETS and t["layer"] in RL:
-            k = RL.index(t["layer"]); stamp_seg(T[k], (t["x1"], t["y1"]), (t["x2"], t["y2"]), t["w"] / 2 + 0.1 + C["hiz_trk"], tb("hiz")); stamp_seg(TM[k], (t["x1"], t["y1"]), (t["x2"], t["y2"]), t["w"] / 2 + 0.1 + C["hiz_trk"], tb("hiz"))
+            k = RL.index(t["layer"]); stamp_seg(T[k], (t["x1"], t["y1"]), (t["x2"], t["y2"]), t["w"] / 2 + HW + C["hiz_trk"], tb("hiz")); stamp_seg(TM[k], (t["x1"], t["y1"]), (t["x2"], t["y2"]), t["w"] / 2 + 0.1 + C["hiz_trk"], tb("hiz"))
     for p in b.pads:
         if p["ref"] in ("J40", "J41", "J42", "J43") and sh(p["net"]) == "GND":
             for k, l in enumerate(RL):

@@ -14,6 +14,7 @@ import sys, os, json, math, re
 os.environ.setdefault("SWQ_NETS", "")
 from rv import *
 from emit_cut import cut, inside
+from cal import linew
 import f9nets
 
 HERE = os.path.dirname(os.path.abspath(__file__)); TOOLS = os.path.dirname(HERE); WORK = os.environ["PLANNER_WORK"]
@@ -29,7 +30,8 @@ def items(b, net, e, pad, small):
             ts = [0.0] + cut(a, c) + [1.0]
             for t0, t1 in zip(ts, ts[1:]):
                 p0 = (a[0] + t0 * (c[0] - a[0]), a[1] + t0 * (c[1] - a[1])); p1 = (a[0] + t1 * (c[0] - a[0]), a[1] + t1 * (c[1] - a[1])); mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
-                w = 0.15 if inside(mid) and inside(p0) and inside(p1) else 0.2
+                w = 0.15 if inside(mid) and inside(p0) and inside(p1) else linew(net)
+                assert w >= linew(net) or linew(net) == 0.2, "%s: a wide line inside the 0.15 mm region" % net
                 if ps and ps[-1][0] == w and math.dist(ps[-1][1][-1], p0) < 1e-9:
                     pp = ps[-1][1]      # a point on a straight run is not kept
                     if len(pp) >= 2 and abs((pp[-1][0] - pp[-2][0]) * (p1[1] - pp[-1][1]) - (pp[-1][1] - pp[-2][1]) * (p1[0] - pp[-1][0])) < 1e-9: pp[-1] = p1

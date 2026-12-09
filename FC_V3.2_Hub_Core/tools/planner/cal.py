@@ -1,5 +1,12 @@
 """cal.py: the planner's static margins, as stock (the values of grid.py) or at the gates' own reading (F9_CAL=gate; set after reading the gates)."""
 import os
+# F9_WIDE "net=mm,...": planned nets whose lines are laid wider than 0.2 mm, all at one width (run s9b: PACK- at 0.25 mm, the tap width of the pack stage). The
+# search reads static maps made for that width (mkbase.sh: gate_w.npz), keeps its own distance from the other planned nets (occ_wide, a frozen plan only) and stays out of the 0.15 mm
+# region inside the MCU's escape area; the copper is stamped, checked (check.py, the virtual board) and written (emit_recipes.py) at its width. Set it for
+# every step of the plan, mkbase.sh too, like F9_EXTRA.
+WIDE = {x.split("=")[0]: float(x.split("=")[1]) for x in os.environ.get("F9_WIDE", "").split(",") if x}
+assert all(0.2 < w < 0.3 for w in WIDE.values()) and len(set(WIDE.values())) <= 1, "F9_WIDE: one width over 0.2 and under 0.3 mm"
+linew = lambda net: WIDE.get(net, 0.2)
 STOCK = dict(ct=0.2030, cvv=0.2040, clr=0.2030, padx=0.006, mcu_pad=0.1525, mcu_trk=0.1530, web=2 * 0.25 + 0.1999, gndweb=0.25 + 0.05, edge_trk=0.62, edge_via=0.53,
              xtal_l3=0.12, hiz_box=0.58, hiz_trk=0.31)
 # F9 replay, the gates' own reading (no looser than any gate; each line names the gate):

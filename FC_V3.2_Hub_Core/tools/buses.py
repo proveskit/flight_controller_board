@@ -485,6 +485,8 @@ SW = {
     # between two parts is 4 (RBF_IN J30.1 to D20.3), then 3 (SW_COM), 2 (HS2_G, HS3_G, SOL_G2). Not laid, so in no group yet: BIAS_BAT, TS.
     # Run s9a (plan c2, every other net's copper frozen, the bound of Q41.4 at 0.004): the protector's three links at U31 join the group: PROT_COUT
     # U31.2 to Q6.4 (13.9 mm, 2 vias), PROT_DOUT Q5.4 to U31.1 (7.9 mm, 2 vias) and PROT_VM C83.1 to U31.3 (1.0 mm of F.Cu). All three nets are whole.
+    # Run s9b (plan f1): HS4_G Q38.4 to Q43.3 (9.4 mm, 2 vias) and SOL_G3 R152.1 to Q40.4 and R150.2 to Q40.4 (4.0 and 8.1 mm of F.Cu) are laid where PACK-'s
+    # north-east L3 run stood (SW_WHOLE below). Both nets are whole.
     "SENSE": dict(nets=("BIAS_SOL", "HS1_G", "HS2_G", "HS3_G", "HS4_G", "PROT_COUT", "PROT_DOUT", "PROT_VC", "PROT_VDD", "PROT_VM", "RBF_IN", "SOL_G", "SOL_G2", "SOL_G3",
                         "SOL_PD", "SOL_PD2", "SOL_PD3", "SW_COM")),
     # run s7x (plan c1, every other net's copper frozen): FC_RESET from the button SW2 to the test point TP2 and the debug header J16.2, by the F.Cu way
@@ -495,6 +497,16 @@ SW = {
     # pull-up R70.2 to the MCU's pin U18.7 (45.9 mm, 3 new vias; 6 between U18 and U37, the limit). In a group so that the gate holds each to
     # "whole" and to SW_VIAS between two parts; they are no switch control lines and none of the beside-rules names them.
     "STATUS": dict(nets=("Net-(D1-K)", "Net-(D2-K)", "Net-(D3-A)", "~{CHARGE}")),
+    # run s9b (plan f1: every other net's copper frozen but PACK-'s north-east L3 run, which the plan lays again, SW_WHOLE below): RX0 from the MCU's pin U18.69
+    # to the LED D2.2 (67.5 mm, 6 new vias; 6 between U18 and D2, the limit, so no entry). In a group so that the gate holds it to its one named open pad
+    # and to SW_VIAS; it is a UART line and none of the beside-rules names it.
+    "UART": dict(nets=("RX0",)),
+}
+# Nets that a group of recipes_sw.py lays copper of and that stand in no group of SW: net -> why. The via walk of bus_report.py reads track ends only, and
+# such a net holds copper of an earlier stage that the walk cannot read (a pour over several pads), so the gate holds the net whole by KiCad's own
+# connectivity and prints its vias without a limit. An entry for a net of a group in SW fails.
+SW_WHOLE = {
+    "PACK-": "run s9b (study step D, the owner's decision of 2026-12-08 20:17Z): the pack stage's L3 run from Q11.2 to Q43.2 (14.4 mm, 2 vias) walled HS4_G and SOL_G3. recipes_sw.OFF takes it off with its F.Cu ends (32.1 mm, 2 vias) and group S9B lays the two links again: Q11.2 to Q10.2 (26.6 mm, 4 vias) and Q43.2 to Q10.2 (9.0 mm of F.Cu). PACK- is the reference of the inhibit drivers; its pour over Q41 and Q3 is no track end, so the via walk cannot hold it. 6 vias between Q11.2 and D21.2: 4 new, 2 standing on the south L3 run, which is not moved",
 }
 SW_CHAIN = ("~{EFUSE_FLT}",)
 # An enable that switches a load (a face e-fuse, the payload rail, the heater) does not run beside an ILM line or an I2C clock closer than
@@ -522,10 +534,9 @@ SW_OPEN = {
                      "loop now reads the leg gate); run s7z: U39.6 to U43.6 is laid (56.3 mm, 3 vias, plan b1 with the via web at DRC's reading and plan pa's ten via boxes "
                      "off), so the MCU's piece and the first are one. The two pieces, U38.6 and U48.6 are not joined yet (3 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6): "
                      "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
-    # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most)
-    "HS4_G": (("Q43.3@F.Cu",), "run s7x: Q38.4 to R148.2 is laid; the link Q38.4 to Q43.3 (5.0 mm apart) has no way on this copper"),
-    "SOL_G3": (("Q40.4@F.Cu", "R152.1@F.Cu"), "run s7x: R150.2 to D18.2 is laid; the links Q40.4 to R152.1 and Q40.4 to R150.2 (4.7 and 5.4 mm) have no way on this copper"),
+    # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most); run s9b laid HS4_G's and SOL_G3's
     "SW_COM": (("D21.1@F.Cu", "J15.1@F.Cu"), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; the links J30.2 to D21.1 and J15.1 to D21.1 (22.9 and 26.4 mm) have no way on this copper"),
+    "RX0": (("J18.6@*",), "run s9b: U18.69 to D2.2 is laid (67.5 mm, 6 vias); the link U18.69 to the payload connector's pin J18.6 has no way on this copper while PACK- keeps its south L3 run (trial w1 of that run lays it with the run moved, and then finds no way to D2.2)"),
     "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
                  "run s7x: SW2.A, SW2.A', TP2.1 and J16.2 are one laid piece (2 vias between SW2 and TP2); the MCU's pin U18.14 with its pull-up R1 and capacitor C94 "
                  "is the other. The link between them (40.9 mm apart, across the MCU's west side) has no way within 6 vias on this copper, and none within 8 "

@@ -33,12 +33,13 @@ GF_R = np.uint32(sum(int(RBIT[n]) for n in RNAMES if "R:" + n in CALX["gf"]))
 class Plan:
     def __init__(self, board_json, static, slots, reserve=(), exits=0.5):
         self.b = Board(board_json); S = np.load(static)
-        self.T = [S["T%d" % k] for k in range(3)]; self.TM = [S["TM%d" % k] for k in range(3)]; self.V = S["V"].copy() | (S["mcuV"] if os.environ.get("SWQ_MCUVIA", "1") == "0" else (S["mcuV"] & ~S["mcuVin"])); self.RT = [S["RT%d" % k] for k in range(3)]; self.RTM = [S["RTM%d" % k] for k in range(3)]; self.RV = S["RV"].astype(np.uint32) | ((S["mcuV"] & ~S["mcuVin"]).astype(np.uint32) << 12); self.relax = set(); self.relT = np.uint16(0); self.relV = np.uint32(0); self.relR = np.uint32(0); self.minrun = CALX["minrun"]; self.cur = "reserve"; self.SW = [S["SW%d" % k] for k in range(3)]; self.IC = [S["IC%d" % k] for k in range(3)]; self.SC = [S["SC%d" % k] for k in range(3)]; self.IL = [S["IL%d" % k] for k in range(3)] if "IL0" in S.files else None
+        self.T = [S["T%d" % k] for k in range(3)]; self.TM = [S["TM%d" % k] for k in range(3)]; self.V = S["V"].copy() | (S["mcuV"] if os.environ.get("SWQ_MCUVIA", "1") == "0" else (S["mcuV"] & ~S["mcuVin"])); self.RT = [S["RT%d" % k] for k in range(3)]; self.RTM = [S["RTM%d" % k] for k in range(3)]; self.RTW = [np.load(static.replace(".npz", "_w.npz"))["RT%d" % k] for k in range(3)] if _cal.WIDE else None; self.RV = S["RV"].astype(np.uint32) | ((S["mcuV"] & ~S["mcuVin"]).astype(np.uint32) << 12); self.relax = set(); self.relT = np.uint16(0); self.relV = np.uint32(0); self.relR = np.uint32(0); self.minrun = CALX["minrun"]; self.cur = "reserve"; self.SW = [S["SW%d" % k] for k in range(3)]; self.IC = [S["IC%d" % k] for k in range(3)]; self.SC = [S["SC%d" % k] for k in range(3)]; self.IL = [S["IL%d" % k] for k in range(3)] if "IL0" in S.files else None
         self.quiet = {r: (S["q_" + r], int(S["qk_" + r])) for r in QUIET}
         self.l5 = {k[3:]: S[k] for k in S.files if k.startswith("l5_")}
         assert not os.environ.get("SWQ_L5HARD", "VBUSP,RF_VCC"), "F9: L5HARD not carried"      # no new via in these L5 pours (l5_leg_check.py)
         self.slots = json.load(open(slots))
         self.inner = np.zeros((NY, NX), bool); self.inner[iy(MCU_IN[1] + 0.3):iy(MCU_IN[3] - 0.3) + 1, ix(MCU_IN[0] + 0.3):ix(MCU_IN[2] - 0.3) + 1] = True
+        self.innerw = np.zeros((NY, NX), bool); self.innerw[iy(MCU_IN[1] - 0.2):iy(MCU_IN[3] + 0.2) + 1, ix(MCU_IN[0] - 0.2):ix(MCU_IN[2] + 0.2) + 1] = True      # s9b: shut to a wider line (cal.WIDE): the 0.15 mm region and 0.2 mm round it
         self.occT = [np.zeros((NY, NX), np.uint64) for _ in RL]; self.occV = np.zeros((NY, NX), np.uint64); self.own = [np.zeros((NY, NX), np.uint64) for _ in RL]; self.exitT = [np.zeros((NY, NX), np.uint64) for _ in RL]; self.lane_names = []      # F9: the exit lanes and runways, apart from the copper clearance maps
         self.Vd = np.zeros((NY, NX), np.uint64)      # plane web round every via the plan holds, per net
         self.fix = None      # the maps as they stood before any searched line (set by fixed())
@@ -154,26 +155,44 @@ class Plan:
         stamp_seg(self.Vd, (x, y), (x, y), d / 2 + WEB, N["bit"])       # every later via keeps the plane web, the net's own too
         if new: stamp_seg(self.folV, (x, y), (x, y), 1.75, N["bit"])
 
-    def _occ(self, k, a, e, half, clr, bit, new=True):
+    def _occ(self, k, a, e, half, clr, bit, new=True, T=None, hw=0.1):
         """Where the centre line of another planned net's line may not lie beside this copper: 0.2 mm lines at 0.2 mm; in the MCU's escape area (gate
         calibration: .kicad_dru "MCU escape under U18") a 0.15 mm line may come to 0.15 mm of copper that lies wholly inside the area. A planned
         line is cut at the area's edge exactly as the virtual board and the recipes cut it (emit_cut.cut): the piece inside is 0.15 mm wide."""
         if not CALX["mcu_occ"]:
-            stamp_seg(self.occT[k], a, e, half + 0.1 + clr, bit); return
+            stamp_seg(self.occT[k] if T is None else T, a, e, half + hw + clr, bit); return
         from emit_cut import cut, inside
         ts = [0.0] + (cut(a, e) if (new and (a[0] != e[0] or a[1] != e[1])) else []) + [1.0]
         for t0, t1 in zip(ts, ts[1:]):
             p0 = (a[0] + t0 * (e[0] - a[0]), a[1] + t0 * (e[1] - a[1])); p1 = (a[0] + t1 * (e[0] - a[0]), a[1] + t1 * (e[1] - a[1])); mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
             if a[0] == e[0] and a[1] == e[1]: ins = MCU_IN[0] + half <= a[0] <= MCU_IN[2] - half and MCU_IN[1] + half <= a[1] <= MCU_IN[3] - half; h = half      # a via
             else: ins = inside(mid) and inside(p0) and inside(p1); h = (0.075 if (ins and new) else half)
-            r = half + 0.1 + clr; i0, i1, j0, j1 = win(min(p0[0], p1[0]) - r, min(p0[1], p1[1]) - r, max(p0[0], p1[0]) + r, max(p0[1], p1[1]) + r)
+            r = half + hw + clr; i0, i1, j0, j1 = win(min(p0[0], p1[0]) - r, min(p0[1], p1[1]) - r, max(p0[0], p1[0]) + r, max(p0[1], p1[1]) + r)
             if i0 >= i1 or j0 >= j1: continue
             XX, YY = np.meshgrid(XS[i0:i1], YS[j0:j1]); dx, dy = p1[0] - p0[0], p1[1] - p0[1]; L2 = dx * dx + dy * dy
             u = np.zeros_like(XX) if L2 == 0 else np.clip(((XX - p0[0]) * dx + (YY - p0[1]) * dy) / L2, 0, 1)
             dist = np.hypot(XX - p0[0] - u * dx, YY - p0[1] - u * dy)
             u0 = np.zeros_like(XX) if L2 == 0 else ((XX - p0[0]) * dx + (YY - p0[1]) * dy) / L2; sg = np.where((u0 <= 0) | (u0 >= 1), _cal.sag(r), 0.0)      # round ends: the sag margin (cal.sag)
             m = np.where(self.inner[j0:j1, i0:i1], dist < h + 0.075 + ((clr - 0.05) if ins else clr) + sg, dist < r + sg)
-            self.occT[k][j0:j1, i0:i1][m] |= bit
+            (self.occT[k] if T is None else T)[j0:j1, i0:i1][m] |= bit
+
+    def occ_wide(self, k, N):
+        """s9b: where the centre line of a wider line (cal.WIDE) may not lie beside the other planned nets' copper and pads on layer k: the stamps of occT made
+        again for its half width. Frozen plans only: the standing copper of a planned net is the base board's."""
+        assert not _f9.MOVABLE, "F9_WIDE: a frozen plan only"
+        hw = _cal.linew(N["name"]) / 2; T = np.zeros((NY, NX), np.uint64); one = np.uint64(1); dg = lambda a, e: 0.0017 if (abs(a[0] - e[0]) > 1e-9 and abs(a[1] - e[1]) > 1e-9) else 0.0
+        for M in self.nets.values():
+            if M is N: continue
+            for t in self.b.bynet[M["full"]]["tracks"]:
+                if t["layer"] == RL[k]: a, e = (t["x1"], t["y1"]), (t["x2"], t["y2"]); self._occ(k, a, e, t["w"] / 2, 0.1999 + dg(a, e), one, False, T, hw)
+            for kk, pl in M["tracks"]:
+                for a, e in (zip(pl, pl[1:]) if kk == k else ()): self._occ(k, a, e, _cal.linew(M["name"]) / 2, 0.1999 + dg(a, e), one, True, T, hw)
+            for x, y, d in [(v["x"], v["y"], v["d"]) for v in self.b.bynet[M["full"]]["vias"]] + [(v[0], v[1], 2 * VR) for v in M["vias"]]: self._occ(k, (x, y), (x, y), d / 2, CALX["occvia"], one, True, T, hw)
+            for p in self.b.bynet[M["full"]]["pads"]:
+                if RL[k] in p["layers"]:
+                    _cal.stamp_exact(T, pad_geom(p, RL[k]), CALX["padkeep"] + hw - 0.1, one); ar_ = _cal.arcs(p, RL[k]) if CALX["padround"] else None
+                    if ar_ is not None: stamp_poly(T, ar_.buffer(CALX["padkeep"] + hw - 0.1 + CALX["padround"]), 0.0, one)
+        return T != 0
 
     def comp_of(self, N, pad):
         for c in N["comps"]:
@@ -292,11 +311,15 @@ class Plan:
             relT = self.relT | (GF_T if gf else np.uint16(0)); relR = self.relR | (GF_R if gf else np.uint32(0)); relV = self.relV | (GF_V if gf else np.uint32(0))
             if not CALX["ind_all"] and self.cls.get(net) in ("scl", "bus"): relR = relR | RBIT["indcourt"] | RBIT["swnode"]      # fire_keepout_check.py holds FIRE_KEEP_NETS only; an I2C line is held by buses.I2C_FAST (0.31 mm, 5 mm), as a price here
             base = (np.where(self.inner[W], self.RTM[k][W], self.RT[k][W]) & ~relT) != 0
+            wide = net in _cal.WIDE      # s9b: a wider line (cal.WIDE) reads the static maps made for its width (mkbase.sh: gate_w.npz), stays out of the 0.15 mm region,
+            if wide: base = ((self.RTW[k][W] & ~relT) != 0) | self.innerw[W]      # and keeps its own distance from the other planned nets' copper (occ_wide)
             gf_ = getattr(self, "corr", None) is not None and CALX["grandfather"]
             oth = (self.occT[k][W] & nb) != 0
+            fringe = (self.occ_wide(k, N)[W] & ~oth) if wide else None      # s9b: nearer than the wider line may come to another planned net, and not on occT: never crossed at a price
             if "occ" in self.relax: oth[:] = False
             if soft:      # the other nets' searched lines may be crossed at a price: the nets met are ripped up by the caller
                 hardo = (self.fix[0][k][W] & nb) != 0; softm = oth & ~hardo; oth = hardo
+            if wide and "occ" not in self.relax: oth = oth | fringe
             if "padexit" not in self.relax and not (gf_ and "padexit" in CALX["gf"]): oth = oth | ((self.exitT[k][W] & nb) != 0)      # exit lanes and runways: never crossed at a price
             bl = base | oth | ((self.resT[k][W] & ~relR) != 0)
             if "slot" not in self.relax: bl = bl | sm[k][W]
@@ -507,7 +530,7 @@ class Plan:
             N["adj"][u].discard(w); N["adj"][w].discard(u)
             for x in (u, w): N["adj"][x].add(tv); N["adj"][tv].add(x)
         for k, pl in segs:
-            for a, c in zip(pl, pl[1:]): self.stamp_track(N, k, a, c, 0.2)
+            for a, c in zip(pl, pl[1:]): self.stamp_track(N, k, a, c, _cal.linew(N["name"]))
         for x, y in vias: self.stamp_via(N, x, y, 2 * VR)
         N["tracks"] += segs; N["vias"] += vias
         A["used"] = True
@@ -540,7 +563,7 @@ class Plan:
         elif via and (self.V[iy(y), ix(x)] or self.Vd[iy(y), ix(x)] or (self.occV[iy(y), ix(x)] & ~N["bit"]) or self.resV[iy(y), ix(x)]): bad.append(("via", x, y))
         if via and any(not self.free(N, kk, x, y) for kk in range(3) if kk != k): bad.append(("via layer", x, y))
         seg = (k, [tuple(q) for q in pts])
-        for a, e in zip(pts, pts[1:]): self.stamp_track(N, k, a, e, 0.2)
+        for a, e in zip(pts, pts[1:]): self.stamp_track(N, k, a, e, _cal.linew(N["name"]))
         N["tracks"].append(seg); c["tracks"].append(seg)
         if via:
             self.stamp_via(N, x, y, 0.6); N["vias"].append((x, y)); c["vias"].append((x, y, 0.6))

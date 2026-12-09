@@ -42,7 +42,7 @@ import pcbnew
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
-from buses import DOUBLE_ESCAPE, SW, SW_OPEN, SW_VIAS, SW_VIAS_MOST, SW_VIA_WAIVER, SW_CHAIN, SW_LOAD, SW_LOAD_QUIET, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
+from buses import DOUBLE_ESCAPE, SW, SW_WHOLE, SW_OPEN, SW_VIAS, SW_VIAS_MOST, SW_VIA_WAIVER, SW_CHAIN, SW_LOAD, SW_LOAD_QUIET, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
 from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED, reserved_hits  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -802,6 +802,17 @@ for name, v in SW.items():
         if "ILM" in n and nz[1] > SW_NOISY_MAX:
             bad.append(f"{n} (analog) runs beside the switching line {nz[0]} for {nz[1]:.1f} mm at under {SW_NOISY_GAP} mm, over {SW_NOISY_MAX:.0f} mm")
 bad += [f"SW_VIA_WAIVER names {n_}: no net of a group in buses.SW" for n_ in sorted(SW_VIA_WAIVER) if not any(n_ in v_["nets"] for v_ in SW.values())]
+# nets a group of recipes_sw.py lays copper of that are in no group of buses.SW, because the via walk cannot read their earlier copper (buses.SW_WHOLE):
+# held whole by KiCad's own connectivity, their vias printed and not gated
+for n, why in SW_WHOLE.items():
+    r = measure(n, SW_NOISY_GAP)
+    GRAPH.pop(n, None)      # the walk reads track ends only and such a net holds pours: it is not held against KiCad's connectivity below
+    print(f"sw whole {n}: {'whole' if r['whole'] else 'OPEN'}, {sum(r['length'].values()):.1f} mm (" + " ".join(f"{k} {x:.1f}" for k, x in r["length"].items() if x > 0) + f"), {r['vias']} vias on the net (not gated), beside at under {SW_NOISY_GAP}: "
+          + (", ".join(f"{o} {d:.1f} mm" for o, d in sorted(r["beside"].items(), key=lambda kv: -kv[1])[:6] if d >= 0.5) or "nothing for 0.5 mm or more") + f", not over solid ground {r['off_ground']:.1f} mm: {why}")
+    if not r["whole"]:
+        bad.append(f"{n} is not whole")
+    if any(n in v_["nets"] for v_ in SW.values()):
+        bad.append(f"SW_WHOLE names {n}: a net of a group in buses.SW is held by that group")
 
 
 def double_escape(n):

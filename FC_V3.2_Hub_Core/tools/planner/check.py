@@ -5,6 +5,7 @@ from rv import *
 from shapely.strtree import STRtree
 from defq import G as GRP
 from emit_cut import cut
+from cal import linew
 plan = json.load(open(sys.argv[1])); res = sys.argv[2]; BASE = os.environ.get("SWQ_BASE", "base_" + res)
 b = Board(BASE + "/now.json"); RL = ["F.Cu", "L3_SIG", "B.Cu"]; sh = lambda n: n.split("/")[-1]
 MCU_IN = (153.7, 152.2, 170.8, 169.3); ins = lambda q: MCU_IN[0] - 1e-6 <= q[0] <= MCU_IN[2] + 1e-6 and MCU_IN[1] - 1e-6 <= q[1] <= MCU_IN[3] + 1e-6
@@ -34,7 +35,7 @@ for n, e in nets.items():
             ts = [0.0] + cut(a, c) + [1.0]
             for t0, t1 in zip(ts, ts[1:]):
                 p0 = (a[0] + t0 * (c[0] - a[0]), a[1] + t0 * (c[1] - a[1])); p1 = (a[0] + t1 * (c[0] - a[0]), a[1] + t1 * (c[1] - a[1])); mid = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
-                w = 0.15 if ins(mid) and ins(p0) and ins(p1) else 0.2
+                w = 0.15 if ins(mid) and ins(p0) and ins(p1) else linew(n)
                 G[n][k].append((LineString([p0, p1]).buffer(w / 2, quad_segs=16), tuple(p0), tuple(p1)))
         for a, c, d in zip(pl, pl[1:], pl[2:]):
             v1 = (c[0] - a[0], c[1] - a[1]); v2 = (d[0] - c[0], d[1] - c[1])
