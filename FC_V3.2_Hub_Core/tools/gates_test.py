@@ -396,7 +396,8 @@ def plane_fault(board, out, kind):
     "via"    the via of ~{EFUSE_FLT} at (177.50, 131.20) and the track ends on it moved to (177.50, 131.35): build b1's via (run s7u)
     "l5line" a 0.3 mm line of FACE5_ENABLE on L5 through its own via (177.05, 132.65), x 168 to 186: it cuts the VBUSP pour in two
     "slot"   a 0.2 mm stub of FACE1_ENABLE on L3 from its own line at (148.10, 148.10) to (148.10, 147.50), into the slot of the VBUSP via row
-    "viarows" the vias of VIAROWS, each on a line of its own net with no other barrel within 1.4 mm and no line of another net over them"""
+    "viarows" the vias of VIAROWS with no other barrel within 1.4 mm and no line of another net over them: VSOLAR's on a line of their net, SDA1's on no
+             copper at all since run s10a (the net's line left the place; a via on another net's pad took that net when the board was read again)"""
     import pcbnew
     copy_board(board, out)
     mm_, b = pcbnew.FromMM, pcbnew.LoadBoard(board)
@@ -447,9 +448,12 @@ def plane_fault(board, out, kind):
     return n
 
 
-# review O, O1: five vias 0.9 mm apart on SDA1's B.Cu line (their antipads merge into one slot 4.70 mm long) and six vias 1.35 mm apart on VSOLAR's
+# review O, O1: five vias 0.9 mm apart named SDA1 (their antipads merge into one slot 4.70 mm long) and six vias 1.35 mm apart on VSOLAR's
 # F.Cu line (webs of 0.25 mm between their antipads: a row 7.85 mm long). No line of another net crosses either: the slot gate read nothing there
-VIAROWS = (("SDA1", tuple((134.85 + 0.9 * k, 153.55) for k in range(5))), ("VSOLAR", tuple((185.90, 169.50 + 1.35 * k) for k in range(6))))
+# Until run s10a the SDA1 row stood on that net's B.Cu line along y 153.55. The net is laid again elsewhere, and on KiCad's board the via at (137.55, 153.55), then
+# on no copper of its own, took the net of the RF1_RST pad it stands on. The row now stands 0.95 mm north, on no pad and no track of any net and 1.45 mm or more
+# from every other barrel (scratch/s10a/rowplace.py), so the five keep the net they are given
+VIAROWS = (("SDA1", tuple((134.85 + 0.9 * k, 152.60) for k in range(5))), ("VSOLAR", tuple((185.90, 169.50 + 1.35 * k) for k in range(6))))
 
 
 # review P, P1: rows at legal nodes that every plane gate passed, because the bounds read holes of vias alone. r1 starts 0.70 mm from the planes' west
@@ -1314,7 +1318,7 @@ def main():
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a SW_WHOLE entry that names more vias than the net holds fails (no room kept in the table)",
          rc == 1 and "FAIL PACK- holds 6 vias: its SW_WHOLE entry names 7, write the count the board holds" in out and out.count("FAIL") == 1, out + err)
-    d = tools(work, "sw_whole_twice", [("buses.py", '    "UART": dict(nets=("RX0",)),', '    "UART": dict(nets=("RX0", "PACK-")),')])
+    d = tools(work, "sw_whole_twice", [("buses.py", '    "UART": dict(nets=("RX0", "RX1")),', '    "UART": dict(nets=("RX0", "RX1", "PACK-")),')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a net named in SW_WHOLE and in a group of SW fails", rc == 1 and "SW_WHOLE names PACK-: a net of a group in buses.SW is held by that group" in out, out + err)
     rr = "route_recipes.py"
@@ -1587,7 +1591,7 @@ def main():
     # the size bounds of the slot gate (plane_slot_check.bounds(); review O, O1): one function reads the planner's virtual planes and KiCad's fill
     # an area is read to 0.01 mm2 and the virtual planes come within 0.01 mm2 of KiCad's (planner/README.md, "The virtual planes"): the lines are compared without it
     bfail = lambda lines: sorted(re.sub(r"[0-9.]+ mm2", "A mm2", t) for t in lines if t.startswith("FAIL") and ("vias whose antipads merge" in t or "a row of" in t or "plane slot bounds" in t))
-    want = sorted(["FAIL %s slot (134.30..139.00, 153.00..154.10) [SDA1]: 5 vias whose antipads merge into one cut of A mm2, 4.70 mm long (bounds A mm2, 4 mm)" % pl for pl in ("L2", "L4", "L5")]
+    want = sorted(["FAIL %s slot (134.30..139.00, 152.05..153.15) [SDA1]: 5 vias whose antipads merge into one cut of A mm2, 4.70 mm long (bounds A mm2, 4 mm)" % pl for pl in ("L2", "L4", "L5")]
                   + ["FAIL %s slot row (185.35..186.45, 168.95..176.80) [VSOLAR]: a row of 6 vias in 6 cuts joined through webs under 0.3 mm, 7.85 mm long (bound 6.5 mm), A mm2 of void" % pl
                      for pl in ("L2", "L4", "L5")])
     rowj = os.path.join(work, "planes_viarows.json")
@@ -1618,8 +1622,14 @@ def main():
     # (178.10, 144.25), 1.80 mm2; RX0's (181.00, 134.85) and PACK-'s (182.05, 135.05) with SOL_G2's (181.65, 134.25), 2.69 mm2. L5: the last one (2.69 mm2); RX0's
     # (187.20, 113.75) with a ground barrel (187.84, 114.45), 1.87 mm2; two cuts that no hole holds (the crossing case below: 23 -> 25); and the slot at
     # (174.20..176.55, 148.10..151.25) holds RX0's via (176.00, 150.70) as its fourth barrel, 3.47 mm2 (2.63 before; bound 4). L5 rows 78 -> 77
-    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 43 slots, 82 rows, 1 + 2 named; L5: 90 slots, 77 rows, 5 + 3 named)",
-         len(nb) == 3 and all("43 slots of merged antipads" in t and "; 1 named); 82 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "90 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
+    # run s10a (plan a4): four more slots on L2 and L4 (43 -> 47) and one more on L5 (90 -> 91), all under the bounds, no line of another net across them. L2 and L4:
+    # SW_COM's via (120.55, 166.50) with a +3V3 barrel, 1.78 mm2; ~{MUX_RESET}'s (121.85, 169.55) with a +3V3 barrel, 1.88 mm2; the vias of Net-(IC3-EVI) (124.45, 156.30)
+    # and SDA1 (124.55, 157.10) with F4_SDA's barrel, 2.69 mm2; RX1's (163.85, 173.25) with the barrels of Dir_Chrg_In and SCL0, 2.76 mm2 (the last on L5 too). L2 and L4
+    # rows 82 -> 83 (~{MUX_RESET}'s via (167.85, 172.85) with two +3V3 barrels, 3.09 mm). Slots that grew on L5: (122.95..125.10, 155.75..159.55) holds the vias of
+    # Net-(IC3-EVI) and SDA1 as its third and fourth barrels, 3.67 mm2 and 3.97 mm long (1.93 mm2, 2.39 mm before; bounds 4 and 4); (160.35..162.65, 149.85..152.20)
+    # SDA1's new via (160.90, 151.30), 2.93 mm2 (1.95); (166.44..168.40, 170.65..173.40) ~{MUX_RESET}'s via, 2.77 mm2 (1.94). Figures: scratch/s10a/logs/slotlist_*.tsv
+    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 47 slots, 83 rows, 1 + 2 named; L5: 91 slots, 77 rows, 5 + 3 named)",
+         len(nb) == 3 and all("47 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "91 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])

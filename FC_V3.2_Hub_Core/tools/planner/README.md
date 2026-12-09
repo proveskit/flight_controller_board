@@ -620,6 +620,58 @@ which the study did not run:** BATT_SCL laid again leaves pad U35.1 from (173.20
 The clearance check runs in `vcheck.sh` only, not in the loop ("Not modelled"), so the loop took the link that moved BATT_SCL. Why the search
 left the pad from a node 0.275 mm from the neighbour pad's copper was not traced, and nothing is fixed here: read `vcheck.sh` before any use of a plan.
 
+**The joint re-plan: three links, with SDA1 and `~{MUX_RESET}` laid again (plan a4, group `S10A`).** The study's run jt1 closed SW_COM J30.2 to
+D21.1, Net-(IC3-EVI) R14.1 to TP6.1 and RX1 U18.24 to J18.10 by laying BATT_SCL, SDA1 and `~{MUX_RESET}` again. It is not built: plan jr above
+is jt1 and fails `vcheck.sh` at BATT_SCL. Plan j0 closes the same three links with BATT_SCL where it was reviewed, so the built plan has its settings:
+joint, the stock scope and the 15 other open nets (`F9_EXTRA`), no start list, 4 vias then 6, two passes, `S7_SLOTRETRY=0`.
+
+| Plan | Settings | Result |
+| --- | --- | --- |
+| a3 | j0's, on the tree's tools | j0 item for item. `vcheck.sh` PASS twice, `gndv.py` 0 new ground vias, `kfill.py` 0 failures. The preflight (below) fails one gate of the build: `fanout_report.py --check`, 7 lines on 2 pins |
+| a4, built | a3 with 16 via lanes in the spec (below) | the same three links; `vcheck.sh` PASS, `kfill.py` 0 failures, preflight 0 FAIL lines in every gate; build b1 below |
+
+**The gate the planner does not mirror.** `fanout_report.py --check` fails a drawn escape of `MCU_FAN` that stands in one hole of a filled plane
+with a barrel of another net. Since run s7z the planner's via web is DRC's 0.80 mm, and neither the loop nor `vcheck.sh` runs that gate. Plan a3
+set SDA1's via at (160.60, 151.30), 1.12 mm from BOOT0's escape (159.85, 150.47), and `~{MUX_RESET}`'s at (165.15, 171.00), 0.85 mm from
+OSPI_IO2's (165.75, 171.60). No tool is changed for it here. Plan a4 holds a via lane round each of the two escapes (spec `"lanes"`: eight boxes
+that stand in for a disc of 1.30 mm and leave SDA1's reviewed site at (160.80, 151.40), 1.33 mm from BOOT0's escape, open). SDA1's via then
+stands at (160.90, 151.30), 1.34 mm from BOOT0's escape, and `~{MUX_RESET}`'s at (167.85, 172.85). Before the next plan that sets vias near the
+MCU: bar every drawn escape in the planner, or run the preflight. Scripts in scratch/s10a: `gen_lanes.py` (the lanes), `fancheck.py` (a plan's
+vias under 1.30 mm from a drawn escape of another net), `preflight3.sh` with `dropi2c.py` (on a copy of the committed pair the reviewed copper
+of the nets laid again comes off, the I2C and switch control recipe passes lay the plan, and every gate that reads copper runs; 2 minutes).
+
+Build b1 (cache off): 0 FAIL lines, DRC 0 not excluded (66 excluded, pairing 66 of 66), copper hash 49018c9dbd37906e (522acae16fb28ea8 before; the
+preflight's copy read the same hash), 37 unconnected items (40), 895 vias (885); two more builds give the same board. Against a47c561 exactly
+five nets differ (`netdiff.py`):
+
+| Net | Before | After | Vias between two parts (on the net) |
+| --- | --- | --- | --- |
+| SW_COM, link J30.2 to D21.1 | 34.1 mm, D21.1 and J15.1 open | 105.1 mm (the link 71.0 mm: F.Cu 56.2, L3 14.9; 3 vias); J15.1 open | 3 (3) to 5 (6) |
+| Net-(IC3-EVI), link R14.1 to TP6.1 | 1.6 mm, open | 78.3 mm, whole (the link 76.7 mm: F.Cu 20.7, L3 55.9; 4 vias) | 4 (4) |
+| RX1, link U18.24 to J18.10 | 0.4 mm, open | 37.3 mm, whole (the link 36.9 mm: F.Cu 7.7, L3 23.8, B.Cu 5.3; 3 vias) | 4 (4) |
+| SDA1, laid again | 138.3 mm (F 23.0, L3 21.8, B 93.5) | 136.7 mm (F 22.6, L3 20.3, B 93.8); 124.0 mm of it new, 3 vias moved | 6 (7), as before |
+| `~{MUX_RESET}`, laid again | 68.1 mm (F 4.0, L3 48.6, B 15.5) | 68.1 mm (F 3.2, L3 54.5, B 10.3); 65.6 mm of it new, 4 vias moved | 5 (5), as before |
+
+`bus_report.py --check` passes with no entry changed: SDA1 58 pF and 231 ns before, 58 pF and 230 ns after; `~{MUX_RESET}` 29 pF and 115 ns
+before and after (the gate's own estimates, 4.7 k). `~{MUX_RESET}` now runs 0.3 mm beside OSPI_IO2 (limit 5 mm) and 2.5 mm beside BATT_SDA.
+BATT_SCL and BATT_SDA are not touched. PACK- is whole at 6 vias. Net-(IC3-EVI) runs beside F1_SDA 8.4 mm, F4_SDA 5.6 mm and SDA_Top 5.2 mm at
+under 0.31 mm (printed by the bus gate, which passes). The tables: `buses.SW` group `UART` gains RX1, a new group `RTC` holds Net-(IC3-EVI),
+`SW_OPEN` names SW_COM open at J15.1 alone. No bound, waiver, via entry, escape entry or named plane item is changed or added.
+
+Slots of merged antipads: L2 and L4 43 to 47, L5 90 to 91; rows on L2 and L4 82 to 83; none over a bound, no line of another net across one
+(`gates_test.py` names the new ones). Grown: the L5 slot at (122.95..125.10, 155.75..159.55) holds the vias of Net-(IC3-EVI) and SDA1 as its
+third and fourth barrels, 3.67 mm2 and 3.97 mm long (1.93 mm2 and 2.39 mm; bounds 4.0 and 4.0), and its row is 5.59 mm2, 5.30 mm (3.85, 3.84;
+bound 6.5); the row at (161.97..164.40, 171.50..174.70) holds RX1's via as a sixth, 4.93 mm2 (4.09). Via spots of open pads that shrank (the
+escape gate's figure): PAYLOAD_PWR_ENABLE R180.1 with U44.2 3.47 to 0.079 mm2 (the gate asks 0.05; SW_COM's F.Cu line 3.5 mm west of the
+pads cuts the pocket's reach from 64.2 to 14.9 mm2); TX1 U18.23 3.20 to 1.67; FC_RESET's MCU
+piece 2.02 to 1.28; ILM_HEATER U18.17 3.20 to 2.08; WDT_WDI U18.1 and FDCAN1_RX / TX 2.54 to 1.88; SPARE_PA4 3.65 to 2.63; TX0 J18.5 and RX0
+J18.6 15.72 to 14.31; TX1 J18.9 22.12 to 20.00; the pull-up's piece of `~{EFUSE_FLT}` 69.8 to 50.7.
+
+The leg boxes are measured again on the built board (copper hash 49018c9dbd37906e; two vias of Net-(IC3-EVI), (126.65, 129.15) and (130.05, 122.15),
+stand within 0.75 mm of the VBUSP pour): pass 1 373 boxes, both passes 427 (426 before); least cut with one more via 1.4 mm on every VBUSP leg and
+1.7 mm on RF_VCC, as before; points under the limit per leg: U45 3407, U49 1918, U48 1114, U10 2515, U12 2173, U37 1678, RF_VCC U13 187 (4804
+in all). `outside 0.2`: 0 of 1457 fail; `nodes 0.5 6000`: 0 fail; `check 60`: 0 differ.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.
