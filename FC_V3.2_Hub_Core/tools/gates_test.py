@@ -995,6 +995,12 @@ def main():
     rc_, out_, err_ = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("narrow rule: a net the rules name and buses.NARROW_NETS does not fails on both rules (the DRC would pass 0.15 mm for a net the planner holds at 0.2)",
          rc_ == 1 and out_.count("names %s beyond" % _bz.NARROW_NETS[0]) == 2, out_[-400:] + err_)
+    # review W, W1: the clearance rule's zone clause holds every pour at its own clearance; without it the class reaches the fills
+    nz = copy_board(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "narrow_nozone.kicad_pcb")); dz = nz[:-len("kicad_pcb")] + "kicad_dru"
+    zt = open(dz).read(); open(dz, "w").write(zt.replace(_bz.NARROW_ZONE + " && (", "(", 1))
+    rc_, out_, err_ = run([py, os.path.join(sound, br), nz, "--check"])
+    case("narrow rule: the clearance rule without its zone clause fails, by the rule's name (review W, W1: a pour would lose its own clearance)",
+         zt.count(_bz.NARROW_ZONE + " && (") == 1 and rc_ == 1 and "FAIL narrow rule '%s: clearance': its condition does not begin with" % _bz.NARROW_RULE in out_, out_[-400:] + err_)
     d = tools(work, "pair_nowaiver", [("buses.py", waiver, "stubs={}")])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("pair: the J16 branch without its waiver fails", rc == 1 and out.count("a branch that buses.PAIRS does not name") == 2, out + err)
@@ -1738,10 +1744,10 @@ def main():
     vcheck = lambda tdir: run(["sh", os.path.join(tdir, "planner", "vcheck.sh"), "bare"], PLANNER_WORK=pw)
     rc, out, err = vcheck(sound)
     case("vcheck: the routed board with an empty plan is VIRTUAL BOARD PASS, every count 0",
-         based and rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "L5 legs under the limit 0, L5 pours not whole 0, plane slot crossings and slots or rows over a bound 0, MCU fan-out 0\n" in out, (out + err)[-400:])
+         based and rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "L5 legs under the limit 0, L5 pours not whole 0, plane slot crossings and slots or rows over a bound 0, MCU fan-out 0, via counts over their limit 0\n" in out, (out + err)[-400:])
     rc, out, err = vcheck(d_loose)
     case("vcheck: with a named entry that gives 0.5 mm2 more than its slot holds the verdict is FAIL with one plane slot failure, as in the loop and in route.sh",
-         rc == 1 and "\nVIRTUAL BOARD FAIL: " in out and "slots or rows over a bound 1, MCU fan-out 0\n" in out and "gives 7.21 mm2 and 6.56 mm, more than the board holds" in out, (out + err)[-400:])
+         rc == 1 and "\nVIRTUAL BOARD FAIL: " in out and "slots or rows over a bound 1, MCU fan-out 0, via counts over their limit 0\n" in out and "gives 7.21 mm2 and 6.56 mm, more than the board holds" in out, (out + err)[-400:])
     rc, out, err = vcheck(d_stale)
     case("vcheck: an entry that is not needed is printed and left to the emitter (PASS)",
          rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "is not needed (3 vias whose antipads merge" in out, (out + err)[-400:])

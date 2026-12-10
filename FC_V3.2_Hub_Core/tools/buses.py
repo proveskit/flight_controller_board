@@ -385,6 +385,7 @@ SW_VIAS_MOST = 8
 NARROW_NETS = ("BIAS_BAT", "INH_EN1", "INH_EN2", "INH_EN3", "SW_COM", "ILM_F0", "ILM_F1", "ILM_F4", "TS", "FDCAN1_RX", "FDCAN1_TX", "SPARE_PA4", "F2_SCL", "F2_SDA", "FACE2_ENABLE", "FACE3_ENABLE", "FC_RESET", "ILM_HEATER", "Net-(IC3-EVI)", "PAYLOAD_PWR_ENABLE", "RX0", "TX0", "TX1", "WDT_WDI", "~{3v3_RESET}", "~{CHG_INT}", "~{EFUSE_FLT}")
 NARROW_WIDTH = 0.15
 NARROW_RULE = "open nets at 0.15 mm (Michael 2026-12-10)"
+NARROW_ZONE = "A.Type != 'Zone' && B.Type != 'Zone'"      # the clearance rule's condition begins with this (review W, W1)
 SW_VIA_WAIVER = {
     # run s7q (placement proposal D): the solar-side inhibit gate Q9.1 joined to Q8.1 round the north-east of the board
     "INH_EN1": (8, 8, "slow logic, coordinator 00:42Z; placement proposal D. Q7.1 to Q9.1, 83.7 mm new: six vias of the link Q9.1 to Q8.1 and the two of "

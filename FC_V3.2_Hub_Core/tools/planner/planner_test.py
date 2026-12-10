@@ -362,6 +362,37 @@ took, laid, verdicts, bars, state = drive("X", fan_ways, [_esc], gate="fanout", 
 case("fan-out: a link whose via merges with a drawn escape is refused, its via barred 0.15 mm round where it stood; the next way the bar leaves (1.1 mm off the escape, a web of 0) is judged and refused too, "
      "and the next after its 0.3 mm bar (1.5 mm off the escape) is taken",
      took and [w[0][0] for w in laid] == [(20.9, 15.0), (21.1, 15.0), (21.5, 15.0)] and [len(v) > 0 for v in verdicts] == [True, True, False] and bars == [("disc", 20.9, 15.0, 0.15), ("disc", 21.1, 15.0, 0.3)], (took, laid, bars))
+# review W, W3: a ground via is no barrel in a plane's web, but it cuts a hole in an L5 pour like any other net's, so it may stand in one hole with a
+# drawn escape there (the mutant that left GND barrels out of the hole rule passed 10 of KiCad's failing probes and every case)
+_e5 = via("E", 35.0, 8.0); _P5 = lambda: planes([_e5], holes=[_e5], escs=[(95, "E", 35.0, 8.0, 0.6, True)])
+r10, _ = pgate(_P5(), [_e5, via("GND", 35.9, 8.0)]); r10b, _ = pgate(_P5(), [_e5, via("GND", 37.5, 8.0)])
+case("fan-out: a ground via 0.9 mm from a drawn escape in an L5 pour stands in one hole of the L5 fill with it, in the gate's own words, and merges no web; 2.5 mm off it passes",
+     r10["fanout"] == ["FAIL pin 95 E: the via at (35.00, 8.00) stands in one hole of the L5 fill with GND (35.90, 8.00)"] and r10b["fanout"] == [], (r10["fanout"], r10b["fanout"]))
+# review W, W3: fanout_report.antipad() grows a land by 0.15 mm inside the MCU courtyard's box and by 0.25 outside; the swapped mutant passed every case
+def _pcourt(escs, base):
+    P = planes(base, escs=escs); P.fan_area = (14.0, 11.0, 26.0, 19.0); return P
+_merge = lambda res: [t for t in res["fanout"] if "merges" in t]
+_ei, _eo = via("E", 20.0, 15.0), via("E", 32.0, 15.0)
+r11i, _ = pgate(_pcourt([(96, "E", 20.0, 15.0, 0.6, True)], [_ei]), [_ei, via("X", 21.0, 15.0)])
+r11o, _ = pgate(_pcourt([(97, "E", 32.0, 15.0, 0.6, True)], [_eo]), [_eo, via("X", 33.0, 15.0)])
+case("fan-out: two 0.6 mm vias 1.0 mm apart inside the MCU courtyard's box keep a web (0.3 + 0.15 a side) and merge 1.0 mm apart outside it (0.3 + 0.25 a side)",
+     _merge(r11i) == [] and _merge(r11o) == ["FAIL pin 97 E: the via at (32.00, 15.00) merges antipads with X (33.00, 15.00)"], (_merge(r11i), _merge(r11o)))
+# review W, W2: vcheck.sh read VIRTUAL BOARD PASS with via-limit OVER lines (plan n1 of run s10b: FC_RESET 10 vias, RX0 9); its verdict is verdict.sh
+_vd = tempfile.mkdtemp()
+try:
+    def _verdict(viacount):
+        logs = dict(esc="escape check: 0 walled\n", bus="bus: 0\n", held="held: 0\n", check="BREACHES 0\n", via="via: 0\n", fire="fire: 0\n",
+                    joints="0 acute joints, 0 pairs on own copper\n", planes="virtual planes: L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL, MCU fan-out 0 FAIL\n", viacount=viacount)
+        for k, t in logs.items(): open(os.path.join(_vd, k + ".log"), "w").write(t)
+        r = subprocess.run(["sh", os.path.join(HERE, "verdict.sh"), _vd], capture_output=True, text=True); return r.returncode, r.stdout
+    ok_ = _verdict("TX0                  3 vias between two parts (U18 - J18), limit 6: ok\nvia count: 1 nets, 0 over their limit or in need of an entry\n")
+    over = _verdict("FC_RESET             10 vias between two parts (R1 - SW2), limit 6: OVER\nvia count: 1 nets, 1 over their limit or in need of an entry\n")
+    entry = _verdict("INH_EN1              8 vias between two parts (Q7 - Q9), limit 6: NEEDS A NAMED ENTRY (8, most 8)\nvia count: 1 nets, 1 over their limit or in need of an entry\n")
+    none_ = _verdict("")
+    case("vcheck verdict: a via count OVER its limit fails the virtual board (review W, W2), a count that needs a named entry stays a note, a clean count passes, an unread count fails",
+         ok_[0] == 0 and "VIRTUAL BOARD PASS" in ok_[1] and over[0] == 1 and "VIRTUAL BOARD FAIL" in over[1] and "via counts over their limit 1" in over[1]
+         and entry[0] == 0 and "VIRTUAL BOARD PASS" in entry[1] and none_[0] == 1 and "via counts over their limit unread" in none_[1], (ok_, over, entry, none_))
+finally: shutil.rmtree(_vd, ignore_errors=True)
 import buses_lim as BLM
 
 

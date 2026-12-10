@@ -45,7 +45,7 @@ import pcbnew
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
 from buses import DOUBLE_ESCAPE, SW, SW_WHOLE, SW_OPEN, SW_VIAS, SW_VIAS_MOST, SW_VIA_WAIVER, SW_CHAIN, SW_LOAD, SW_LOAD_QUIET, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
-from buses import NARROW_NETS, NARROW_WIDTH, NARROW_RULE  # noqa: E402
+from buses import NARROW_NETS, NARROW_WIDTH, NARROW_RULE, NARROW_ZONE  # noqa: E402
 from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED, reserved_hits  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -881,6 +881,10 @@ def narrow_check():
     for m in blocks:
         got = sorted({sn(x) for x in _re.findall(r"NetName == '([^']*)'", m.group(2))})
         if got != want: out.append(f"narrow rule '{m.group(1)}': names {', '.join(sorted(set(got) - set(want))) or 'none'} beyond buses.NARROW_NETS and lacks {', '.join(sorted(set(want) - set(got))) or 'none'}")
+        # review W, W1: without the zone clause the 0.15 mm gap reaches the pours (10 zone layers fill differently, B.Cu ground +80 mm2)
+        cond = _re.search(r'\(condition "([^"]*)"\)', m.group(2))
+        if "(constraint clearance" in m.group(2) and not (cond and cond.group(1).startswith(NARROW_ZONE + " && (") and cond.group(1).endswith(")")):
+            out.append(f"narrow rule '{m.group(1)}': its condition does not begin with \"{NARROW_ZONE} && (\": a pour would lose its own clearance")
     for t in b.GetTracks():
         if t.GetClass() != "PCB_VIA" and sn(t.GetNetname()) in NARROW_NETS and pcbnew.ToMM(t.GetWidth()) < NARROW_WIDTH - 1e-6:
             out.append(f"narrow rule: a {pcbnew.ToMM(t.GetWidth()):.3f} mm track of {sn(t.GetNetname())} at ({pcbnew.ToMM(t.GetStart().x):.2f}, {pcbnew.ToMM(t.GetStart().y):.2f}), under {NARROW_WIDTH}")

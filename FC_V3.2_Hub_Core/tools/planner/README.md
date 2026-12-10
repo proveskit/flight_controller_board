@@ -38,7 +38,7 @@ and the search against made-up boards.
 | `f9nets.py`, `study.py`, `defq.py`, `defs.py`, `i2cdefs.py`, `via_bars.json`, `viabar.txt` | Net sets, link lists, reserved lanes and via bars. |
 | `viabar.py`, `legprobe.py`, `gridflow.c` | The boxes of `viabar.txt` as the plan and `gndv.py` read them; the point-by-point measure of where one more via cuts any L5 leg of `tiles.L5_FEED` under the limit, the boxes made from it, and the checks of those boxes ("Leg boxes" below). |
 | `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
-| `vcheck.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks. |
+| `vcheck.sh`, `verdict.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks; `verdict.sh` reads their logs into the last line (a via count over its limit fails it). |
 | `retry.py` | What the loop does with a link a gate refused: `judged()` takes every link (a way is kept only when the gates pass the plan as it then stands), `on()` reads `S7_SLOTRETRY`, `place()` reads the place to bar from a plane gate's FAIL lines and `bars()` gives the bars for the next search (`slot_of()`, `slot_bars()`, `via_bars()`; "Run s10a", "Run s10b"). |
 | `planes.py` | The build's plane gates on the virtual board, by the gates' own code: `l5_leg_check.judge()`, `plane_slot_check.judge()`, `l5_whole.count()` (the count of `layer_plan.py --check`), and the two plane rules of `fanout_report.py --check` on the escapes of its table (`base0/fan.log`; "Run s10b"). |
 | `preflight.sh`, `dropblobs.py` | The check before a build: on a copy of the committed pair, the reviewed copper of the nets the plan lays again comes off, the recipe passes lay the plan, and every gate that reads copper runs, with KiCad's first DRC report ("Run s10b"). |
@@ -763,6 +763,17 @@ same), 35 unconnected items (37), 898 vias (893). Two nets differ from unit 2: T
 3 to 6 vias). TX0 runs 17.2 mm beside VSOLAR at under 0.31 mm (no beside-rule names a UART line). Slots: `~{CHG_INT}`'s via (156.05, 143.15) makes a
 slot of a row on L2 / L4 (2.73 mm2) and a new L5 slot with SDA0's barrel (1.80 mm2); TX0's via (168.65, 172.80) joins `~{MUX_RESET}`'s L5 slot,
 3.59 mm2 and 3.41 mm (2.77, 2.97; bounds 4 and 4), and its row on L5, 4.55 mm2 and 4.25 mm (bound 6.5). L2 / L4 48 slots, 82 rows; L5 93 slots.
+
+## Run s10c: the conditions of review W (2026-12-10)
+
+| Condition | Now | Case that fails without it |
+| --- | --- | --- |
+| W1: the 0.15 mm clearance rule's zone clause | `bus_report.py --check` fails when the rule's condition does not begin with `buses.NARROW_ZONE && (` (without it 10 zone layers fill differently, review W) | `gates_test.py`: the routed board's rule file with the clause taken out |
+| W2: via counts in the verdict | `verdict.sh` (the last lines of `vcheck.sh`) counts viacount.py's OVER lines; an unread count fails; NEEDS A NAMED ENTRY stays a note | `planner_test.py`: verdict on made-up logs, OVER, entry, clean, empty |
+| W3: a ground via in an escape's hole; the inside / outside antipad margins | the existing rules of `planes.py`, now held by cases | `planner_test.py`: a GND via 0.9 mm from a drawn escape in an L5 pour; two vias 1.0 mm apart inside and outside the MCU courtyard's box |
+
+Each case was checked against the mutant review W named (GND barrels left out of the hole rule; `FAN_IN` / `FAN_OUT` swapped; the OVER count left out of
+the verdict): planner_test fails one case on each.
 
 ## Not modelled
 
