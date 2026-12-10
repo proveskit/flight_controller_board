@@ -1,6 +1,7 @@
 """joints.py <vb dir> [lines to print]: the angle gate of routing_debt.py on the virtual board (vb.json), for the planned nets: a corner of two lines
 that turns more than 45 degrees, an acute angle at a T or star joint, two ends a grid step apart that meet at under 90 degrees, a line that ends on
-the middle of another at an angle. Joints on a pad or inside a via land of the net are not counted (the gate's own rules, read off routing_debt.py).
+the middle of another at an angle, an end that meets no end, pad or via of its net and whose copper touches another line of it off a T on that
+line's centre line (the overlap rule, reviews X3 and Y1). Joints on a pad or inside a via land of the net are not counted (the gate's own rules, read off routing_debt.py).
 The acceptance of the search's own-copper rule (planlib.py): a plan holds 0. Run s7j, build b2: plan jg8 passed every other check of the virtual
 board and held 62 (links of one net laid on top of each other with their ends a grid step apart; 0.03 to 0.1 mm pieces next to a turn).
 Also counted, apart from the gate's figure: lines of one planned net that lie on top of or against each other along their length (beside_own). Exit 1 on any."""
@@ -44,6 +45,17 @@ def joints(d, plan):
                         continue
                     L = math.dist(c, f); u = ((p[0] - c[0]) * (f[0] - c[0]) + (p[1] - c[1]) * (f[1] - c[1])) / (L * L); off = abs((p[0] - c[0]) * (f[1] - c[1]) - (p[1] - c[1]) * (f[0] - c[0])) / L
                     if 0 < u < 1 and off < 0.02 and C < abs(cos((q[0] - p[0], q[1] - p[1]), (f[0] - c[0], f[1] - c[1]))) < 0.999: acute.append("%s %s mid-span join at (%.2f,%.2f)" % (n, l, p[0], p[1]))
+    for (n, l), sg in segs.items():          # routing_debt.py's overlap rule (reviews X3, Y1): an end that meets no end, pad or via and touches own copper off a T
+        for a, e, wo in sg:
+            for p in (a, e):
+                if len(ends[(n, l, round(p[0], 3), round(p[1], 3))]) != 1 or on_via(n, *p) or on_pad(n, l, *p): continue
+                inside = on_line = False
+                for c, f, w in sg:
+                    if (c, f) == (a, e): continue
+                    L2 = (f[0] - c[0]) ** 2 + (f[1] - c[1]) ** 2; u = ((p[0] - c[0]) * (f[0] - c[0]) + (p[1] - c[1]) * (f[1] - c[1])) / L2; k = min(1.0, max(0.0, u))
+                    if math.dist(p, (c[0] + k * (f[0] - c[0]), c[1] + k * (f[1] - c[1]))) < (w + wo) / 2 - 1e-6:
+                        inside = True; on_line |= 0 < u < 1 and abs((p[0] - c[0]) * (f[1] - c[1]) - (p[1] - c[1]) * (f[0] - c[0])) / math.sqrt(L2) < 0.02
+                if inside and not on_line: acute.append("%s %s end joined only by overlap at (%.3f,%.3f)" % (n, l, p[0], p[1]))
     return acute
 
 

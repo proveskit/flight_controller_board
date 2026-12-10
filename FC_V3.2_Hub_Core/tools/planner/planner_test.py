@@ -37,6 +37,9 @@ case("joints: a 0.05 mm piece next to a turn fails", len(angle(trk("N", [(0, 0),
 case("joints: a turn 0.03 mm after a stub's end fails", len(angle(trk("N", [(0, 0), (5, 0)]) + trk("N", [(5, 0), (5.03, 0), (6, 0.97)]))) > 0)
 case("joints: a 0.15 mm piece next to a turn passes", angle(trk("N", [(0, 0), (5, 0), (5.15, 0.15), (5.15, 3)])) == [])
 case("joints: a T at 45 degrees fails", len(angle(trunk + trk("N", [(5, 0), (7, 2)]))) > 0)
+run25 = trk("N", [(0, 0), (10, 0)], w=0.25)
+case("joints: an end 0.24 mm off its own net's 0.25 mm line (copper touching, no end, pad or via there) fails; at 0.26 mm and as a T on the centre line it passes (review Y, Y1)",
+     len(angle(run25 + trk("N", [(3, 2), (3, 0.24)], w=0.25))) == 1 and angle(run25 + trk("N", [(3, 2), (3, 0.26)], w=0.25)) == [] and angle(run25 + trk("N", [(3, 2), (3, 0)], w=0.25)) == [], angle(run25 + trk("N", [(3, 2), (3, 0.24)], w=0.25)))
 case("joints: lines that meet at a via are not judged", angle(trk("N", [(0, 0), (5, 0)]) + trk("N", [(5, 0), (7, 2)]) + trk("N", [(5, 0), (7, 0.0001)]), vias=[(5, 0)]) == [])
 
 # the bus-spacing rules on the virtual board (busgap.py; the tables are tools/buses.py)

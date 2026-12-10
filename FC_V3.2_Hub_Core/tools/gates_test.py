@@ -63,7 +63,9 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 the angle gate on a board with one corner sharper than 45 degrees prints one, naming the place and the net; with 25
                 it prints 20 and the number left out; route.sh with a gate that exits 1 without a word prints
                 "FAIL <gate>: exited 1 without a FAIL line", counts it and fails; a gate that prints its own gets no second line; the PACK- join of run s10c
-                (two round ends overlapping, no end on the other's centre line) fails both ends (review X, X3)
+                (two round ends overlapping, no end on the other's centre line) fails both ends (review X, X3); R136.2's PACK- line stopped 0.24 mm
+                from the y 172.9 run's centre line (0.25 mm lines: the copper overlaps 0.01 mm, KiCad joins it, no end lies inside the other
+                track) fails that end, and at 0.26 mm (no touch) the rule is silent (review Y, Y1: the rule read "inside" at the half width)
   courtyard     a 20000 nm and a 40000 nm step in J24's courtyard (KiCad chains end points within 20000 nm, starting from a line it
                 picks by memory address: two polygons from the same lines); a 40001 nm step passes
   planner       the planner's own cases (planner/planner_test.py, the planner's python): the angle gate and the own-copper measure of the virtual board,
@@ -674,6 +676,22 @@ def pack_overlap(board, out):
     for a, e in (((146.16, 173.8), (146.16, 173.55)), ((146.26, 173.5), (147.16, 172.6))):
         t = pcbnew.PCB_TRACK(b); t.SetLayer(pcbnew.F_Cu); t.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1]))); t.SetEnd(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))
         t.SetWidth(MM(0.25)); t.SetNet(net); b.Add(t)
+    b.Save(out)
+    return out
+
+
+def pack_body_end(board, out, end):
+    """The routed board with R136.2's PACK- line stopped short of the y 172.9 run: its 45-degree line (150.40, 174.15)-(151.40, 173.15) cut at
+    (150.90, 173.65) and its vertical stub (151.40, 173.15)-(151.40, 172.90) re-drawn as the line's second half, to `end`: on no end, pad or via
+    (review Y's mutate2.py; both tracks are moved, none removed: a removed track makes this process's next LoadBoard return a bare SWIG object)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board); P = lambda x, y: pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)); n = 0
+    for t in b.GetTracks():
+        if t.Type() != pcbnew.PCB_TRACE_T or t.GetNetname().split("/")[-1] != "PACK-": continue
+        e = {(round(pcbnew.ToMM(t.GetStart().x), 3), round(pcbnew.ToMM(t.GetStart().y), 3)), (round(pcbnew.ToMM(t.GetEnd().x), 3), round(pcbnew.ToMM(t.GetEnd().y), 3))}
+        if e == {(150.4, 174.15), (151.4, 173.15)}: t.SetStart(P(150.4, 174.15)); t.SetEnd(P(150.9, 173.65)); n += 1
+        elif e == {(151.4, 173.15), (151.4, 172.9)}: t.SetStart(P(150.9, 173.65)); t.SetEnd(P(*end)); n += 1
+    assert n == 2, "pack_body_end: R136.2's stub and 45-degree line are not on the board"
     b.Save(out)
     return out
 
@@ -1570,6 +1588,12 @@ def main():
     case("FAIL lines: the angle gate on the PACK- join of run s10c (two round ends overlapping) fails both ends by place and net", rc == 1 and sorted(fail_lines(out)) == [
          "FAIL angle gate: 0 segments off 45-degree multiples and 2 acute or right-angle joints: end joined only by overlap at (146.160, 173.550) net PACK- on F.Cu",
          "FAIL angle gate: 0 segments off 45-degree multiples and 2 acute or right-angle joints: end joined only by overlap at (146.260, 173.500) net PACK- on F.Cu"], out + err)
+    # review Y, Y1: copper touch, not "inside the other track": the end 0.24 mm off the run's centre line joins by a 0.10 mm chord
+    rc, out, err = run([py, os.path.join(sound, "routing_debt.py"), pack_body_end(rb, os.path.join(work, "pack_body24.kicad_pcb"), (151.41, 173.14))])
+    case("FAIL lines: the angle gate on a PACK- end 0.24 mm off a 0.25 mm run's centre line (copper touching, end outside the run) fails that end", rc == 1 and fail_lines(out) == [
+         "FAIL angle gate: 0 segments off 45-degree multiples and 1 acute or right-angle joints: end joined only by overlap at (151.410, 173.140) net PACK- on F.Cu"], out + err)
+    rc, out, err = run([py, os.path.join(sound, "routing_debt.py"), pack_body_end(rb, os.path.join(work, "pack_body26.kicad_pcb"), (151.39, 173.16))])
+    case("FAIL lines: the same end 0.26 mm off (no copper touch; the open link is the DRC gate's) passes the angle gate with no FAIL line", rc == 0 and not fail_lines(out), out + err)
     d = tools(work, "silent_gate", files=[("rs_lib.py", "import sys\nsys.exit(1)\n"), ("build_maze_rs.sh", "exit 0\n")])
     rc, out, err = run(["sh", os.path.join(d, "route.sh")], HUBCORE_LOGDIR=os.path.join(work, "silent_logs"))
     case("FAIL lines: route.sh with a gate that exits 1 without a word prints a FAIL line for it, counts it and fails", rc == 1 and len(fail_lines(out)) == 1
