@@ -114,7 +114,8 @@ TILES = [
                                  c_1011="C71", c_vbat="C2", c_nrst="C94", c_vdda="C77", c_vref="C95", c_28="C72", c_28b="C65", c_vcap="C93", c_50="C73",
                                  c_usb="C78", c_75="C74", c_100="C76", c_100b="C75", far=R.psram_landing("U5")),
                  [("R1", "U18.14", {})],
-                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18") + R.radio_control("U18") + R.rtc_int("U18") + R.usb_pair_run("U18"),
+                 halo=0.4, region=ZONE["C"], rot=0, rule_area=("mcu_escape", "U18"), copper_late=R.spi0_bus("U18") + R.radio_control("U18") + R.rtc_int("U18") + R.usb_pair_run("U18") + R.mcu_vcap_shared("U18")[1],
+                 copper_late_off=R.mcu_vcap_shared("U18")[0],
                  source=[("stm32u575", "DS13737 5.1.6 p151, 5.3.8 p213-214, 5.3.16 p239"), ("an2867", "text"), ("an5373", "text")]),
     dict(name="mcu_aux", subsystem="MCU", anchor="Q12",
          source=[("-", "boot strap, I2C pull-ups, radio IO pull-downs and spare test pads: no manufacturer layout rule")],
@@ -167,7 +168,9 @@ TILES = [
          ], rest=[]),
     dict(name="inh_ls", subsystem="Inhibits", anchor="Q41", region=ZONE["SW"],
          source=[("-", "no manufacturer layout; low-side inhibit FETs in line after the protector FETs")],
-         steps=[("Q3", "Q41.1", dict(w=4, rule="series FETs abut source to source")), ("R136", "Q41.4", {})], rest=[]),
+         steps=[("Q3", "Q41.1", dict(w=4, rule="series FETs abut source to source")),
+                ("R136", "Q41.4", {})], rest=[],
+         copper_late=R.r136_late("Q41")),
     dict(name="fuse_n", subsystem="Battery protector", anchor="F1",
          source=[("-", "no manufacturer layout; cell fuses between the + tabs and the series link")],
          steps=[("F2", "F1.2", dict(w=2))], rest=[]),
@@ -375,10 +378,39 @@ LATE_MOVE = {
     "R169": ("U45", (2.1, round(-0.93 - R169_SHIFT, 4))),      # RILM of U45, R169_SHIFT further along the package: see R169_SHIFT
     "R168": ("U44", (round(2.1 - R168_IN, 4), -0.93)),      # RILM of U44, R168_IN nearer the package: see R168_IN
     # run s7q, placement proposal A (a side branch for review until the owner picks): FACE5_ENABLE and TP47's ~{CHG_INT} branch share one 0.97 mm F.Cu gap
-    # between R179.2 and BOOT0's via. TP47 leaves the strip for the charger's interrupt pull-up R153 (2.1 mm of F.Cu to R153.2);
-    # TP46 stands 0.2 mm north so FACE5_ENABLE's via fits south of it.
-    "TP46": ("U43", (0.051, -3.75)),
+    # between R179.2 and BOOT0's via. TP47 leaves the strip for the charger's interrupt pull-up R153 (2.1 mm of F.Cu to R153.2).
     "TP47": ("R153", (3.41, -0.58)),
+    # run s10c, Michael's typed calls of 2026-12-10 06:43Z on study r1 (routing/stage6/r1/SUMMARY.md):
+    # NE-A: the spare test pads TP44 (FDCAN1_RX), TP45 (FDCAN1_TX) and TP46 (SPARE_PA4) leave the north-east strip, whose links crossed the L2 slot row
+    # at (174.15..181.05, 119.59..128.15), for spots beside the MCU (TP46 stood 0.2 mm north of its strip place since run s7q; that place is gone).
+    "TP44": ("U18", (-2.75, -11.43)),
+    "TP45": ("U18", (0.75, -17.43)),
+    "TP46": ("U18", (-7.5, 8.43)),
+    # NE-B: the UART debug LEDs (D1 / R4 on TX0, D2 / R3 on RX0) leave the north-east corner for the strip under the payload connector J18, so
+    # RX0's 67.5 mm, 6-via LED route comes off. J18's own label (PAYLOAD) stands on that strip at x 157.7..164.4, and no pad may lie under it
+    # (late_move_check.py, probe): R3 / D2 stand west of it (x 152.8..157.6, inside the board's notch at x 152.5), D1 / R4 east of it (x 164.5..169.6,
+    # J15's courtyard at 170.97), y 189.45: J18's 0.5 mm access ring above (188.64), the board edge 0.3 mm below (191.0). Same parts, same values;
+    # each cathode link is one straight 1.2 mm line, and D1's anode stands 0.6 mm under TX0's run at y 188.25. R3 stands west of D2: its ground
+    # pad's drop via then keeps clear of F5_SCL's L3 line (154.25, 186.40)-(158.00, 190.15) of the I2C plan, laid after the drops stage (Build A
+    # of run s10c: with R3 east of D2 the drop via stood 0.049 mm from it).
+    "R3": ("J18", (-2.27, 5.355), 180),
+    "D2": ("J18", (0.23, 5.355), 0),
+    "D1": ("J18", (9.955, 5.355)),
+    "R4": ("J18", (12.555, 5.355), 0),
+    # SE-A: R136 (100 k pull-down of INH_EN3) leaves the 1 mm strip between the series FETs Q41 / Q3 and R131 / C82, where Q41.4 and R136.1 were
+    # walled in together (buses.WALLED_EARLIER until this run), for r1's (150.00, 174.25), between Q3's and U34's courtyards; its tile rule to
+    # Q41.4 is about 6 mm (tiles inh_ls, Michael's call).
+    "R136": ("Q41", (-7.75, 0.75)),
+    # SE-B: C73 (VDD 50 to VSS 49, behind C93) stands 0.16 mm east, its ground pad on C93's ground line; C93's own ground via comes off
+    # (recipes.mcu_vcap_shared): the two capacitors share one ground (pin 49's drop and the drops stage's via of C73's pad).
+    "C73": ("U18", (5.98, 10.45)),
+}
+
+# Run s10c: the rules of parts moved after placement, read by tile_rule_check.py on the routed board: ref -> (target pin, mm, why). The floor plan
+# (tiles/<tile>.json) keeps the distance of the part's first place, which the tile solver made.
+LATE_RULE = {
+    "R136": ("Q41.4", 6.0, "100 k pull-down of INH_EN3 at Q41's gate: no timing, no manufacturer rule; 1.64 mm in the floor plan, about 6 mm since "
+                           "run s10c (Michael 2026-12-10 06:43Z, study r1 SE-A)"),
 }
 
 

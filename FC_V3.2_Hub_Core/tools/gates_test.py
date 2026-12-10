@@ -592,6 +592,29 @@ def without_tracks(board, out, net, vias=False):
     return out
 
 
+def r136_back(board, out, stub=True):
+    """The routed board as the pocket at Q41 stood before run s10c moved R136 (tiles.LATE_MOVE): R136 back where the tile placed it, INH_EN3's copper
+    between Q41, Q3 and R136's new place taken off (plan p1's gate tie), and run s7u's stub Q41.4 to R136.1 drawn again (stub=False leaves it off)."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board); MM = pcbnew.FromMM
+    f = b.FindFootprintByReference("R136"); f.SetPosition(pcbnew.VECTOR2I(MM(145.75), MM(173.5))); f.SetOrientationDegrees(0)
+    ts = [t for t in b.GetTracks() if t.GetNetname().split("/")[-1] == "INH_EN3" and all(142.5 <= pcbnew.ToMM(q.x) <= 151.0 and 172.8 <= pcbnew.ToMM(q.y) <= 178.0
+          for q in ((t.GetPosition(),) if t.Type() == pcbnew.PCB_VIA_T else (t.GetStart(), t.GetEnd())))]
+    for t in ts:
+        b.Remove(t)
+    REMOVED.extend(ts)
+    if stub:
+        net = next(p.GetNet() for p in f.Pads() if p.GetNumber() == "1")
+        for a, e in (((144.05, 173.95), (144.3, 173.7)), ((144.3, 173.7), (145.1, 173.7))):
+            t = pcbnew.PCB_TRACK(b); t.SetLayer(pcbnew.F_Cu); t.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1]))); t.SetEnd(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))
+            t.SetWidth(MM(0.2)); t.SetNet(net); b.Add(t)
+    pcbnew.ZONE_FILLER(b).Fill(b.Zones())
+    b.Save(out)
+    for e in ("kicad_pro", "kicad_dru"):
+        shutil.copyfile(board[:-len("kicad_pcb")] + e, out[:-len("kicad_pcb")] + e)
+    return out
+
+
 def without_longest(board, out, net, layer):
     """The board without the longest track of the named net on one layer (a second break of the net)."""
     import pcbnew
@@ -950,11 +973,30 @@ def main():
     # review C2-5: a copper_late_off list the board does not follow fails the late pass; the pass run again on the routed board takes nothing off and passes
     moved = copy_board(routed, os.path.join(work, "late_again.kicad_pcb"))
     rc, out, err = run([py, os.path.join(sound, "route_recipes.py"), moved, "--late"])
-    case("late pass: run again on the routed board it moves nothing and passes", rc == 0 and "late moves: 0 of 6 moved now" in out and "0 drawing errors" in out, out + err)
+    case("late pass: run again on the routed board it moves nothing and passes", rc == 0 and "late moves: 0 of 14 moved now" in out and "0 drawing errors" in out, out + err)
     d = tools(work, "late_stale", [("tiles.py", "R169_SHIFT = 0.35", "R169_SHIFT = 0.45")])
     rc, out, err = run([py, os.path.join(d, "route_recipes.py"), copy_board(routed, os.path.join(work, "late_stale.kicad_pcb")), "--late"])
     case("late pass: a copper_late_off segment that is not on the board fails", rc == 1 and out.count("FAIL deploy U45.") == 3 and "copper_late_off segment" in out and "is not on the board" in out, out + err)
 
+    # run s10c: copper_late_off takes listed vias off too (C93's ground via, C73 moved beside it); a listed via that is not on the board fails
+    import recipes as _rc
+    _vx = _rc.mcu_vcap_shared("U18")[0][1][2]
+    moved = copy_board(pre, os.path.join(work, "late_via.kicad_pcb"))
+    rc, out, err = run([py, os.path.join(sound, "route_recipes.py"), moved, "--late"])
+    rc2, vias, err2 = run([py, "-c", "import sys, pcbnew\nb = pcbnew.LoadBoard(sys.argv[1]); u = b.FindFootprintByReference('U18').GetPosition()\n"
+                          "print(sum(1 for v in b.GetTracks() if v.GetClass() == 'PCB_VIA' and v.GetNetname() == 'GND' and abs(pcbnew.ToMM(v.GetPosition().x - u.x) - %r) < 1e-4 "
+                          "and abs(pcbnew.ToMM(v.GetPosition().y - u.y) - %r) < 1e-4))" % _vx, moved])
+    case("late pass: on the board before feeds it takes C93's ground via off with C73's move (copper_late_off holds vias since run s10c)",
+         rc == 0 and "0 drawing errors" in out and vias.strip().endswith("0"), out[-300:] + err + vias + err2)
+    d = tools(work, "late_viaoff", [("recipes.py", "(\"via\", f\"{u}.49\", P(49, 3.6))", "(\"via\", f\"{u}.49\", P(49, 3.5))")])
+    rc, out, err = run([py, os.path.join(d, "route_recipes.py"), copy_board(pre, os.path.join(work, "late_viaoff.kicad_pcb")), "--late"])
+    case("late pass: a copper_late_off via that is not on the board fails", rc == 1 and "FAIL mcu U18.49: copper_late_off via at" in out and "is not on the board" in out, out[-400:] + err)
+    # run s10c: a part moved late is held to its own rule (tiles.LATE_RULE): R136 about 6 mm from Q41.4 passes, 5 mm fails
+    rc, out, err = run([py, os.path.join(sound, "tile_rule_check.py"), os.path.join(work, "routed.kicad_pcb"), os.path.join(os.path.dirname(HERE), "tiles")])
+    case("late rule: the routed board holds R136 within its 6 mm of Q41.4", rc == 0 and ", 0 failures" in out, out[-300:] + err)
+    d = tools(work, "late_rule", [("tiles.py", '"R136": ("Q41.4", 6.0, ', '"R136": ("Q41.4", 5.0, ')])
+    rc, out, err = run([py, os.path.join(d, "tile_rule_check.py"), os.path.join(work, "routed.kicad_pcb"), os.path.join(os.path.dirname(HERE), "tiles")])
+    case("late rule: R136 over a 5 mm limit fails, by name", rc == 1 and "FAIL" in out and "late rule: R136 -> Q41.4" in out and "limit 5.0 mm" in out, out[-300:] + err)
     d = tools(work, "late_turn", [("tiles.py", '"R7": ("U36", (-3.205, -0.3), -90),', '"R7": ("U36", (-3.205, -0.3), 0),')])
     rc, out, err = run([py, os.path.join(d, lm), os.path.join(work, "routed.kicad_pcb")])
     case("late move: a part that is not turned as the table says fails", rc == 1 and "R7: turned" in out and "tiles.LATE_MOVE says (" not in out, out + err)
@@ -1012,8 +1054,18 @@ def main():
     gate = ["sh", os.path.join(HERE, "escape_gate.sh")]
     os.makedirs(os.path.join(work, "esc"), exist_ok=True)
     rc, out, err = run(gate + [os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
-    case("escape: the routed board has no walled pad but the listed ones: INH_EN3's joined pads in the pocket at Q41 (0.0051 mm2 over its bound 0.004, run s9a), and R177.1 with U41.2, no via spot clear of their own pads",
-         rc == 0 and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 2
+    case("escape: the routed board has no walled pad but the listed one: R177.1 with U41.2, no via spot clear of their own pads (since run s10c the pocket at Q41 is open: "
+         "R136 moved, the gate tie Q3.4 to Q41.4 laid)",
+         rc == 0 and " 0 walled in and not listed, 1 walled in by earlier copper and listed" in out and out.count("WALLED-EARLIER:") == 1
+         and "WALLED-EARLIER: R177.1, U41.2 [FACE3_ENABLE]" in out and "Q41.4" not in out, out + err)
+    # the pocket at Q41 as it stood before run s10c (r136_back: R136 where the tile placed it, the gate tie off, run s7u's stub drawn again): the gate
+    # reads it as before, and its old entry passes it
+    pocket = ['    "%s": ("INH_EN3", 0.004, "late", _Q41_POCKET + _Q41_BOUND),\n' % k for k in ("Q41.4", "R136.1")]
+    back = r136_back(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "r136_back.kicad_pcb"))
+    d = tools(work, "esc_pocket_listed", [("buses.py", "WALLED_EARLIER = {\n", "WALLED_EARLIER = {\n" + pocket[0])])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), back, os.path.join(work, "esc")])
+    case("escape: with R136 put back the pocket at Q41 reads as before run s10c (0.0051 mm2, 5.62 mm2) and its old entry passes it",
+         rc == 0 and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out
          and "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3] largest via spot 0.0051 mm2, under 0.05 (bound 0.004)" in out
          and on_one_line(out, "WALLED-EARLIER: Q41.4, R136.1 [INH_EN3]", "5.62 mm2 since run s9a", "a sliver between U31's pad rows 4.3 mm north of Q41.4")      # review S, S2: the entry's text names where each figure stood
          and "0.0084 mm2 with the via's land" not in out, out + err)
@@ -1043,24 +1095,22 @@ def main():
     rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), nodout, os.path.join(work, "esc"), "power mcu radio sensors pack outputs feeds late drops mcubus i2c sketch sw"])
     case("escape: with via-in-pad spots counted again U31.1 passes and its entry fails as not needed; R177.1 with U41.2 stays walled and listed (run s7q)",
          rc == 1 and "the WALLED_EARLIER entry U31.1 is not needed" in out and "the WALLED_EARLIER entry R177.1 is not needed" not in out
-         and " 0 walled in and not listed, 2 walled in by earlier copper and listed" in out and ", 1 failures" in out, out + err)
+         and " 0 walled in and not listed, 1 walled in by earlier copper and listed" in out and ", 1 failures" in out, out + err)      # 1 since run s10c (the pocket at Q41 is open)
     # review C2-2: Q41.4 and R136.1 reach only each other in a closed pocket with a 0.027 mm2 via spot (0.0084 clear of their pads); each passed as the other's way out.
     # [review S, S2: that 0.0084 was a sliver between U31's pad rows, not the band at Q41, which held 0.0051 then as now: buses._Q41_POCKET]
-    # Run s7u laid the link between them (one cluster, one entry), so the two-pad case is read on the board with that 1.2 mm line taken off
-    pocket = ['    "%s": ("INH_EN3", 0.004, "late", _Q41_POCKET + _Q41_BOUND),\n' % k for k in ("Q41.4", "R136.1")]
-    d = tools(work, "esc_pocket_joined", [("buses.py", pocket[0], "")])
-    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    # Run s7u laid the link between them (one cluster, one entry), so the two-pad case is read on the board with that 1.2 mm line taken off.
+    # Since run s10c both read the board with R136 put back (r136_back), and the tools as they stand hold no entry for the pocket
+    rc, out, err = run(gate + [back, os.path.join(work, "esc")])
     case("escape: the pocket's two joined pads fail as one cluster without their entry",
          rc == 1 and "FAIL escape: Q41.4, R136.1 [INH_EN3]" in out and " 1 walled in and not listed" in out, out + err)
-    apart = without_tracks(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "inh3_apart.kicad_pcb"), "INH_EN3")
-    d = tools(work, "esc_pocket", [("buses.py", pocket[0], "")])
-    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), apart, os.path.join(work, "esc")])
+    apart = r136_back(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "inh3_apart.kicad_pcb"), stub=False)
+    rc, out, err = run(gate + [apart, os.path.join(work, "esc")])
     case("escape: two pads that reach only each other in a closed pocket with no via spot fail without their entries",
          rc == 1 and "FAIL escape: Q41.4 [INH_EN3]" in out and "it reaches only R136.1, walled in with it" in out and "FAIL escape: R136.1 [INH_EN3]" in out
          and "it reaches only Q41.4, walled in with it" in out and " 2 walled in and not listed" in out, out + err)
     # run s9a: the bound is 0.004 by the owner's decision (2026-12-08); at the 0.008 it held before, the pocket's 0.0051 mm2 fails
-    d = tools(work, "esc_pocket_bound", [("buses.py", pocket[0], pocket[0].replace("0.004", "0.008"))])
-    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "esc")])
+    d = tools(work, "esc_pocket_bound", [("buses.py", "WALLED_EARLIER = {\n", "WALLED_EARLIER = {\n" + pocket[0].replace("0.004", "0.008"))])
+    rc, out, err = run(["sh", os.path.join(d, "escape_gate.sh"), back, os.path.join(work, "esc")])
     case("escape: a pad of the pocket fails once its via spot is under its entry's bound (0.0051 mm2 under the 0.008 of before run s9a)",
          rc == 1 and "FAIL escape: Q41.4, R136.1 [INH_EN3]" in out and "largest via spot 0.0051 mm2" in out and "worse than the bound 0.008 of its entry" in out, out + err)
     # review I, F1: pads of different nets that share a pocket are tested together. Item B laid again (INH_EN3 through the door at D20.3) leaves
@@ -1119,7 +1169,8 @@ def main():
     # 13 since run s7q3: the four FIRE_KEEP_NAMED entries of the fault line at L5 (stage sw) are not needed on this board either
     # 12 since run s7u: R136.1's WALLED_EARLIER entry is gone with the link Q41.4 to R136.1 laid
     # 11 since run s9a: U31.1's is gone with the link Q5.4 to U31.1 laid
-    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 11, out + err)
+    # 10 since run s10c: Q41.4's entry is gone with R136 moved and the gate tie Q3.4 to Q41.4 laid
+    case("escape: and so does a board whose stages are not known", rc == 1 and out.count("is not needed") == 10, out + err)
     spy = os.environ.get("HUBCORE_SHAPELY_PY", os.path.expanduser("~/hub-core-evidence/routing/stage5/review2/venv/bin/python3"))
     dump = os.path.join(work, "routed_dump.json")
     run([py, os.path.join(sound, "escape_dump.py"), rb, dump])
@@ -1660,8 +1711,10 @@ def main():
     # with a ground barrel, 1.90 mm2. Run s10b unit 3 (plan n2, the 0.15 mm class): ~{CHG_INT}'s via (156.05, 143.15) with SDA0's and a +3V3 barrel, a slot
     # on L2 / L4 of 2.73 mm2 that was a row, and with SDA0's on L5, 1.80 mm2; TX0's via (168.65, 172.80) joins ~{MUX_RESET}'s slot on all three planes
     # (L2 / L4 3.56 mm2 and 3.09 mm, was a row and a slot; L5 3.59 mm2 and 3.41 mm, 2.77 before). L2 / L4 48 slots, 82 rows; L5 93 slots
-    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 48 slots, 82 rows, 1 + 2 named; L5: 93 slots, 77 rows, 5 + 3 named)",
-         len(nb) == 3 and all("48 slots of merged antipads" in t and "; 1 named); 82 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "93 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
+    # run s10c (placement: TP44-46 by the MCU, the UART LEDs under J18, R136 out of the FET strip, C93's ground via off; plan p1, group S10D): L2 / L4 50 slots,
+    # 83 rows; L5 94 slots, 77 rows (scratch/s10c/logs/slotlist_*; all under the bounds, no line of another net across them)
+    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 50 slots, 83 rows, 1 + 2 named; L5: 94 slots, 77 rows, 5 + 3 named)",
+         len(nb) == 3 and all("50 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "94 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])

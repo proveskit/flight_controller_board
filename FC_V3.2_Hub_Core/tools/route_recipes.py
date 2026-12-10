@@ -27,7 +27,7 @@ name any copper of that net in OFF; whether the net's pads stay joined is the bu
 joins no two pads of the tables is then held by the fan-out gate (MCU pins) or by nothing.
 --late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
 table gives an orientation (a courtyard that then overlaps another part's is a drawing error). A tile may name
-copper_late_off=: tracks of its own copper= that were drawn for a moved part's first place; the late pass takes
+copper_late_off=: tracks and vias of its own copper= that were drawn for a moved part's first place; the late pass takes
 exactly those off (the one removal it makes) before it lays copper_late=, which draws them for the new place.
 A listed segment that is not on the board is a drawing error (a stale list), unless the board holds the tile's late
 tracks already (the pass run a second time).
@@ -162,6 +162,16 @@ def late_laid(tile):
 for t_ in (T.TILES if LATE and not SKETCH and not I2C and not SW else ()):
     for it in t_.get("copper_late_off", ()):      # tracks the tile drew for the first place of a part that the table moved
         pad, to_board = frame(it[1])
+        if it[0] == "via":      # run s10c: a via of the tile's copper= at that place (C93's ground via, the place C73 now stands beside)
+            at = V(to_board(it[2]))
+            found = [x for x in b.GetTracks() if x.IsLocked() and x.GetClass() == "PCB_VIA" and x.GetNetname() == pad.GetNet().GetNetname() and (x.GetPosition().x, x.GetPosition().y) == (at.x, at.y)]
+            if not found and not late_laid(t_):
+                bad.append(f"{t_['name']} {it[1]}: copper_late_off via at {to_board(it[2])} is not on the board (a stale list), and the tile's late copper is not laid yet")
+            for tr in found:
+                b.Remove(tr)
+                removed_t.append(tr)
+                n_off += 1
+            continue
         pts = [to_board(q) for q in it[2]]
         layer = LAYER[it[4]] if len(it) > 4 else pcbnew.F_Cu
         for a, e in zip(pts, pts[1:]):

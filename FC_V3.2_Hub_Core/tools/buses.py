@@ -306,6 +306,9 @@ ESCAPE_NAMED = {
 # Islands of a net that reach only each other are walled in together and each is listed (review C2-2).
 # (Q11.1, INH_EN3, stood here until the PACK- taps at Q11.2 were laid again round a named via spot north-west of the
 # gate: maze_route.N_SPOT, N_DRAWN, N_PAD_KEEP. It passes the escape gate as an ordinary pad.)
+# RUN s10c: R136 stands 4.25 mm east (tiles.LATE_MOVE, study r1 SE-A, Michael 2026-12-10 06:43Z), the pocket opened and the gate tie Q3.4 to Q41.4
+# is laid, so Q41.4's entry is gone from WALLED_EARLIER. The text below describes the board before that move, which gates_test.py rebuilds
+# (r136_back) for the pocket cases; its "No place of R136 changes that" holds for the places run s6y tried, not for this one.
 _Q41_POCKET = ("INH_EN3's low-side end: Q41.4 and R136.1 reach only each other in a closed F.Cu pocket, 5.62 mm2 since run s9a (7.27 mm2 before it; PACK_LS pad west, the PACK- pour and source "
                "pads south, the PACK- reference chain's root Q3.1 - R136.2 - (147.16, 172.6) east, R131 / C82 and the BM vias north); a via centre fits only "
                "in a 0.018 mm band between SPI0_SCK on L3 (y 173.35) and the PACK- pour's edge (y 174.468), x 144.480 to 144.775, y 173.950 to 173.968: 0.0051 mm2 with the via's land "
@@ -327,7 +330,6 @@ _Q41_BOUND = ("; bound 0.004 since run s9a by the owner's decision of 2026-12-08
 _OWN_PAD = ("no via spot clear of its own pad on earlier copper: %s. Free on the board before the I2C pass and with the I2C copper taken off, walled with it "
             "(%s); coordinator ruling 2026-11-29 04:27Z (a via spot on the net's own surface-mount pad does not count), no copper moved")
 WALLED_EARLIER = {
-    "Q41.4": ("INH_EN3", 0.004, "late", _Q41_POCKET + _Q41_BOUND),
     # (U31.1, PROT_DOUT, stood here until run s9a laid Q5.4 to U31.1: the net is whole and the gate asked for the entry to go.)
     "R177.1": ("FACE3_ENABLE", 0.0, "i2c", _OWN_PAD % ("R177.1 and U41.2, joined, passed by a 0.18 mm2 spot that needs the via's land on a pad; clear of the pads none is left. Since run s7q "
                                                        "(placement proposal C) 0.0056 mm2 of that spot is left: ILM_F3's L3 lane passes 0.64 mm from its centre (measured by run s7q3 with item B, INH_EN3's link, taken off again: B's B.Cu run 0.15 mm from the centre took the rest)",
@@ -521,7 +523,13 @@ SW = {
     # payload connector's pin J18.10 (36.9 mm, 3 vias; 4 between U18 and J18) joins the group, whole.
     # Run s10b (plan n2, the 0.15 mm class of NARROW_NETS, frozen): TX0 from the MCU's pin U18.68 to the payload connector's pin J18.5 (86.6 mm at 0.15 mm,
     # 2 vias; 3 between U18 and J18) joins the group; its LED tap D1.2 stays open (SW_OPEN).
+    # Run s10c (plan p1, frozen, Michael's calls of 12-10 06:43Z: the UART LEDs D1 / R4 and D2 / R3 under J18): RX0's LED route U18.69 to D2.2 (67.5 mm,
+    # 6 vias, review T's debt) is off; RX0 J18.6 to D2.2 and TX0 J18.5 to D1.2 are laid (0 and 4 vias between two parts; TX0 is whole). RX0's MCU pin
+    # U18.69 is open (SW_OPEN).
     "UART": dict(nets=("RX0", "RX1", "TX0")),
+    # run s10c (plan p1): the spare test pads TP44, TP45, TP46, moved beside the MCU (tiles.LATE_MOVE), joined to U18.95, U18.96, U18.29 (0, 5 and 0 vias
+    # between two parts). In a group so that the gate holds each whole and to SW_VIAS.
+    "TESTPADS": dict(nets=("FDCAN1_RX", "FDCAN1_TX", "SPARE_PA4")),
     # run s10b (plan n2): the charger's interrupt ~{CHG_INT} from its pull-up R153.2 to the MCU's pin U18.47 (31.8 mm at 0.15 mm, 3 vias; 6 between U18 and U37,
     # the limit). In a group so that the gate holds it whole and to SW_VIAS; a slow open-drain line.
     "CHG": dict(nets=("~{CHG_INT}",)),
@@ -565,12 +573,14 @@ SW_OPEN = {
     # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most); run s9b laid HS4_G's and SOL_G3's
     "SW_COM": (("J15.1@F.Cu",), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; run s10a (plan a4): J30.2 to D21.1 is laid (71.0 mm, 3 vias; F.Cu 56.2, L3 14.9), so D21.1 is "
                                 "part of that piece; the link J15.1 to D21.1 (26.4 mm apart) has no way on this copper, also across other lines"),
-    "TX0": (("D1.2@F.Cu",), "run s10b (plan n2): U18.68 to J18.5 is laid; the LED tap U18.68 to D1.2 has no way on this copper at 0.15 mm (r1: the LED moves to J18's edge in its NE-B option)"),
-    "RX0": (("J18.6@*",), "run s9b: U18.69 to D2.2 is laid (67.5 mm, 6 vias, an LED tap; routing debt, review T: the first copper to take off if room is needed); the link U18.69 to the payload connector's pin J18.6 has no way on this copper while PACK- keeps its south L3 run (trial w1 of that run lays it with the run moved, and then finds no way to D2.2)"),
+    "RX0": (("U18.69@F.Cu",), "run s10c (plan p1): the LED D2 stands under J18 (tiles.LATE_MOVE) and J18.6 to D2.2 is laid; the MCU's pin U18.69 to J18.6 "
+                              "has no way on this copper (also at 6 vias; study r1 laid it only with RX0's LED route off and C93's via gone, which run s10c has, "
+                              "and the plan's own TX0 / FDCAN copper since)"),
     "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
                  "run s7x: SW2.A, SW2.A', TP2.1 and J16.2 are one laid piece (2 vias between SW2 and TP2); the MCU's pin U18.14 with its pull-up R1 and capacitor C94 "
                  "is the other. The link between them (40.9 mm apart, across the MCU's west side) has no way within 6 vias on this copper, and none within 8 "
                  "(plans c1 and c2): THE BUTTON, THE TEST POINT AND THE HEADER DO NOT REACH THE MCU YET"),
-    "INH_EN3": (("J15.2@F.Cu", "Q3.4@F.Cu", "Q11.1@F.Cu"), "run s7u: Q41.4 to R136.1 is laid; the links Q3.4 to Q41.4 and Q11.1 to R136.1 have no way on this copper, and J15.2 to Q3.4 "
-                                                         "(item B of the placement packages) closes D20's pocket to one via site for three nets (review I F1; the planner's loop took it off again)"),
+    "INH_EN3": (("J15.2@F.Cu", "Q11.1@F.Cu"), "run s10c (plan p1): R136 stands out of the strip between the series FETs (tiles.LATE_MOVE, study r1 SE-A) and the "
+                                               "gate tie Q3.4 to Q41.4 and R136.1 to Q3.4 are laid (3 vias between Q3 and R136); J15.2 and Q11.1 have no way on this "
+                                               "copper, also at 8 vias (plan p2)"),
 }

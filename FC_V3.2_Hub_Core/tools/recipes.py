@@ -880,6 +880,28 @@ def usb_connector(j):
     ]
 
 
+def mcu_vcap_shared(u):
+    """Run s10c (study r1 SE-B, Michael 2026-12-10 06:43Z): C73 (VDD 50 to VSS 49) stands 0.16 mm further east than triple() places it
+    (tiles.LATE_MOVE), so its ground pad lies on C93's ground line from VSS 49; that line now ends on C73's pad and C93's ground via at
+    P(49, 3.6) comes off. Both capacitors return through pin 49 and C73's pad. (copper_late_off, copper_late) in the U18 frame."""
+    def P(k, d, t=0.0):
+        (x, y), n, a = lqfp100_geo(k)
+        return (round(x + n[0] * d + a[0] * t, 4), round(y + n[1] * d + a[1] * t, 4))
+    g = P(49, 1.625)
+    return ([("trk", f"{u}.49", [g, P(49, 3.6)], 0.25), ("via", f"{u}.49", P(49, 3.6))], [("trk", f"{u}.49", [g, P(49, 2.775)], 0.25)])
+
+
+def r136_late(q):
+    """Run s10c (study r1 SE-A): R136 moved after placement (tiles.LATE_MOVE) from the strip between Q41 and Q3 to (150.00, 174.25). The PACK-
+    reference chain ran Q3.1 - R136.2 - (147.16, 172.6) through R136.2's first place, so the late pass draws the pack stage's line from Q3.1 on by
+    0.25 mm, straight north (Q41's frame, rotation 180), until its end lies in the round end of the line on to (147.16, 172.6), 0.112 mm off its
+    centre: the ends stand 0.316 mm apart, and every 45-degree bridge between them puts a bend within 0.15 mm of an end, which the angle gate reads
+    as the router's near-ends artefact. R136.2 at its new place takes a line (R136's frame) north-east between the I2C plan's two ground vias at
+    (150.40, 173.25) and (151.55, 173.90), 0.211 mm of gap to each, and north into the chain's F.Cu run at y 172.9 as a right-angle T (r1's line
+    straight north crossed the first via)."""
+    return [("trk", f"R136.2@{q}", [(-3.91, 1.2), (-3.91, 1.45)], 0.25), ("trk", "R136.2", [(0.4, -0.1), (1.4, -1.1), (1.4, -1.35)], 0.25)]
+
+
 def psram_landing(u):
     """The far end of the OSPI bus at the PSRAM (APS6404L, SOIC-8, frame of u at rotation 0: pins 1-4 along the south
     row from the west, 5-8 along the north row from the east): each line leaves its pad on the top layer to a via the

@@ -775,6 +775,34 @@ slot of a row on L2 / L4 (2.73 mm2) and a new L5 slot with SDA0's barrel (1.80 m
 Each case was checked against the mutant review W named (GND barrels left out of the hole rule; `FAN_IN` / `FAN_OUT` swapped; the OVER count left out of
 the verdict): planner_test fails one case on each.
 
+## Run s10c, unit 2: the re-placement of study r1 (Michael's calls of 2026-12-10 06:43Z)
+
+Every move is a late move (`tiles.LATE_MOVE`): the power, pack, output and feed stages route the board they routed before, and the late pass moves
+the parts, takes off the tile copper drawn for their first place (`copper_late_off`, which holds vias since this run) and draws it for the new place.
+The plan-laid copper the moved parts took with them comes out of `recipes_sw.py` (S7ZA's two LED cathode links, S9B's RX0 route to D2.2, S7U's stub
+Q41.4 to R136.1).
+
+| Call | Parts | Where | Copper drawn late |
+| --- | --- | --- | --- |
+| NE-A | TP44, TP45, TP46 | beside the MCU (U18 frame (-2.75, -11.43), (0.75, -17.43), (-7.5, 8.43)) | none |
+| NE-B | D1 / R4 (TX0), R3 / D2 (RX0) | under J18 at y 189.45: R3 / D2 west of J18's PAYLOAD label (x 152.8..157.6), D1 / R4 east of it (x 164.5..169.6) | none (the cathode links are plan p1's) |
+| SE-A | R136 | (150.00, 174.25), out of the strip between Q41 / Q3 and R131 / C82; `tiles.LATE_RULE`: within 6.0 mm of Q41.4 (5.81 on the board) | PACK-: the pack stage's line from Q3.1 drawn on 0.25 mm into the line to (147.16, 172.6); R136.2 to the run at y 172.9 between two ground vias (0.211 mm gaps) |
+| SE-B | C73 | 0.16 mm east; C93's ground line ends on C73's pad and C93's ground via comes off (`recipes.mcu_vcap_shared`) | C93.2 to C73.2 |
+
+What the trials found (Build A, three tries): a `rule=` or `max=` on R136's tile step steers the tile solver (`gen_tiles.py`) and moved R136's first
+place 0.215 mm (placement gate), so the rule is `tiles.LATE_RULE`, read by `tile_rule_check.py`; J18's PAYLOAD label lies on r1's LED strip (no pad
+may lie under it); r1's R136.2 line north crossed a ground via of the I2C plan; with R3 east of D2 the drops stage's via of R3.2 stood 0.049 mm from
+F5_SCL's L3 line of the I2C plan (laid after the drops stage). Every 45-degree bridge between the two PACK- ends at R136's first place puts a bend
+within 0.15 mm of an end, which the angle gate reads as the router's near-ends artefact: the bridge is the pack stage's line drawn on straight.
+
+Plan p1 (frozen, every open link alone, 4 then 6 vias, slot retry on, no start list, on Build A's copper; leg boxes measured on that copper equal the
+427 before) closed 9 of 30 links: INH_EN3 Q3.4 to Q41.4 and R136.1 to Q3.4, FDCAN1_RX, FDCAN1_TX, SPARE_PA4, Net-(D1-K), Net-(D2-K), RX0 J18.6 to D2.2,
+TX0 J18.5 to D1.2 (64 mm, 8 vias; group S10D). Plan p2 (enable, fault and inhibit lines at 6 then 8) closed the same 9; plan p3 (INH_EN1 at 9 in a
+tools copy) found no way (the L2 slot gate at (152.15..154.65, 183.15..185.65)). RX0 U18.69 to J18.6 found no way.
+
+Build B: every gate 0 FAIL, DRC 0 not excluded (66 / 66), 30 unconnected (35 before), 899 vias (898), copper 2be89509647facfb, two more builds
+equal (repro_check.sh 2). Least gap of the plan 0.1553 mm outside the MCU area, 0.1523 inside.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

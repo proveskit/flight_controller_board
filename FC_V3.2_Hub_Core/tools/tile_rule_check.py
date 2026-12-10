@@ -67,6 +67,13 @@ for t in T.TILES:
                 near = min(math.hypot(a - c, bb - dd) for a, bb in mine for c, dd in pts)
                 if near < dmin - 0.5:
                     fails.append(f"{t['name']}: {ref} is {near:.2f} mm from {net}, rule keeps it {dmin} mm away")
+# run s10c: a part moved after placement (tiles.LATE_MOVE) is held to its own rule (tiles.LATE_RULE), pad on the target's net to the target pin
+for ref, (target, lim, why) in T.LATE_RULE.items():
+    tp = pin(target)
+    d = min((math.hypot(x - tp[1], y - tp[2]) for _, net, x, y in pads.get(ref, []) if net == tp[0]), default=None)
+    checked += 1
+    if d is None or d > lim:
+        fails.append(f"late rule: {ref} -> {target} " + ("no pad on its net" if d is None else f"{d:.2f} mm, limit {lim} mm") + f" ({why})")
 # a tile with over= sits over its cell: the anchor's centre lies inside the cell holder's courtyard box (the placer's
 # whole-board fallback for a full zone would otherwise move a cell thermometer off its cell without a word)
 for t in T.TILES:
