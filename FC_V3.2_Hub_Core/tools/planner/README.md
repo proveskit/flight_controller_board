@@ -807,6 +807,33 @@ tools copy) found no way (the L2 slot gate at (152.15..154.65, 183.15..185.65)).
 Build B: every gate 0 FAIL, DRC 0 not excluded (66 / 66), 30 unconnected (35 before), 899 vias (898), copper 2be89509647facfb, two more builds
 equal (repro_check.sh 2). Least gap of the plan 0.1553 mm outside the MCU area, 0.1523 inside.
 
+## Run s10d, unit 2: UART0 to J18 in both directions (Michael's ruling of 2026-12-10 17:18Z)
+
+Both UART0 lines must reach the payload connector: RX0 U18.69 to J18.6 and TX0 U18.68 to J18.5. TX0's MCU-to-J18 copper (group S10C) and both
+LED taps (group S10D) were taken off a copy of build b1 (copper 2d627176b1f4668d; the MCU's escapes kept) and the two lines planned together, then
+RX0 alone beside TX0 as laid. Each plan: no start list, 4 vias then 6 (`SW_VIAS`; no entry), the 0.15 mm class, slot retry on.
+
+| Plan | Board | Search | RX0 U18.69-J18.6 | TX0 U18.68-J18.5 |
+| --- | --- | --- | --- | --- |
+| u1 | both off | frozen, RX0 first | laid, 2 vias (168.65, 172.80), (185.80, 166.20) | no way |
+| u2 | both off | frozen, TX0 first | no way | laid |
+| u3 | both off | frozen, rip-up depth 3, two passes | laid | no way |
+| j1 | both off | joint (I2C and FIRE nets movable) | laid | no way |
+| f1 | both off, F5_SCL's corner east of the MCU off | frozen | laid | no way |
+| x0 | TX0 as laid | frozen | no way | (laid) |
+| x1 | TX0 as laid, F5_SCL's corner off | frozen | no way: the L5 slot alone | (laid) |
+| x3 | TX0 as laid | frozen, 6 then 8 vias | no way | (laid) |
+| jx | TX0 as laid | joint | no way | (laid) |
+| x2 | TX0 as laid, slot area bound 5.0 mm2 (tools copy) | frozen | laid, 97 mm, 4 new vias, 5 between U18 and J18 | (laid) |
+
+The two lines share one way from the MCU's east row round the east of the board to J18, and each needs a via at both ends of its L3 run. The
+second line's via is refused, whichever line comes first, by one of three gates: the plane slot gate (the L2 slot of the two vias at the east
+corner, (185.25..187.25, 165.65..167.65), which F5_SCL's L3 line crosses; or the L5 slot of five vias at (172.85..176.05, 162.20..165.30), 4.61 mm2
+and 3.76 mm, over the 4.0 mm2 area bound), or the escape gate (a way past U48 walls R172.1 / U48.7 of ILM_HEATER). Eight vias do not help (x3),
+nor does re-laying the I2C and FIRE nets (j1, jx). The board stays as built (TX0 to J18.5, RX0 U18.69 open). Measured alternative: with the slot
+area bound at 5.0 mm2 (or that one L5 slot named), RX0 lays beside TX0 as laid (x2: every other check of the virtual board passes). The bounds of
+`plane_slot_check.BOUND` are proposals waiting on the owner.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

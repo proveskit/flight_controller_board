@@ -575,7 +575,11 @@ SW_OPEN = {
                                 "part of that piece; the link J15.1 to D21.1 (26.4 mm apart) has no way on this copper, also across other lines"),
     "RX0": (("U18.69@F.Cu",), "run s10c (plan p1): the LED D2 stands under J18 (tiles.LATE_MOVE) and J18.6 to D2.2 is laid; the MCU's pin U18.69 to J18.6 "
                               "has no way on this copper (also at 6 vias; study r1 laid it only with RX0's LED route off and C93's via gone, which run s10c has, "
-                              "and the plan's own TX0 / FDCAN copper since)"),
+                              "and the plan's own TX0 / FDCAN copper since). Run s10d (Michael's ruling of 12-10 17:18Z: both directions to J18): with TX0's "
+                              "copper off, TX0 and RX0 planned together close one of the two in every order, rip-up depth and joint re-plan (planner README, "
+                              "'Run s10d, unit 2'); the second line's via is refused by the plane slot gate (L5 slot (172.85..176.05, 162.20..165.30) 4.61 mm2 "
+                              "over 4.0, or the L2 slot of the east via pair that F5_SCL crosses) or by the escape gate (R172.1 / U48.7); 8 vias do not help. "
+                              "TX0 stays laid. With the slot area bound at 5.0 RX0 lays beside it (97 mm, 5 vias U18 to J18): the owner's call"),
     "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
                  "run s7x: SW2.A, SW2.A', TP2.1 and J16.2 are one laid piece (2 vias between SW2 and TP2); the MCU's pin U18.14 with its pull-up R1 and capacitor C94 "
                  "is the other. The link between them (40.9 mm apart, across the MCU's west side) has no way within 6 vias on this copper, and none within 8 "
