@@ -17,6 +17,7 @@ sh tools/planner/vcheck.sh <tag>                                        # the pl
 <KiCad python> tools/planner/kfill.py <board> $PLANNER_WORK/base0/now.json $PLANNER_WORK/vb/<tag>/vb.json tools   # optional: the plane gates on KiCad's own fill (in memory, 40 s)
 python3 tools/planner/gndv.py <tag>                                     # ground vias for the re-laid I2C nets; then vcheck.sh again
 python3 tools/planner/emit_recipes.py $PLANNER_WORK/runs/<tag>.rep.json <GROUP>   # with the planner's python and PLANNER_WORK set
+sh ~/hub-core-evidence/build_locked.sh <owner> sh tools/planner/preflight.sh <name> <nets laid again, or ->   # every gate that reads copper, on a copy (2 min)
 ```
 
 Then build (`rebuild_cardedge.sh`, `route.sh`) and read every gate. Run `mkbase.sh` again after any build that changes copper.
@@ -38,9 +39,10 @@ and the search against made-up boards.
 | `viabar.py`, `legprobe.py`, `gridflow.c` | The boxes of `viabar.txt` as the plan and `gndv.py` read them; the point-by-point measure of where one more via cuts any L5 leg of `tiles.L5_FEED` under the limit, the boxes made from it, and the checks of those boxes ("Leg boxes" below). |
 | `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
 | `vcheck.sh`, `vb.py`, `check.py`, `busgap.py`, `viacount.py`, `joints.py`, `heldcheck.py`, `buses_lim.py` | The virtual board and its checks. |
-| `retry.py` | What the loop does with a link a gate refused: `judged()` takes every link (a way is kept only when the gates pass the plan as it then stands), `slot_of()` and `slot_bars()` read the place of a slot gate refusal and give the bars for the next search ("Run s10a"). |
-| `planes.py` | The build's plane gates on the virtual board, by the gates' own code: `l5_leg_check.judge()`, `plane_slot_check.judge()`, `l5_whole.count()` (the count of `layer_plan.py --check`). |
-| `kfill.py` | The same three gates on KiCad's own fill: the virtual board's vias and tracks put on the base board in memory, the zones filled, nothing saved. The measure `planes.py` is held against. |
+| `retry.py` | What the loop does with a link a gate refused: `judged()` takes every link (a way is kept only when the gates pass the plan as it then stands), `on()` reads `S7_SLOTRETRY`, `place()` reads the place to bar from a plane gate's FAIL lines and `bars()` gives the bars for the next search (`slot_of()`, `slot_bars()`, `via_bars()`; "Run s10a", "Run s10b"). |
+| `planes.py` | The build's plane gates on the virtual board, by the gates' own code: `l5_leg_check.judge()`, `plane_slot_check.judge()`, `l5_whole.count()` (the count of `layer_plan.py --check`), and the two plane rules of `fanout_report.py --check` on the escapes of its table (`base0/fan.log`; "Run s10b"). |
+| `preflight.sh`, `dropblobs.py` | The check before a build: on a copy of the committed pair, the reviewed copper of the nets the plan lays again comes off, the recipe passes lay the plan, and every gate that reads copper runs, with KiCad's first DRC report ("Run s10b"). |
+| `kfill.py` | The leg, slot and pour gates on KiCad's own fill: the virtual board's vias and tracks put on the base board in memory, the zones filled, nothing saved. The measure `planes.py` is held against. |
 | `pb_s7u.json` | Plan pb of run s7u as tracks and vias off and on: a case of `gates_test.py`. |
 | `planner_test.py` | Cases for the checks and the search (no board needed). |
 | `dropnet.py` | A plan with the new links of named nets taken out after the search. |
@@ -73,7 +75,7 @@ gave back 11 of 35 reviewed nets inside their own copper, with these 35 of 35 (F
 | Crystal keep-out | Via land 1.0 mm, F.Cu track edge 0.8 mm from the courtyard | `crystal_keepout_check.py` KEEP 1.0 / 0.8 | `cal.GATEX` xtal |
 | Least run after a turn | 0.15 mm (3 nodes; 0.21 on a diagonal). A shorter piece only on a land (two nodes inside a pad, at a via); a line that goes straight on from a stub's end runs 3 nodes before it turns, from the end itself when that is off the grid | `routing_debt.py` angle gate: a piece under 0.12 mm next to a turn is an acute joint of near ends | `cal.GATEX` minrun; `astar.c` (goal bit 0x200); `planlib.find_tails` |
 | Via limit | 6 between two parts; SDA0 7, FACE4_ENABLE 8 | `buses.I2C_VIAS`, `I2C_VIA_WAIVER`, `SW_VIAS`, `SW_VIA_WAIVER` | `buses_lim.py`; `viacount.py` counts standing vias too |
-| L5 leg via bars | Named boxes shut to new vias (`viabar.txt`: every place where one more via takes a leg of `tiles.L5_FEED` under the limit, as measured, see "Leg boxes"; plan pa's ten hand-drawn boxes stood first in the list until run s7z). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `legbar()` in `f9joint.py` |
+| L5 leg via bars | Named boxes shut to new vias (`viabar.txt`: every place where one more via takes a leg of `tiles.L5_FEED` under the limit, as measured, see "Leg boxes"; plan pa's ten hand-drawn boxes stood first in the list until run s7z). Since run s7v the leg gate itself runs in the loop: a link whose via leaves a cut under 2.8 mm is laid again with the via barred from that place (a disc of 0.15 mm, then 0.3 mm, then the cut's box) | `l5_leg_check.py` (least cut 2.8 mm, measured on the filled pour) | `viabar.txt`; `retry.bars()`, taken by `refuse()` in `f9joint.py` |
 | Thermal box at through-hole ground pads | No new F.Cu / B.Cu line within 0.85 mm of the pad's box | KiCad DRC starved_thermal (no distance in the gate) | `gridr.py` gndth |
 | Plane web between vias | Via land 0.2 mm from another net's land or through-hole pad (0.80 mm between two 0.6 mm vias). Until run s7z: centre 1.30 mm, both antipads and a 0.2 mm web | KiCad DRC 0.2 mm. What a merged antipad does to a plane is judged on the virtual board: `plane_slot_check.py` (crossings, and since run s8a the size of a slot or row of vias alone, see "Plane bounds"), `l5_leg_check.py` (`planes.py`, in the loop and in `vcheck.sh`). `check.py` prints the least web and does not judge it | `cal.GATE` web; `planlib.WEB` |
 | Board edge, RF corridor, fuses, reserved lanes, FIRE to FIRE 0.45 mm | Unchanged | Same reading as their gates | `grid.py`, `defq.py`, `f9joint.py` |
@@ -100,7 +102,9 @@ plane slot check and the count of `layer_plan.py --check`. A link whose via cuts
 with its via barred from where it stood: a disc of 0.15 mm round the via, then 0.3 mm (`S7_LEGDISC`), and last the box of the cut as the gate
 prints it with 0.6 mm round it. The gate judges each new place. Every bar stays for the rest of the plan (`legbars` in the report). A link that
 fails the slot gate is searched again in the same way since run s10a ("Run s10a": its own line across a slot shuts that layer in the slot's box,
-else its vias are barred as for a leg cut; `S7_SLOTRETRY=0` leaves it open as before). A link that splits a pour comes off and stays open.
+else its vias are barred as for a leg cut; `S7_SLOTRETRY=0` leaves it open as before). Since run s10b the same holds for the plane rules of the
+MCU fan-out gate: a link whose via merges with an escape, or stands in one hole with a drawn escape, is searched again with its vias barred from a
+box round that escape ("Run s10b"). A link that splits a pour comes off and stays open.
 
 ### The virtual planes
 
@@ -672,6 +676,42 @@ stand within 0.75 mm of the VBUSP pour): pass 1 373 boxes, both passes 427 (426 
 1.7 mm on RF_VCC, as before; points under the limit per leg: U45 3407, U49 1918, U48 1114, U10 2515, U12 2173, U37 1678, RF_VCC U13 187 (4804
 in all). `outside 0.2`: 0 of 1457 fail; `nodes 0.5 6000`: 0 fail; `check 60`: 0 differ.
 
+## Run s10b: the MCU fan-out gate in the loop, the preflight in the tree (review V, V5 and V6; 2026-12-10)
+
+**The fan-out gate.** `fanout_report.py --check` fails an escape via of the MCU whose antipad merges with a barrel of another net (its computed
+web: land + 0.15 mm inside U18's courtyard box, + 0.25 outside), and a drawn escape of `MCU_FAN` that stands in one hole of the L2, L4 or L5 fill
+with a barrel of another net. Neither rule was in the loop or in `vcheck.sh`; plan a3 of run s10a passed `vcheck.sh` twice and failed this gate in
+its preflight. `planes.py` now holds both rules, in the gate's own words, on the virtual planes. The escapes are the gate's own table on the base
+board: `mkbase.sh` writes it as `base0/fan.log`. `vcheck.sh` reads the count ("MCU fan-out" in its verdict) and the loop refuses a link that fails
+either rule. `retry.place()` then gives a box 0.7 mm a side round each escape named, and `retry.bars()` bars the link's vias in it as for a leg cut
+(a disc of 0.15 mm, then 0.3 mm, then the box with an antipad's reach, 1.30 mm round the escape). The 16 via lanes of plan a4 (scratch/s10a,
+`gen_lanes.py`) stand in for those bars: they are not brought into the tree.
+
+Measured with plans a3 and a4 of run s10a on a base of their own copper (522acae16fb28ea8; the gate's lines from the preflight of run s10a):
+
+| Plan | The build's gate (preflight) | `planes.py` now | `vcheck.sh` before | `vcheck.sh` now |
+| --- | --- | --- | --- | --- |
+| a3 | 7 FAIL lines on 2 pins | 8 FAIL lines: the gate's 7, and a ground via (161.55, 150.40) in BOOT0's L5 hole, where KiCad's fill keeps a web | PASS | FAIL, MCU fan-out 8 |
+| a4, built | 0 | 0 | PASS | PASS |
+
+**The preflight.** `preflight.sh <name> <nets>` and `dropblobs.py` are run s10a's `preflight3.sh` and `dropi2c.py` without their paths. On the
+unchanged board of b508bf9 (`-`, no net) the recipe passes leave copper hash 49018c9dbd37906e as it was and every gate gives 0 FAIL lines. A gate
+that exits non-zero with no FAIL line counts as a failure.
+
+**The retry's wiring (V5).** `f9joint.py` reads `S7_SLOTRETRY` through `retry.on()`, the place to bar through `retry.place()` and the bars through
+`retry.bars()`; `legbar()` and `slotbar()` are gone. The cases of `planner_test.py` drive the same three functions. One more case reads
+`f9joint.py` itself (Python's `ast`): `SLOTRETRY` is `retry.on(os.environ)`, `oracle()` calls `retry.place()`, `refuse()` calls `retry.bars()`.
+Each piece undone in a copy of the tools (scratch/s10b/rev_u1.sh):
+
+| Piece undone | planner_test |
+| --- | --- |
+| `SLOTRETRY` read in `f9joint.py` with a default of off (review V's revert) | 1 failed |
+| `retry.on()` with a default of off | 4 failed |
+| `oracle()` gives no place; `refuse()` sets no bar | 1 failed each |
+| the fan-out rules give nothing | 3 failed |
+| the web rule gives nothing | 1 failed |
+| `retry.place()` gives no box for the fan-out gate | 2 failed |
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.
@@ -682,5 +722,9 @@ in all). `outside 0.2`: 0 of 1457 fail; `nodes 0.5 6000`: 0 fail; `check 60`: 0 
 - Run jg8 of the F9 replay cannot be made again: its links lie on their own net's copper.
 - A link the loop refuses is not searched another way, but for the held spots, the L5 leg cuts and (run s10a) the plane slots: a link refused by the
   beside-rules, the angle gate or a split pour stays open.
-- The loop runs the escape gate, the beside-rules, the angle gate and the plane gates. The via and FIRE keep-outs and the clearance check run in `vcheck.sh` only
-  (their bars held in every plan so far).
+- The loop runs the escape gate, the beside-rules, the angle gate and the plane gates with the MCU fan-out rules. The via and FIRE keep-outs and the
+  clearance check (`check.py`) run in `vcheck.sh` only: a plan the loop took can still fail `vcheck.sh` by clearance (plan jr of run s10a).
+- The fan-out rules on the virtual planes are the gate's rules, not its fill: where the virtual planes merge two antipads that KiCad's fill keeps
+  apart, the virtual gate fails and the build's passes (plan a3: one line more than the build's gate, a ground via in BOOT0's L5 hole). Never the other way
+  round, for the same reason as the slots ("The virtual planes").
+- KiCad DRC, the tile rules, the bus gate and the crystal keep-out read the filled board: `preflight.sh` runs them on a copy before the build.

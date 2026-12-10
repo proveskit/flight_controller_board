@@ -1,9 +1,13 @@
-"""planes.py <virtual board dir>: the build's three plane gates on the planner's VIRTUAL board, each by the gate's own code:
+"""planes.py <virtual board dir>: the build's plane gates on the planner's VIRTUAL board, each by the gate's own code or rule:
   L5 legs        tools/l5_leg_check.py judge(): the minimum cut of each L5 pour between its source and its loads (limit MIN_CUT)
   plane slots    tools/plane_slot_check.py judge() and report(): no track of another net over or under a slot of merged antipads, nor over
                  or under a cut of two or more vias that no hole holds (review Q, Q1)
                  and bounds(): no slot or row of merged via antipads over the size bounds of its table BOUND
   L5 pours whole tools/l5_whole.py count(), the count of layer_plan.py --check: one piece holds all of a net's vias and drilled pads
+  MCU fan-out    the two plane rules of tools/fanout_report.py --check, in its words: no escape via of the MCU merges its antipad with a
+                 barrel of another net (the gate's computed web), and no drawn escape of recipes.MCU_FAN stands in one hole of the L2, L4 or L5
+                 fill with a barrel of another net (run s10b, review V, V6: plan a3 of run s10a passed every other check and failed this gate in
+                 its preflight). The escapes are the gate's own table on the base board (base0/fan.log, written by mkbase.sh)
 The gates read filled zones, and the virtual board has none. Its planes are the base board's own fill (dump.py "rings": the filled polygons of
 L2, L4 and L5 with their holes, as the gates read them) less what KiCad's filler would take out for the plan: round every new via that is not
 of the zone's net, a circle of the via's land radius + ANTIPAD (the plane zones' clearance; 0.55 mm for a 0.6 mm via, measured on the base's
@@ -20,12 +24,13 @@ samples a line every 0.02 mm against a limit of 0.05 mm, so a line that runs alo
 settles such a case with the filler itself.
 Prints the gates' own lines; exit 1 when one fails. vcheck.sh and the gates in the planner's loop (f9joint.py) run it.
 """
-import sys, os, json, math
+import sys, os, json, math, re
 import shapely
 from shapely.geometry import Polygon, Point
 from shapely.ops import unary_union
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import l5_leg_check as LEG, plane_slot_check as SLOT, l5_whole as WHOLE      # noqa: E402
+from buses import FAN      # noqa: E402
 ANTIPAD = 0.25      # clearance of the plane zones (layer_plan.py; maze_route.SLOT_CLR): antipad radius = land radius + this
 MARGIN = 0.0005     # what the filler adds to a clearance
 ARC = 24            # sides of an antipad circle
@@ -34,6 +39,21 @@ PLANE = {"L2": "L2_GND", "L4": "L4_GND", "L5": "L5_PWR"}; SIG = {"F.Cu": "F.Cu",
 L5_NETS = ("+3V3", "RF_VCC", "VBUSP")      # layer_plan.L5_NETS
 sh = lambda n: n.split("/")[-1]; r4 = lambda v: round(v, 4)
 polys = lambda g: [q for q in getattr(g, "geoms", [g]) if q.geom_type == "Polygon" and not q.is_empty]
+FAN_ROW = re.compile(r"^\| (\d+) \| (\S+) \| \w+ \| \(([0-9.]+), ([0-9.]+)\) \| ([0-9.]+) \|.*\| (drawn|stage 2) \|$")
+FAN_NAME = {"L2_GND": "L2", "L4_GND": "L4", "L5_PWR": "L5"}      # fanout_report.py's names of the plane layers
+FAN_NEAR = 4.0      # fanout_report.py: a barrel more than this from a drawn escape in x or y is not looked at for a shared hole
+FAN_WEBNEAR = 2.0   # nor more than this for the web
+FAN_BBOX = 0.05     # KiCad's BBox() of U18's courtyard stands this much outside the dumped outline on every side (153.475 against 153.525, measured)
+FAN_IN, FAN_OUT = 0.15, 0.25      # fanout_report.antipad(): land + 0.15 mm inside the part's courtyard box, + 0.25 outside
+
+
+def escapes(fan_log):
+    """[(pin, net, x, y, via diameter, drawn)]: the escape vias of the MCU in fanout_report.py's table; drawn: one of recipes.MCU_FAN."""
+    out = []
+    for t in open(fan_log):
+        m = FAN_ROW.match(t.strip())
+        if m: out.append((int(m.group(1)), m.group(2), float(m.group(3)), float(m.group(4)), float(m.group(5)), m.group(6) == "drawn"))
+    return out
 
 
 def antipad(v):
@@ -46,8 +66,15 @@ def antipad(v):
 class Planes:
     """The plane fills of a base board (dump.py JSON), and the three gates on a virtual board made from it."""
 
-    def __init__(self, now, cuts=None):
+    def __init__(self, now, cuts=None, escs=None):
         d = json.load(open(now)) if isinstance(now, str) else now; self.cuts = cuts; self.legs = {}      # cuts: the L5 feeds (tiles.L5_FEED when None)
+        if escs is None and isinstance(now, str):      # the drawn escapes beside the base dump; mkbase.sh writes them
+            fan = os.path.join(os.path.dirname(now), "fan.log")
+            assert os.path.exists(fan), "no %s (the fan-out gate's table of the base): run mkbase.sh again" % fan
+            escs = escapes(fan)
+        self.escs = escs or []      # escapes(); none on a made-up board that names none
+        u = [f for f in d.get("fps", []) if f["ref"] == FAN]      # the courtyard's box, as fanout_report.py reads it (BBox of F.CrtYd)
+        self.fan_area = None if not u else tuple(v + g for v, g in zip(unary_union([Polygon(r[0], r[1:]) for r in (json.loads(u[0]["court"]) if isinstance(u[0]["court"], str) else u[0]["court"])]).bounds, (-FAN_BBOX, -FAN_BBOX, FAN_BBOX, FAN_BBOX)))
         self.zones = sorted(((z["name"], sh(z["net"]), l, z["minw"], rs) for z in d["zones"] if not z["keepout"] for l, rs in z.get("rings", {}).items()), key=lambda z: z[0])
         assert self.zones, "no plane fills in the base dump: run mkbase.sh again (dump.py writes them as 'rings')"
         self.geom = {}      # (zone name, layer) -> the base fill as a shapely geometry, made when a new via first cuts it
@@ -102,8 +129,8 @@ class Planes:
         return sorted(out, key=lambda s: (s[1], s[2])), cuts
 
     def check(self, d, list_=False, say=print, only=None):
-        """The three gates on the virtual board d (its vias and tracks; pads and fills from the base). Returns {gate: [its FAIL lines]} and
-        says every line the gates print. only: a subset of ("leg", "slots", "whole")."""
+        """The plane gates on the virtual board d (its vias and tracks; pads and fills from the base). Returns {gate: [its FAIL lines]} and
+        says every line the gates print. only: a subset of ("leg", "slots", "whole", "fanout")."""
         vk = lambda v: (sh(v["net"]), r4(v["x"]), r4(v["y"])); have = {vk(v) for v in d["vias"]}
         new = [v for v in d["vias"] if vk(v) not in self.base_vias]; gone = [v for v in self.vias0 if vk(v) not in have]; stay = [v for v in self.vias0 if vk(v) in have]
         key = (tuple(sorted(vk(v) + (v["d"],) for v in new)), tuple(sorted(vk(v) for v in gone)))
@@ -151,8 +178,34 @@ class Planes:
             lines = []; SLOT.report({plane: dict(SLOT.judge(plane, M["slots"][plane][0], tracks, M["slots"][plane][1]), bounds=M["bounds"][plane]) for plane in SLOT.ADJ}, list_, say=lines.append)
             for t in lines: say(t)
             res["slots"] = [t for t in lines if t.startswith("FAIL") and "is not needed" not in t]      # an entry a plan makes needless is the emitter's to take out
+        if want("fanout"):
+            if "fanout" not in M: M["fanout"] = self.fanout(fills, [(v["x"], v["y"], v["d"] / 2, sh(v["net"])) for v in d["vias"]] + [(p["x"], p["y"], p.get("sx", p["drill"]) / 2, sh(p["net"])) for p in self.pads if p["drill"] > 0]) if self.escs else []
+            for t in M["fanout"]: say(t)
+            res["fanout"] = list(M["fanout"])
         return res
 
+    def fanout(self, fills, barrels):
+        """fanout_report.py's plane rules, a FAIL line each in the gate's own words. barrels: (x, y, radius, net), every via and drilled pad."""
+        A = self.fan_area
+        ap = lambda x, y, r: r + (FAN_IN if A and A[0] + r <= x <= A[2] - r and A[1] + r <= y <= A[3] - r else FAN_OUT)
+        out = []
+        for pin, net, x, y, vd, drawn in self.escs:
+            w = sorted((math.hypot(bx - x, by - y) - ap(x, y, vd / 2) - ap(bx, by, br), bn, bx, by) for bx, by, br, bn in barrels
+                       if bn != net and bn != "GND" and abs(bx - x) <= FAN_WEBNEAR and abs(by - y) <= FAN_WEBNEAR)
+            if w and w[0][0] <= 0: out.append("FAIL pin %d %s: the via at (%.2f, %.2f) merges antipads with %s (%.2f, %.2f)" % ((pin, net, x, y) + w[0][1:]))
+        drawn = [e for e in self.escs if e[5]]
+        if not drawn: return out
+        x0 = min(e[2] for e in drawn) - FAN_NEAR; x1 = max(e[2] for e in drawn) + FAN_NEAR; y0 = min(e[3] for e in drawn) - FAN_NEAR; y1 = max(e[3] for e in drawn) + FAN_NEAR
+        holes = [(FAN_NAME[l], Polygon(h)) for name, zn, l, rs in fills if l in FAN_NAME for r in rs for h in r[1:] if any(x0 <= p[0] <= x1 and y0 <= p[1] <= y1 for p in h)]
+        tree = shapely.STRtree([h for _, h in holes])
+        for pin, net, x, y, vd, _ in drawn:
+            near = [(bx, by, bn) for bx, by, br, bn in barrels if bn != net and abs(bx - x) < FAN_NEAR and abs(by - y) < FAN_NEAR]
+            for i in sorted(tree.query(Point(x, y))):
+                name, hole = holes[i]
+                if shapely.intersects_xy(hole, x, y):
+                    out += ["FAIL pin %d %s: the via at (%.2f, %.2f) stands in one hole of the %s fill with %s (%.2f, %.2f)" % (pin, net, x, y, name, bn, bx, by)
+                            for bx, by, bn in near if shapely.intersects_xy(hole, bx, by)]
+        return out
 
 if __name__ == "__main__":
     # planes.py <dir with vb.json> [--list]: the base is $PLANNER_WORK/base0/now.json; or planes.py <base now.json> <board json> [--list]
@@ -160,5 +213,5 @@ if __name__ == "__main__":
     base, board = (os.environ["PLANNER_WORK"] + "/base0/now.json", a[0] + "/vb.json") if len(a) == 1 else a[:2]
     res = Planes(base).check(json.load(open(board)), "--list" in sys.argv)
     n = {g: len(v) for g, v in res.items()}
-    print("virtual planes: L5 leg %d FAIL, L5 pours whole %d FAIL, plane slots %d FAIL" % (n["leg"], n["whole"], n["slots"]))
+    print("virtual planes: L5 leg %d FAIL, L5 pours whole %d FAIL, plane slots %d FAIL, MCU fan-out %d FAIL" % (n["leg"], n["whole"], n["slots"], n["fanout"]))
     sys.exit(1 if sum(n.values()) else 0)

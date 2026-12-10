@@ -51,6 +51,37 @@ def slot_bars(slot, net, vias, k, discs, reach, have=()):
     return via_bars([box], vias, k, discs, reach, have)
 
 
+def on(env):
+    """The slot retry is on unless S7_SLOTRETRY is "0" (f9joint.py reads its setting here and nowhere else)."""
+    return env.get("S7_SLOTRETRY", "1") != "0"
+
+
+_BOX = re.compile(r"at \(([0-9.]+)\.\.([0-9.]+), ([0-9.]+)\.\.([0-9.]+)\)")
+_ESC = re.compile(r"^FAIL pin \d+ \S+: the via at \(([0-9.]+), ([0-9.]+)\) ")
+FAN_BAR = 0.7      # half the side of the box barred round an MCU escape: with an antipad's reach (0.6 mm) round it, every via within 1.30 mm of the escape
+
+
+def place(gate, lines, slot_on):
+    """What the loop may bar after a plane gate refused a link: (boxes, slot). gate: "leg", "slots", "whole" or "fanout" (planes.Planes.check());
+    lines: that gate's FAIL lines. A leg cut: its boxes. A slot: slot_of() of the first line when slot_on, else nothing. An MCU escape the link's
+    via merged with (run s10b): a box round each escape named. A pour split: nothing (the link stays open)."""
+    if gate == "leg": return sorted({tuple(float(v) for v in m) for t in lines for m in _BOX.findall(t)}), None
+    if gate == "slots":
+        slot = slot_of(lines[0]) if slot_on else None
+        return ([slot[0]] if slot else []), slot
+    if gate == "fanout":
+        return sorted({(x - FAN_BAR, x + FAN_BAR, y - FAN_BAR, y + FAN_BAR) for x, y in ((float(m.group(1)), float(m.group(2))) for m in map(_ESC.match, lines) if m)}), None
+    return [], None
+
+
+def bars(why, net, vias, again, tries, discs, reach, have=()):
+    """The bars for the next search after the gates refused a link of net (f9joint.py's refuse()). why: the loop's reason (text, pads, boxes,
+    slot) as place() gave its last two; vias: the vias the refused way set; again: how many refusals came before at this price. No boxes, or
+    tries used up: none."""
+    if not why[2] or again >= tries: return []
+    return slot_bars(why[3], net, vias, again, discs, reach, have) if why[3] else via_bars(why[2], vias, again, discs, reach, have)
+
+
 def judged(lay, judge, refuse, tries):
     """One link at one price. lay() lays a way and says whether it did (when it did not, it leaves the plan as it was). judge() gives None when
     the gates pass the plan as it stands, else their reason. refuse(why, again) takes the way off again, may bar what the gate named, and

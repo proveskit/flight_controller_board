@@ -1507,10 +1507,13 @@ def main():
     rc, out, err = run([py, os.path.join(sound, "board_hash.py"), rb])
     with open(os.path.join(work, "copper.txt"), "w") as fh:      # the dump's copper, as mkbase.sh writes it beside a base: legprobe.py holds viabar.txt against it
         fh.write(out.split()[0] + "\n")
+    rc, out, err = run([py, os.path.join(sound, "fanout_report.py"), rb])
+    with open(os.path.join(work, "fan.log"), "w") as fh:      # the fan-out gate's table beside the dump, as mkbase.sh writes it: planes.py reads its escapes
+        fh.write(out)
     rc_real, real, err = run([py, os.path.join(sound, "l5_leg_check.py"), rb, "--list"])
     rc, out, err = planes(sound, now, now)
     case("virtual planes: the bare board passes, and its L5 leg lines are the leg gate's own on the board",
-         rc == 0 and rc_real == 0 and legs(real) and legs(out) == legs(real) and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL" in out, (out + err)[-300:])
+         rc == 0 and rc_real == 0 and legs(real) and legs(out) == legs(real) and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL, MCU fan-out 0 FAIL" in out, (out + err)[-300:])
     b1via = dump_with_via(now, os.path.join(work, "planes_b1via.json"), "~{EFUSE_FLT}", 177.50, 131.35)
     rc, out, err = planes(sound, now, b1via)
     cut = re.search(r"^FAIL L5 leg VBUSP Q38 -> U45: minimum cut ([0-9.]+) mm", out, re.M)
@@ -1518,7 +1521,13 @@ def main():
          rc == 1 and cut is not None and float(cut.group(1)) < 2.8 and "L5 pours whole 0 FAIL, plane slots 0 FAIL" in out, (out + err)[-300:])
     rc, out, err = planes(sound, now, dump_with_plan(now, os.path.join(work, "planes_pb.json"), os.path.join(sound, "planner", "pb_s7u.json")))
     case("virtual planes: plan pb of run s7u (pa without that via) passes the three plane gates",
-         rc == 0 and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL" in out and "new vias cut their antipads" in out, (out + err)[-300:])
+         rc == 0 and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL, MCU fan-out 0 FAIL" in out and "new vias cut their antipads" in out, (out + err)[-300:])
+    # run s10b, review V, V6: plan a3 of run s10a set a via of ~{MUX_RESET} 0.85 mm from OSPI_IO2's drawn escape and passed every check of the
+    # virtual board; the build's fan-out gate failed it. The same via on the routed board's dump fails planes.py in the gate's own words
+    rc, out, err = planes(sound, now, dump_with_via(now, os.path.join(work, "planes_fan.json"), "~{MUX_RESET}", 165.15, 171.00))
+    case("virtual planes: a via of ~{MUX_RESET} 0.85 mm from OSPI_IO2's drawn escape (plan a3 of run s10a) fails the MCU fan-out rules as the build's gate did, and no other plane gate",
+         rc == 1 and "FAIL pin 45 OSPI_IO2: the via at (165.75, 171.60) merges antipads with ~{MUX_RESET} (165.15, 171.00)" in out
+         and "stands in one hole of the L2 fill with ~{MUX_RESET} (165.15, 171.00)" in out and "L5 leg 0 FAIL, L5 pours whole 0 FAIL, plane slots 0 FAIL, MCU fan-out " in out, (out + err)[-400:])
     d = tools(work, "planes_noantipad", [("planner/planes.py", 'cut = [antipad(v) for v in new if sh(v["net"]) != net]', "cut = []")])
     rc, out, err = planes(d, now, b1via)
     case("virtual planes: with the new vias' antipads left out of the planes the same via passes", rc == 0 and "L5 leg 0 FAIL" in out, (out + err)[-300:])
@@ -1712,10 +1721,10 @@ def main():
     vcheck = lambda tdir: run(["sh", os.path.join(tdir, "planner", "vcheck.sh"), "bare"], PLANNER_WORK=pw)
     rc, out, err = vcheck(sound)
     case("vcheck: the routed board with an empty plan is VIRTUAL BOARD PASS, every count 0",
-         based and rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "L5 legs under the limit 0, L5 pours not whole 0, plane slot crossings and slots or rows over a bound 0\n" in out, (out + err)[-400:])
+         based and rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "L5 legs under the limit 0, L5 pours not whole 0, plane slot crossings and slots or rows over a bound 0, MCU fan-out 0\n" in out, (out + err)[-400:])
     rc, out, err = vcheck(d_loose)
     case("vcheck: with a named entry that gives 0.5 mm2 more than its slot holds the verdict is FAIL with one plane slot failure, as in the loop and in route.sh",
-         rc == 1 and "\nVIRTUAL BOARD FAIL: " in out and "slots or rows over a bound 1\n" in out and "gives 7.21 mm2 and 6.56 mm, more than the board holds" in out, (out + err)[-400:])
+         rc == 1 and "\nVIRTUAL BOARD FAIL: " in out and "slots or rows over a bound 1, MCU fan-out 0\n" in out and "gives 7.21 mm2 and 6.56 mm, more than the board holds" in out, (out + err)[-400:])
     rc, out, err = vcheck(d_stale)
     case("vcheck: an entry that is not needed is printed and left to the emitter (PASS)",
          rc == 0 and "\nVIRTUAL BOARD PASS: " in out and "is not needed (3 vias whose antipads merge" in out, (out + err)[-400:])

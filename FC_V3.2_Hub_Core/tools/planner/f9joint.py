@@ -288,7 +288,7 @@ if ORACLE:
     import vb as _vb, keepspots as _ks, busgap as _bg, joints as _jt
 PLANES = ORACLE and os.environ.get("S7_PLANES", "1") != "0"; BASEPLANE = set(); LEGBARS = []; LEGDISC = [float(v) for v in os.environ.get("S7_LEGDISC", "0.15,0.3").split(",") if v]; LEGTRIES = len(LEGDISC) + 1
 if PLANES:
-    import planes as _pn, re as _re
+    import planes as _pn
     from shapely.geometry import Point as _spoint
     REACH = VR + _pn.ANTIPAD + 0.05      # an antipad's radius round a cut's box: a via within it can have made the cut
     BARTXT = lambda q: ("vias barred: %.2f mm round (%.2f, %.2f)" % (q[3], q[1], q[2])) if q[0] == "disc" else ("lines barred on %s in (%.2f..%.2f, %.2f..%.2f)" % ((_RLN[q[1]],) + q[2:])) if q[0] == "trk" else "vias barred: (%.1f..%.1f, %.1f..%.1f) and %.2f mm round it" % (q[1:] + (REACH,))
@@ -316,16 +316,15 @@ def oracle(base=False):
     if j: return ("joint, " + j[0], [], [], None)
     if PLANES:
         pr = _PLN.check(d_, say=lambda t: None)
-        for g, name in (("leg", "L5 leg"), ("slots", "plane slot"), ("whole", "L5 pour")):
+        for g, name in (("leg", "L5 leg"), ("slots", "plane slot"), ("whole", "L5 pour"), ("fanout", "MCU fan-out")):
             f = [t for t in pr[g] if t not in BASEPLANE]
-            if f:      # the place of a cut: the box the leg gate prints
-                boxes = sorted({tuple(float(v) for v in m) for t in f for m in _re.findall(r"at \(([0-9.]+)\.\.([0-9.]+), ([0-9.]+)\.\.([0-9.]+)\)", t)}) if g == "leg" else []
-                slot = retry.slot_of(f[0]) if (g == "slots" and SLOTRETRY) else None      # run s10a: the slot gate's first line names the place to bar
-                return (name + ", " + f[0][len("FAIL "):][:130], [], [slot[0]] if slot else boxes, slot)
+            if f:      # the place to bar: retry.place()
+                boxes, slot = retry.place(g, f, SLOTRETRY)
+                return (name + ", " + f[0][len("FAIL "):][:130], [], boxes, slot)
     return None
 
 
-SLOTRETRY = os.environ.get("S7_SLOTRETRY", "1") != "0"      # run s10a: a link the slot gate refused is searched again (0: it stays open, as before)
+SLOTRETRY = retry.on(os.environ)      # run s10a: a link the slot gate refused is searched again (S7_SLOTRETRY=0: it stays open, as before)
 
 
 def shut(bars):
@@ -338,18 +337,6 @@ def shut(bars):
         else: pl.bar(q[1], _sbox(q[2], q[4] - 1e-3, q[3], q[5] + 1e-3), 0.1)
         LEGBARS.append(q)
     pl.cur = "reserve"; return bars
-
-
-def legbar(boxes, vias, k):
-    """The k-th bar for a link whose via cut an L5 leg under the limit. boxes: the cuts, (x0, x1, y0, y1) as the gate prints them; vias: the vias
-    the link set. While k is under len(LEGDISC), each of those vias that stands within an antipad's reach of a cut is barred by a disc of
-    LEGDISC[k] mm; after that the boxes themselves are, an antipad's radius round them. Returns the new bars."""
-    return shut(retry.via_bars(boxes, vias, k, LEGDISC, REACH, LEGBARS))
-
-
-def slotbar(slot, net, vias, k):
-    """The k-th bar for a link of net that the plane slot gate refused (retry.slot_bars()). Returns the new bars."""
-    return shut(retry.slot_bars(slot, net, vias, k, LEGDISC, REACH, LEGBARS))
 
 
 def hold(pads):
@@ -386,7 +373,7 @@ def greedy():
                     back()
                     new = hold(why[1]) if (why[1] and not again) else []
                     set_ = vnow - {tuple(v) for N in pl.nets.values() for v in N["vias"]}      # the vias this try set
-                    bars = (slotbar(why[3], leg[0], set_, again) if why[3] else legbar(why[2], set_, again)) if (why[2] and again < LEGTRIES) else []
+                    bars = shut(retry.bars(why, leg[0], set_, again, LEGTRIES, LEGDISC, REACH, LEGBARS))
                     NORACLE[why[0].split(",")[0]] += 1; print("  pass %d %s: taken off again (soft %.0f): %s; %d via spots held for %s%s" % (ps, name, soft, why[0], len(new), ", ".join(why[1]) or "none", "".join("; " + BARTXT(q) for q in bars)), flush=True)
                     return bool(new or bars)
 

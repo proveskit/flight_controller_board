@@ -83,10 +83,10 @@ feed = [via("VBUSP", 4, 5), via("VBUSP", 6, 5), via("VBUSP", 34, 5), via("VBUSP"
 pads = [dict(ref="S", net="VBUSP", x=5, y=5, drill=0.0), dict(ref="LD", net="VBUSP", x=35, y=5, drill=0.0)]
 
 
-def planes(base_vias=(), holes=(), l2holes=(), drilled=()):
+def planes(base_vias=(), holes=(), l2holes=(), drilled=(), escs=None):
     zones = [dict(name="plan:L5 VBUSP 1", net="VBUSP", keepout=False, minw=0.2, rings={"L5_PWR": [[dumb] + [list(PL.antipad(v).exterior.coords)[:-1] for v in holes]]}),
              dict(name="plan:L2 GND", net="GND", keepout=False, minw=0.2, rings={"L2_GND": [[[(0, 0), (40, 0), (40, 20), (0, 20)]] + list(l2holes)]})]
-    return PL.Planes(dict(zones=zones, pads=pads + [dict(ref="J", net="P", x=x, y=y, drill=1.0) for x, y in drilled], vias=feed + list(base_vias)), cuts={"VBUSP": ("S", ("LD",), ())})
+    return PL.Planes(dict(zones=zones, pads=pads + [dict(ref="J", net="P", x=x, y=y, drill=1.0) for x, y in drilled], vias=feed + list(base_vias)), cuts={"VBUSP": ("S", ("LD",), ())}, escs=escs)
 
 
 def pgate(P, vias, tracks=()):
@@ -276,10 +276,11 @@ case("slot retry: the bars. The link's own line across: its layer is shut to lin
      and RT.via_bars([(1.0, 2.0, 3.0, 4.0)], [(1.5, 3.5)], 0, _DISCS, _REACH) == [("disc", 1.5, 3.5, 0.15)])
 
 
-def drive(net, ways, standing_vias=(), standing_tracks=(), retry_on=True, tries=3):
-    """One link of net taken by retry.judged() as f9joint.py takes it. ways: the search's ways in its order of choice, each (vias [(x, y)], lines
-    [(layer index, a, e)]); the search lays the first one no bar shuts. The judge is the slot gate on the plan as it stands. Returns (taken, the ways
-    laid, the gate's verdict on each, the bars set, the link's copper left on the plan)."""
+def drive(net, ways, standing_vias=(), standing_tracks=(), env={}, tries=3, gate="slots", P=None):
+    """One link of net taken by retry.judged() as f9joint.py takes it, with f9joint.py's own pieces: the setting retry.on(env), the place to bar
+    retry.place() and the bars retry.bars(). ways: the search's ways in its order of choice, each (vias [(x, y)], lines [(layer index, a, e)]); the
+    search lays the first one no bar shuts. The judge is one plane gate (gate) on the plan as it stands. Returns (taken, the ways laid, the
+    gate's verdict on each, the bars set, the link's copper left on the plan)."""
     state = dict(vias=[], tracks=[]); bars = []; laid = []; verdicts = []; lname = ("F.Cu", "L3_SIG", "B.Cu")
 
     def barred(w):
@@ -293,12 +294,12 @@ def drive(net, ways, standing_vias=(), standing_tracks=(), retry_on=True, tries=
         state["vias"] = [via(net, x, y) for x, y in w[0]]; state["tracks"] = [t for k, a_, e_ in w[1] for t in trk(net, [a_, e_], lname[k])]; laid.append(w); return True
 
     def judge():
-        r_, _ = pgate(planes(), list(standing_vias) + state["vias"], list(standing_tracks) + state["tracks"]); verdicts.append(list(r_["slots"])); return r_["slots"] or None
+        r_, _ = pgate(P or planes(), list(standing_vias) + state["vias"], list(standing_tracks) + state["tracks"]); verdicts.append(list(r_[gate]))
+        return (("FAIL text", []) + RT.place(gate, r_[gate], RT.on(env))) if r_[gate] else None
 
     def refuse(why, again):
         set_ = [(v["x"], v["y"]) for v in state["vias"]]; state["vias"] = []; state["tracks"] = []
-        slot = RT.slot_of(why[0]) if retry_on else None
-        new = RT.slot_bars(slot, net, set_, again, _DISCS, _REACH, bars) if (slot and again < tries) else []
+        new = RT.bars(why, net, set_, again, tries, _DISCS, _REACH, bars)
         bars.extend(new); return bool(new)
 
     return RT.judged(lay, judge, refuse, tries), laid, verdicts, bars, state
@@ -310,7 +311,7 @@ took, laid, verdicts, bars, state = drive("X", via_ways, Yv, Zl)
 case("slot retry: a link whose via merges with a standing via under another net's line is refused, its via is barred 0.15 mm round where it stood, and the next way (1.5 mm off the standing via) is judged and taken",
      took and [w[0][0] for w in laid] == [(20.0, 15.0), (19.7, 15.0)] and len(verdicts) == 2 and len(verdicts[0]) == 1 and " Z " in verdicts[0][0] and verdicts[1] == [] and bars == [("disc", 20.0, 15.0, 0.15)]
      and [(v["x"], v["y"]) for v in state["vias"]] == [(19.7, 15.0)], (took, laid, verdicts, bars))
-took0, laid0, verdicts0, bars0, state0 = drive("X", via_ways, Yv, Zl, retry_on=False)
+took0, laid0, verdicts0, bars0, state0 = drive("X", via_ways, Yv, Zl, env={"S7_SLOTRETRY": "0"})
 case("slot retry: with the retry off (S7_SLOTRETRY=0, the loop as it was) the same link is refused once and stays open with no bar set",
      not took0 and len(laid0) == 1 and len(verdicts0) == 1 and bars0 == [] and state0["vias"] == [], (took0, laid0, verdicts0, bars0))
 Wv = Yv + [via("W", 18.8, 15.0)]; Zl2 = Zl + trk("Z", [(19.4, 13), (19.4, 17)])
@@ -333,7 +334,34 @@ case("slot retry: judged() lays at most 1 + tries ways, judges every one, and gi
 calls = []
 took = RT.judged(lambda: calls.append("lay") or len(calls) < 3, lambda: calls.append("judge") or ("a gate's reason",), lambda why, again: calls.append("refuse") or True, 5)
 case("slot retry: when the search finds no way after a refusal the link is open, and nothing is judged that was not laid", took is False and calls == ["lay", "judge", "refuse", "lay"], calls)
+case("slot retry: the setting. retry.on() is the one reading of S7_SLOTRETRY: on when it is unset or anything but 0, off at 0 (review V, V5: the default turned off in f9joint.py passed every case)",
+     RT.on({}) is True and RT.on({"S7_SLOTRETRY": "1"}) is True and RT.on({"S7_SLOTRETRY": "0"}) is False, [RT.on({}), RT.on({"S7_SLOTRETRY": "0"})])
+import ast as _ast
+_f9 = _ast.parse(open(os.path.join(HERE, "f9joint.py")).read()); _fn = {n.name: n for n in _ast.walk(_f9) if isinstance(n, _ast.FunctionDef)}
+_calls = lambda node: {_ast.unparse(c.func) for c in _ast.walk(node) if isinstance(c, _ast.Call)}
+_set = [_ast.unparse(n.value) for n in _f9.body if isinstance(n, _ast.Assign) and any(isinstance(t, _ast.Name) and t.id == "SLOTRETRY" for t in n.targets)]
+case("slot retry: f9joint.py takes its setting, its place to bar and its bars from retry.py, the pieces the cases above drive: SLOTRETRY is retry.on(os.environ) and set once, "
+     "oracle() asks retry.place(), refuse() asks retry.bars() and judged() takes every link; the file reads S7_SLOTRETRY nowhere else (review V, V5)",
+     _set == ["retry.on(os.environ)"] and "retry.place" in _calls(_fn["oracle"]) and "retry.bars" in _calls(_fn["refuse"]) and "retry.judged" in _calls(_fn["greedy"])
+     and "S7_SLOTRETRY\"" not in open(os.path.join(HERE, "f9joint.py")).read().replace("S7_SLOTRETRY=0", ""), (_set, sorted(_calls(_fn["oracle"]))[:12]))
 PL.SLOT.NAMED = real_named; PL.SLOT.NAMED_CROSS = real_cross
+
+# run s10b, review V, V6: the MCU fan-out gate (fanout_report.py --check) was outside the loop and outside vcheck.sh, and plan a3 of run s10a set two vias
+# that failed it in the build's preflight. planes.py now holds its two plane rules; the loop bars a box round the escape a link's via merged with.
+_esc = via("E", 20.0, 15.0); _escs = [(94, "E", 20.0, 15.0, 0.6, True)]
+_PF = lambda: planes([_esc], l2holes=[list(PL.antipad(_esc).exterior.coords)[:-1]], escs=_escs)
+r9, s9 = pgate(_PF(), [_esc, via("X", 20.9, 15.0)]); r9b, _ = pgate(_PF(), [_esc, via("X", 21.5, 15.0)]); r9c, _ = pgate(_PF(), [_esc, via("GND", 20.9, 15.0)]); r9d, _ = pgate(_PF(), [_esc])
+case("fan-out: a plan's via 0.9 mm from a drawn escape of another net merges antipads with it (the gate's web, 0.3 + 0.25 a side) and stands in one hole of the L2 fill with it, in the gate's own words; "
+     "1.5 mm off it passes; a ground via is no barrel in a ground plane's web; the escape alone passes",
+     r9["fanout"] == ["FAIL pin 94 E: the via at (20.00, 15.00) merges antipads with X (20.90, 15.00)", "FAIL pin 94 E: the via at (20.00, 15.00) stands in one hole of the L2 fill with X (20.90, 15.00)"]
+     and r9b["fanout"] == [] and not any("merges" in t for t in r9c["fanout"]) and r9d["fanout"] == [], (r9["fanout"], r9b["fanout"], r9c["fanout"]))
+case("fan-out: the place to bar is a box round the escape, 0.7 mm a side (1.30 mm with an antipad's reach); other gates' lines give no escape box",
+     RT.place("fanout", r9["fanout"], True) == ([(19.3, 20.7, 14.3, 15.7)], None) and RT.place("whole", ["FAIL L5 pour"], True) == ([], None), RT.place("fanout", r9["fanout"], True))
+fan_ways = [([(20.9, 15.0)], []), ([(21.05, 15.0)], []), ([(21.1, 15.0)], []), ([(21.5, 15.0)], [])]
+took, laid, verdicts, bars, state = drive("X", fan_ways, [_esc], gate="fanout", P=_PF())
+case("fan-out: a link whose via merges with a drawn escape is refused, its via barred 0.15 mm round where it stood; the next way the bar leaves (1.1 mm off the escape, a web of 0) is judged and refused too, "
+     "and the next after its 0.3 mm bar (1.5 mm off the escape) is taken",
+     took and [w[0][0] for w in laid] == [(20.9, 15.0), (21.1, 15.0), (21.5, 15.0)] and [len(v) > 0 for v in verdicts] == [True, True, False] and bars == [("disc", 20.9, 15.0, 0.15), ("disc", 21.1, 15.0, 0.3)], (took, laid, bars))
 import buses_lim as BLM
 
 
