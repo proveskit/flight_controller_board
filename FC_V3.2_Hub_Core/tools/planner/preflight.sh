@@ -7,7 +7,7 @@
 # where the build takes 7. Output in $PLANNER_WORK/pre/<name>/; the last line is PREFLIGHT PASS or FAIL. Run it through build_locked.sh (DRC).
 . "$(dirname "$0")/env.sh"; R=$(git -C "$P" rev-parse --show-toplevel) || exit 1; cd "$R" || exit 1
 n=$1; nets=$2; [ "$nets" = - ] && nets=; D=$PLANNER_WORK/pre/$n; L=$D/logs; mkdir -p "$L"; T=FC_V3.2_Hub_Core/tools; B=$D/FC_V3.2_Hub_Core.kicad_pcb
-for e in kicad_pcb kicad_pro kicad_dru; do git show HEAD:FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.$e > $D/FC_V3.2_Hub_Core.$e; done
+for e in kicad_pcb kicad_pro; do git show HEAD:FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.$e > $D/FC_V3.2_Hub_Core.$e; done; cp FC_V3.2_Hub_Core/FC_V3.2_Hub_Core.kicad_dru $D/      # the rules of the working tree
 echo "start $(date -u +%H:%M:%SZ); head $(git rev-parse --short HEAD); hash before $($KP $T/board_hash.py $B 2>/dev/null | cut -d' ' -f1)"
 $KP $P/dropblobs.py $B "$PLANNER_WORK/base0/blobs.json" "$nets" 2>&1 | grep "^dropblobs" || { echo "dropblobs.py failed"; echo "PREFLIGHT FAIL"; exit 1; }
 F=0

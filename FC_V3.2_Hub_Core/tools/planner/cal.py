@@ -6,7 +6,11 @@ import os
 # every step of the plan, mkbase.sh too, like F9_EXTRA.
 WIDE = {x.split("=")[0]: float(x.split("=")[1]) for x in os.environ.get("F9_WIDE", "").split(",") if x}
 assert all(0.2 < w < 0.3 for w in WIDE.values()) and len(set(WIDE.values())) <= 1, "F9_WIDE: one width over 0.2 and under 0.3 mm"
-linew = lambda net: WIDE.get(net, 0.2)
+import sys as _sys; _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import buses as _buses      # noqa: E402
+NARROW = set(_buses.NARROW_NETS)      # run s10b: the named open nets of the 0.15 mm rule (buses.NARROW_NETS, the .kicad_dru rule)
+assert not (NARROW & set(WIDE)), "F9_WIDE names a net of buses.NARROW_NETS"
+linew = lambda net: WIDE.get(net, _buses.NARROW_WIDTH if net in NARROW else 0.2)
 STOCK = dict(ct=0.2030, cvv=0.2040, clr=0.2030, padx=0.006, mcu_pad=0.1525, mcu_trk=0.1530, web=2 * 0.25 + 0.1999, gndweb=0.25 + 0.05, edge_trk=0.62, edge_via=0.53,
              xtal_l3=0.12, hiz_box=0.58, hiz_trk=0.31)
 # F9 replay, the gates' own reading (no looser than any gate; each line names the gate):
@@ -14,10 +18,11 @@ GATE = dict(STOCK,
             ct=0.2 - 1e-7, cvv=0.2 - 1e-7, clr=0.2 - 1e-7,      # KiCad DRC, netclass clearance 0.2 mm (0.1 nm under, for the float compare: KiCad's unit is 1 nm, so a gap of 199999 nm is shut; the planner's own lines use 0.1999)
             padx=0.0, padx_round=0.006,             # a rounded pad's outline polygon is drawn inside its true shape: the 0.006 stays there only
             mcu_pad=0.15 - 1e-7, mcu_trk=0.15 - 1e-7,         # .kicad_dru "MCU escape under U18": 0.15 mm between items wholly inside the area
-            web=0.2 - 1e-7)      # a via's centre to another net's land or through-hole pad: KiCad DRC, 0.2 mm of copper (0.80 mm between two 0.6 mm vias). The stock
+            web=0.2 - 1e-7,
+            narrow=0.15 - 1e-7)      # .kicad_dru NARROW_RULE (run s10b): a line of buses.NARROW_NETS to copper that is not a pour, 0.15 mm      # a via's centre to another net's land or through-hole pad: KiCad DRC, 0.2 mm of copper (0.80 mm between two 0.6 mm vias). The stock
                                  # 0.6999 (1.30 mm: both antipads and a 0.2 mm web) kept a slot from forming in a plane; plane_slot_check.py and
                                  # l5_leg_check.py now judge every new via on the virtual board, in the loop (f9joint.py) and in vcheck.sh (run s7z)
-STOCK["padx_round"] = STOCK["padx"]
+STOCK["padx_round"] = STOCK["padx"]; STOCK["narrow"] = STOCK["ct"]
 def arcs(p, l):
     """The chords of a pad outline's round corners (or of a round pad): the outline polygon lies up to 0.005 mm inside the true shape there, and
     only there. Edges under 0.3 of the outline's shorter side are chords."""

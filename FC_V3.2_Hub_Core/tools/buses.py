@@ -377,6 +377,14 @@ SW_VIAS = 6
 # parts, never over SW_VIAS_MOST; the count measured when it was laid; why). An entry for a net that holds SW_VIAS or fewer fails, and so does
 # an entry for a net of no group in SW.
 SW_VIAS_MOST = 8
+# Michael's ruling of 2026-12-10 (relayed by the project's coordinator session as his): 0.15 mm track and 0.15 mm clearance for the NAMED OPEN NETS
+# ONLY; 0.2 mm stays for every other net. NARROW_NETS are the nets with an open link after run s10b's unit 2 (the ground fingers' GND left out: they
+# stay open by the agreement of 12-08, and the rule would reach every ground via and pad). FC_V3.2_Hub_Core.kicad_dru names exactly these nets in its
+# rule NARROW_RULE (track width 0.15 mm; clearance 0.15 mm to any copper but a pour, whose own clearance stands), and bus_report.py --check fails
+# when the two differ. The planner lays a planned line of these nets 0.15 mm wide at 0.15 mm (planner/cal.py, gridr.py, check.py).
+NARROW_NETS = ("BIAS_BAT", "INH_EN1", "INH_EN2", "INH_EN3", "SW_COM", "ILM_F0", "ILM_F1", "ILM_F4", "TS", "FDCAN1_RX", "FDCAN1_TX", "SPARE_PA4", "F2_SCL", "F2_SDA", "FACE2_ENABLE", "FACE3_ENABLE", "FC_RESET", "ILM_HEATER", "Net-(IC3-EVI)", "PAYLOAD_PWR_ENABLE", "RX0", "TX0", "TX1", "WDT_WDI", "~{3v3_RESET}", "~{CHG_INT}", "~{EFUSE_FLT}")
+NARROW_WIDTH = 0.15
+NARROW_RULE = "open nets at 0.15 mm (Michael 2026-12-10)"
 SW_VIA_WAIVER = {
     # run s7q (placement proposal D): the solar-side inhibit gate Q9.1 joined to Q8.1 round the north-east of the board
     "INH_EN1": (8, 8, "slow logic, coordinator 00:42Z; placement proposal D. Q7.1 to Q9.1, 83.7 mm new: six vias of the link Q9.1 to Q8.1 and the two of "
@@ -510,7 +518,12 @@ SW = {
     # (SW_OPEN's entry carries the note).
     # Run s10a (plan a4, joint: SDA1 and ~{MUX_RESET} of the I2C plan laid again, every other net's copper as it stood): RX1 from the MCU's pin U18.24 to the
     # payload connector's pin J18.10 (36.9 mm, 3 vias; 4 between U18 and J18) joins the group, whole.
-    "UART": dict(nets=("RX0", "RX1")),
+    # Run s10b (plan n2, the 0.15 mm class of NARROW_NETS, frozen): TX0 from the MCU's pin U18.68 to the payload connector's pin J18.5 (86.6 mm at 0.15 mm,
+    # 2 vias; 3 between U18 and J18) joins the group; its LED tap D1.2 stays open (SW_OPEN).
+    "UART": dict(nets=("RX0", "RX1", "TX0")),
+    # run s10b (plan n2): the charger's interrupt ~{CHG_INT} from its pull-up R153.2 to the MCU's pin U18.47 (31.8 mm at 0.15 mm, 3 vias; 6 between U18 and U37,
+    # the limit). In a group so that the gate holds it whole and to SW_VIAS; a slow open-drain line.
+    "CHG": dict(nets=("~{CHG_INT}",)),
 }
 # Nets that a group of recipes_sw.py lays copper of and that stand in no group of SW: net -> (the vias on the net, why). The via walk of bus_report.py reads
 # track ends only, and such a net holds copper of an earlier stage that the walk cannot read (a pour over several pads), so the gate holds the net whole by
@@ -551,6 +564,7 @@ SW_OPEN = {
     # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most); run s9b laid HS4_G's and SOL_G3's
     "SW_COM": (("J15.1@F.Cu",), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; run s10a (plan a4): J30.2 to D21.1 is laid (71.0 mm, 3 vias; F.Cu 56.2, L3 14.9), so D21.1 is "
                                 "part of that piece; the link J15.1 to D21.1 (26.4 mm apart) has no way on this copper, also across other lines"),
+    "TX0": (("D1.2@F.Cu",), "run s10b (plan n2): U18.68 to J18.5 is laid; the LED tap U18.68 to D1.2 has no way on this copper at 0.15 mm (r1: the LED moves to J18's edge in its NE-B option)"),
     "RX0": (("J18.6@*",), "run s9b: U18.69 to D2.2 is laid (67.5 mm, 6 vias, an LED tap; routing debt, review T: the first copper to take off if room is needed); the link U18.69 to the payload connector's pin J18.6 has no way on this copper while PACK- keeps its south L3 run (trial w1 of that run lays it with the run moved, and then finds no way to D2.2)"),
     "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
                  "run s7x: SW2.A, SW2.A', TP2.1 and J16.2 are one laid piece (2 vias between SW2 and TP2); the MCU's pin U18.14 with its pull-up R1 and capacitor C94 "

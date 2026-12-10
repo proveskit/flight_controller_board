@@ -34,7 +34,7 @@ and the search against made-up boards.
 | --- | --- |
 | `mkbase.sh`, `dump.py`, `mkblobs.py`, `gridr.py`, `grid.py`, `slots.py` | The base: board dump, the plan-laid copper per recipe net, static maps with the reason of every shut cell, plane slots. |
 | `plan.sh`, `f9joint.py`, `planlib.py`, `astar.c` | The plan: negotiation with rip-up over a 0.05 mm grid, 45 degree turns, three signal layers. |
-| `cal.py` | Every margin of the maps, with the gate it mirrors. `F9_CAL=stock` gives the old values back (for a replay only). |
+| `cal.py` | Every margin of the maps, with the gate it mirrors, and the width of a planned line (`linew()`: 0.15 mm for `buses.NARROW_NETS`). `F9_CAL=stock` gives the old values back (for a replay only). |
 | `f9nets.py`, `study.py`, `defq.py`, `defs.py`, `i2cdefs.py`, `via_bars.json`, `viabar.txt` | Net sets, link lists, reserved lanes and via bars. |
 | `viabar.py`, `legprobe.py`, `gridflow.c` | The boxes of `viabar.txt` as the plan and `gndv.py` read them; the point-by-point measure of where one more via cuts any L5 leg of `tiles.L5_FEED` under the limit, the boxes made from it, and the checks of those boxes ("Leg boxes" below). |
 | `keepspots.py`, `keepsapply.py`, `keepsrefresh.py`, `keeps_j2.json`, `keeps_f1.json`, `indkeep.py` | The via spot and the way of an open pad, from the escape gate's own measure, and their bars; the F9 replay's start lists; inductor and switch-node bars. |
@@ -81,7 +81,7 @@ gave back 11 of 35 reviewed nets inside their own copper, with these 35 of 35 (F
 | Board edge, RF corridor, fuses, reserved lanes, FIRE to FIRE 0.45 mm | Unchanged | Same reading as their gates | `grid.py`, `defq.py`, `f9joint.py` |
 
 Inside a reviewed net's own old copper these bars are not asked again (`cal.GATEX` gf): the copper passes every gate there, by measure
-or by a named entry. Copper clearance is never relaxed.
+or by a named entry. Copper clearance is never relaxed below the rule file: since run s10b a line of `buses.NARROW_NETS` reads its own 0.15 mm rule.
 
 ### The margin that stays at round obstacles
 
@@ -729,6 +729,40 @@ same), 37 unconnected items (37), 893 vias (895); two more builds give the same 
 (4 to 0 vias) and `~{EFUSE_FLT}` 319.1 to 396.5 mm (23 to 25 vias). The L5 slot at (122.95..125.10, 155.75..159.55) of review V's V2 is 2.86 mm2 and
 3.28 mm (3.67, 3.97); on L2 and L4 its slot is 1.89 mm2 (2.69). One more L5 slot (91 to 92): the fault line's via (126.50, 158.30) with a ground
 barrel, 1.90 mm2 and 2.11 mm. `~{EFUSE_FLT}` stands in 3 pieces: the chain with the pull-up, and the loose pads U38.6 and U48.6.
+
+## Run s10b, unit 3: the 0.15 mm class of the named open nets (Michael's ruling of 12-10; 2026-12-10)
+
+Michael's ruling (relayed by the project's coordinator session as his): 0.15 mm track and 0.15 mm clearance for the NAMED OPEN NETS ONLY, 0.2 mm for
+every other net. One list, `buses.NARROW_NETS`: the 27 nets with an open link after unit 2 (GND's six fingers left out: they stay open by the
+agreement of 12-08, and the rule would reach every ground via and pad). The `.kicad_dru` holds two rules named `buses.NARROW_RULE` after the MCU
+rules: track width 0.15 mm for those nets, and clearance 0.15 mm between an item of those nets and any item that is not a zone (a pour keeps its own
+clearance, so no plane or pour fill changes). `bus_report.py --check` fails when either rule names other nets than the list, and when a track of a
+listed net is under 0.15 mm.
+
+The planner: `cal.linew()` gives 0.15 mm for a listed net; `gridr.py` makes a third set of track maps (`RTN`): the MCU area's maps inside it,
+tracks, vias and pads at 0.15 mm outside it, pours at 0.2 mm; `planlib.py` reads them for a listed net. Vias of a listed net keep 0.2 mm, and two
+planned nets keep 0.2 mm between them (both allowed tighter; not used). `check.py` measures a listed net's line at 0.15 mm to copper that is not a
+pour. `preflight.sh` takes the `.kicad_dru` of the working tree (a rule change is part of the plan). The search is held at the rule's own 0.15 mm
+with the exact stamps and the sag margin: the plans below read 0.155 mm least to board copper (study r1's c015, at scope3's margins, had 33 gaps
+of 0.130 to 0.149 mm).
+
+Plans on unit 2's board (copper 56cf32bda5cab3a0), frozen, each open link alone, no start list, 4 vias then 6, `S7_SLOTRETRY` on; the 28 links of
+24 nets (the F2 fingers, the GND fingers and the TP6 link left out):
+
+| Plan | Settings | Links laid | Kept |
+| --- | --- | --- | --- |
+| n1 | all 28 links | RX0 U18.69 to J18.6 (94.3 mm; 9 vias D2 to J18, over 6), FC_RESET U18.14 to SW2.A' (125.4 mm; 10 vias R1 to SW2) | none: both over their via limits (Michael 12-10 06:43Z: FC_RESET stays at its limit) |
+| n9 | INH_EN1 alone, up to 9 vias (Michael 12-10 06:43Z allows a named entry of 9; `buses_lim.MOST` 9 in a copy) | no way even across other lines | - |
+| n2, built | n1 without FC_RESET and RX0 | TX0 U18.68 to J18.5 (86.6 mm, 2 vias; 3 between U18 and J18), `~{CHG_INT}` R153.2 to U18.47 (31.8 mm, 3 vias; 6 between U18 and U37) | both; `vcheck.sh` PASS, breaches 0; `kfill.py` 0 failures |
+
+Group `S10C`; `buses.SW` group UART gains TX0 (its LED tap D1.2 stays open, `SW_OPEN`), a new group CHG holds `~{CHG_INT}`. On the preflight's copy
+KiCad's DRC gives 17 clearance and 25 track width violations with the `.kicad_dru` of unit 2, and none with the two rules.
+
+Build b3 (cache off): 0 FAIL lines, DRC 0 not excluded (66 excluded, pairing 66 of 66), copper hash 57591a19292d6aa7 (the preflight's copy read the
+same), 35 unconnected items (37), 898 vias (893). Two nets differ from unit 2: TX0 (0.6 to 87.2 mm, 1 to 3 vias) and `~{CHG_INT}` (23.4 to 55.2 mm,
+3 to 6 vias). TX0 runs 17.2 mm beside VSOLAR at under 0.31 mm (no beside-rule names a UART line). Slots: `~{CHG_INT}`'s via (156.05, 143.15) makes a
+slot of a row on L2 / L4 (2.73 mm2) and a new L5 slot with SDA0's barrel (1.80 mm2); TX0's via (168.65, 172.80) joins `~{MUX_RESET}`'s L5 slot,
+3.59 mm2 and 3.41 mm (2.77, 2.97; bounds 4 and 4), and its row on L5, 4.55 mm2 and 4.25 mm (bound 6.5). L2 / L4 48 slots, 82 rows; L5 93 slots.
 
 ## Not modelled
 

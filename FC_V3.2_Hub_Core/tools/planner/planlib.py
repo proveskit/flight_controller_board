@@ -33,7 +33,7 @@ GF_R = np.uint32(sum(int(RBIT[n]) for n in RNAMES if "R:" + n in CALX["gf"]))
 class Plan:
     def __init__(self, board_json, static, slots, reserve=(), exits=0.5):
         self.b = Board(board_json); S = np.load(static)
-        self.T = [S["T%d" % k] for k in range(3)]; self.TM = [S["TM%d" % k] for k in range(3)]; self.V = S["V"].copy() | (S["mcuV"] if os.environ.get("SWQ_MCUVIA", "1") == "0" else (S["mcuV"] & ~S["mcuVin"])); self.RT = [S["RT%d" % k] for k in range(3)]; self.RTM = [S["RTM%d" % k] for k in range(3)]; self.RTW = [np.load(static.replace(".npz", "_w.npz"))["RT%d" % k] for k in range(3)] if _cal.WIDE else None; self.RV = S["RV"].astype(np.uint32) | ((S["mcuV"] & ~S["mcuVin"]).astype(np.uint32) << 12); self.relax = set(); self.relT = np.uint16(0); self.relV = np.uint32(0); self.relR = np.uint32(0); self.minrun = CALX["minrun"]; self.cur = "reserve"; self.SW = [S["SW%d" % k] for k in range(3)]; self.IC = [S["IC%d" % k] for k in range(3)]; self.SC = [S["SC%d" % k] for k in range(3)]; self.IL = [S["IL%d" % k] for k in range(3)] if "IL0" in S.files else None
+        self.T = [S["T%d" % k] for k in range(3)]; self.TM = [S["TM%d" % k] for k in range(3)]; self.V = S["V"].copy() | (S["mcuV"] if os.environ.get("SWQ_MCUVIA", "1") == "0" else (S["mcuV"] & ~S["mcuVin"])); self.RT = [S["RT%d" % k] for k in range(3)]; self.RTM = [S["RTM%d" % k] for k in range(3)]; self.RTN = [S["RTN%d" % k] for k in range(3)]; self.RTW = [np.load(static.replace(".npz", "_w.npz"))["RT%d" % k] for k in range(3)] if _cal.WIDE else None; self.RV = S["RV"].astype(np.uint32) | ((S["mcuV"] & ~S["mcuVin"]).astype(np.uint32) << 12); self.relax = set(); self.relT = np.uint16(0); self.relV = np.uint32(0); self.relR = np.uint32(0); self.minrun = CALX["minrun"]; self.cur = "reserve"; self.SW = [S["SW%d" % k] for k in range(3)]; self.IC = [S["IC%d" % k] for k in range(3)]; self.SC = [S["SC%d" % k] for k in range(3)]; self.IL = [S["IL%d" % k] for k in range(3)] if "IL0" in S.files else None
         self.quiet = {r: (S["q_" + r], int(S["qk_" + r])) for r in QUIET}
         self.l5 = {k[3:]: S[k] for k in S.files if k.startswith("l5_")}
         assert not os.environ.get("SWQ_L5HARD", "VBUSP,RF_VCC"), "F9: L5HARD not carried"      # no new via in these L5 pours (l5_leg_check.py)
@@ -313,6 +313,7 @@ class Plan:
             base = (np.where(self.inner[W], self.RTM[k][W], self.RT[k][W]) & ~relT) != 0
             wide = net in _cal.WIDE      # s9b: a wider line (cal.WIDE) reads the static maps made for its width (mkbase.sh: gate_w.npz), stays out of the 0.15 mm region,
             if wide: base = ((self.RTW[k][W] & ~relT) != 0) | self.innerw[W]      # and keeps its own distance from the other planned nets' copper (occ_wide)
+            if net in _cal.NARROW: base = (self.RTN[k][W] & ~relT) != 0      # run s10b: a line of buses.NARROW_NETS, 0.15 mm wide at 0.15 mm (gridr.py TN)
             gf_ = getattr(self, "corr", None) is not None and CALX["grandfather"]
             oth = (self.occT[k][W] & nb) != 0
             fringe = (self.occ_wide(k, N)[W] & ~oth) if wide else None      # s9b: nearer than the wider line may come to another planned net, and not on occT: never crossed at a price

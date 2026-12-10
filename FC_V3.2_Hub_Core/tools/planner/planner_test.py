@@ -576,6 +576,22 @@ try:
     r = subprocess.run([sys.executable, "-B", os.path.join(HERE, "check.py"), work + "/chk/plan.json", "g1", "40"], capture_output=True, text=True, env=dict(os.environ, SWQ_BASE=work + "/chk", SWQ_NETS="x"))
     case("check.py: the same via 0.75 mm away is a breach on each of the three layers (0.15 mm of copper)", "\nBREACHES 3\n" in r.stdout and "gap 0.150 to A" in r.stdout, (r.stdout + r.stderr)[-400:])
 
+    # run s10b (Michael's ruling 12-10): a line of buses.NARROW_NETS is 0.15 mm wide and may come to 0.15 mm of copper that is not a pour; every other
+    # planned line keeps 0.2 mm. A board via of net A at (10, 10); a pour of net Z (a recipe zone) at (20..30, 0..5); lines 0.17 mm from each
+    import cal as _cal
+    _nn = sorted(_cal.NARROW)[0]; _wn = next(n for n in ("B", "Q", "W") if n not in _cal.NARROW)
+    os.makedirs(work + "/chk2"); cnow2 = json.loads(json.dumps(cnow)); cnow2["zones"].append(dict(name="recipe z", keepout=False, net="Z", layers=["F.Cu"], outline=sq(20, 0, 30, 5), fill={"F.Cu": sq(20, 0, 30, 5)}))
+    json.dump(cnow2, open(work + "/chk2/now.json", "w")); json.dump([], open(work + "/chk2/slots.json", "w"))
+    def chk2(net, y, x0=8.0, x1=12.0):
+        json.dump({net: dict(tracks=[[0, [[x0, y], [x1, y]]]], vias=[])}, open(work + "/chk2/plan.json", "w"))
+        r_ = subprocess.run([sys.executable, "-B", os.path.join(HERE, "check.py"), work + "/chk2/plan.json", "g1", "40"], capture_output=True, text=True, env=dict(os.environ, SWQ_BASE=work + "/chk2", SWQ_NETS="x"))
+        return r_.stdout + r_.stderr
+    o_n = chk2(_nn, 10.0 + 0.3 + 0.075 + 0.17); o_w = chk2(_wn, 10.0 + 0.3 + 0.1 + 0.17); o_z = chk2(_nn, 5.0 + 0.075 + 0.17, 21.0, 29.0); o_n2 = chk2(_nn, 10.0 + 0.3 + 0.075 + 0.14)
+    case("narrow rule: a line of a named open net is 0.15 mm wide and passes 0.17 mm from a via of another net; a line of any other net there is a breach (0.2 mm); "
+         "the narrow line 0.17 mm from a pour is a breach (a pour keeps its own clearance), and 0.14 mm from the via is one",
+         _cal.linew(_nn) == 0.15 and _cal.linew(_wn) == 0.2 and "\nBREACHES 0\n" in o_n and "\nBREACHES 1\n" in o_w and "gap 0.170 to A" in o_w
+         and "\nBREACHES 1\n" in o_z and "gap 0.170 to Z" in o_z and "\nBREACHES 1\n" in o_n2 and "gap 0.140 to A" in o_n2, (o_n[-200:], o_w[-200:], o_z[-200:], o_n2[-200:]))
+
     # review N, N3: nothing tied viabar.txt to the copper its boxes were measured on. The list names the hash, mkbase.sh writes the base's, and a
     # plan on other copper stops before it reads the base
     os.makedirs(work + "/base0"); stale_env = dict(os.environ, PLANNER_WORK=work)

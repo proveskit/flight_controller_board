@@ -5,7 +5,7 @@ from rv import *
 from shapely.strtree import STRtree
 from defq import G as GRP
 from emit_cut import cut
-from cal import linew
+from cal import linew, NARROW
 plan = json.load(open(sys.argv[1])); res = sys.argv[2]; BASE = os.environ.get("SWQ_BASE", "base_" + res)
 b = Board(BASE + "/now.json"); RL = ["F.Cu", "L3_SIG", "B.Cu"]; sh = lambda n: n.split("/")[-1]
 MCU_IN = (153.7, 152.2, 170.8, 169.3); ins = lambda q: MCU_IN[0] - 1e-6 <= q[0] <= MCU_IN[2] + 1e-6 and MCU_IN[1] - 1e-6 <= q[1] <= MCU_IN[3] + 1e-6
@@ -14,17 +14,17 @@ MCU = [poly(z["outline"]) for z in b.zones if z["keepout"] and z["name"] == "mcu
 # board copper per layer: (geometry, net)
 cu = {k: [] for k in range(3)}
 for t in b.tracks:
-    if t["layer"] in RL: cu[RL.index(t["layer"])].append((seg_geom(t), sh(t["net"]), MCU.contains(seg_geom(t))))
+    if t["layer"] in RL: cu[RL.index(t["layer"])].append((seg_geom(t), sh(t["net"]), MCU.contains(seg_geom(t)), False))
 for v in b.vias:
-    for k in range(3): cu[k].append((Point(v["x"], v["y"]).buffer(v["d"] / 2, quad_segs=16), sh(v["net"]), MCU.contains(Point(v["x"], v["y"]).buffer(v["d"] / 2))))
+    for k in range(3): cu[k].append((Point(v["x"], v["y"]).buffer(v["d"] / 2, quad_segs=16), sh(v["net"]), MCU.contains(Point(v["x"], v["y"]).buffer(v["d"] / 2)), False))
 for p in b.pads:
     for k, l in enumerate(RL):
-        if l in p["layers"]: cu[k].append((pad_geom(p, l), sh(p["net"]), MCU.contains(pad_geom(p, l))))
+        if l in p["layers"]: cu[k].append((pad_geom(p, l), sh(p["net"]), MCU.contains(pad_geom(p, l)), False))
 for z in b.zones:
     if z["keepout"]: continue
     for l, f in z["fill"].items():
-        if l in RL and (z["name"].startswith("recipe") or sh(z["net"]) not in ("GND", "+3V3")): cu[RL.index(l)].append((poly(f), sh(z["net"]), False))
-tree = {k: STRtree([g for g, _, _ in cu[k]]) for k in range(3)}
+        if l in RL and (z["name"].startswith("recipe") or sh(z["net"]) not in ("GND", "+3V3")): cu[RL.index(l)].append((poly(f), sh(z["net"]), False, True))
+tree = {k: STRtree([g for g, _, _, _ in cu[k]]) for k in range(3)}
 bar = [(v["x"], v["y"], v["drill"], v["d"], sh(v["net"])) for v in b.vias] + [(p["x"], p["y"], max(p["drill"], p.get("drilly", 0)), max(pad_geom(p, p["layers"][0]).bounds[2] - pad_geom(p, p["layers"][0]).bounds[0], 0.0), sh(p["net"])) for p in b.pads if (p["pth"] or p["npth"]) and abs(p["drill"] - (p.get("drilly") or p["drill"])) < 1e-6]
 G = {n: {k: [] for k in range(3)} for n in nets}; bad = []; ang = 0; nseg = 0; joints = 0
 for n, e in nets.items():
@@ -48,12 +48,12 @@ for n in nets:
     for k in range(3):
         for g, a, c in G[n][k]:
             for i in tree[k].query(g.buffer(0.45)):
-                og, on, oin = cu[k][i]
+                og, on, oin, oz = cu[k][i]
                 if on == n: continue
                 inm = oin and MCU.contains(g)
                 d = g.distance(og); key = "mcu" if inm else "board"
                 if d < mn[key][0]: mn[key] = (d, (n, on, RL[k], a))
-                if d < (0.15 if inm else 0.2) - 1e-6: bad.append(("gap %.3f to %s" % (d, on), n, RL[k], a, c))
+                if d < (0.15 if inm or (n in NARROW and not oz) else 0.2) - 1e-6: bad.append(("gap %.3f to %s" % (d, on), n, RL[k], a, c))      # run s10b: a line of buses.NARROW_NETS to copper that is not a pour, 0.15 mm (.kicad_dru)
 names = sorted(nets)
 for i, n in enumerate(names):
     for m in names[i + 1:]:

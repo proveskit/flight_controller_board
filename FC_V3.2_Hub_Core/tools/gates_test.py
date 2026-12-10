@@ -983,6 +983,18 @@ def main():
     st = pair_stub(os.path.join(work, "routed.kicad_pcb"), copy_board(routed, os.path.join(work, "pair_stub.kicad_pcb")))
     rc, out, err = run([py, os.path.join(sound, br), st, "--check"])
     case("pair: a 1.1 mm stub off a line of the pair fails", rc == 1 and "USB_D+ has a track end at" in out and "a stub" in out, out + err)
+    # run s10b: the .kicad_dru's two rules of the 0.15 mm class name exactly buses.NARROW_NETS (Michael's ruling 12-10: the named open nets only)
+    rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("narrow rule: the routed board's .kicad_dru names the nets of buses.NARROW_NETS in its two rules", rc == 0 and "narrow rule: 2 rules of the .kicad_dru name the " in out and "with differences" not in out, out[-300:] + err)
+    import buses as _bz
+    d = tools(work, "narrow_more", [("buses.py", "NARROW_NETS = (", 'NARROW_NETS = ("GND", ')])
+    rc_, out_, err_ = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("narrow rule: a net in buses.NARROW_NETS that the rules do not name fails on both rules (the class would reach copper the DRC holds at 0.2 mm)",
+         rc_ == 1 and out_.count("lacks GND") == 2, out_[-400:] + err_)
+    d = tools(work, "narrow_less", [("buses.py", 'NARROW_NETS = ("%s", ' % _bz.NARROW_NETS[0], "NARROW_NETS = (")])
+    rc_, out_, err_ = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("narrow rule: a net the rules name and buses.NARROW_NETS does not fails on both rules (the DRC would pass 0.15 mm for a net the planner holds at 0.2)",
+         rc_ == 1 and out_.count("names %s beyond" % _bz.NARROW_NETS[0]) == 2, out_[-400:] + err_)
     d = tools(work, "pair_nowaiver", [("buses.py", waiver, "stubs={}")])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("pair: the J16 branch without its waiver fails", rc == 1 and out.count("a branch that buses.PAIRS does not name") == 2, out + err)
@@ -1317,7 +1329,7 @@ def main():
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a SW_WHOLE entry that names more vias than the net holds fails (no room kept in the table)",
          rc == 1 and "FAIL PACK- holds 6 vias: its SW_WHOLE entry names 7, write the count the board holds" in out and out.count("FAIL") == 1, out + err)
-    d = tools(work, "sw_whole_twice", [("buses.py", '    "UART": dict(nets=("RX0", "RX1")),', '    "UART": dict(nets=("RX0", "RX1", "PACK-")),')])
+    d = tools(work, "sw_whole_twice", [("buses.py", '    "UART": dict(nets=("RX0", "RX1", "TX0")),', '    "UART": dict(nets=("RX0", "RX1", "TX0", "PACK-")),')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a net named in SW_WHOLE and in a group of SW fails", rc == 1 and "SW_WHOLE names PACK-: a net of a group in buses.SW is held by that group" in out, out + err)
     rr = "route_recipes.py"
@@ -1639,9 +1651,11 @@ def main():
     # SDA1's new via (160.90, 151.30), 2.93 mm2 (1.95); (166.44..168.40, 170.65..173.40) ~{MUX_RESET}'s via, 2.77 mm2 (1.94). Figures: scratch/s10a/logs/slotlist_*.tsv
     # run s10b (the TP6 link off, ~{EFUSE_FLT} U49.4 to U18.84 laid): the L2 / L4 slot at (123.25..125.10, 156.55..158.30) holds SDA1 and F4_SDA again, 1.89 mm2
     # (2.69); the L5 slot (122.95..125.10, 156.55..159.55) 2.86 mm2 and 3.28 mm (3.67, 3.97); one more L5 slot (91 -> 92), the fault line's via (126.50, 158.30)
-    # with a ground barrel, 1.90 mm2. Figures: scratch/s10b/logs/slotlist_*.tsv
-    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 47 slots, 83 rows, 1 + 2 named; L5: 92 slots, 77 rows, 5 + 3 named)",
-         len(nb) == 3 and all("47 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "92 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
+    # with a ground barrel, 1.90 mm2. Run s10b unit 3 (plan n2, the 0.15 mm class): ~{CHG_INT}'s via (156.05, 143.15) with SDA0's and a +3V3 barrel, a slot
+    # on L2 / L4 of 2.73 mm2 that was a row, and with SDA0's on L5, 1.80 mm2; TX0's via (168.65, 172.80) joins ~{MUX_RESET}'s slot on all three planes
+    # (L2 / L4 3.56 mm2 and 3.09 mm, was a row and a slot; L5 3.59 mm2 and 3.41 mm, 2.77 before). L2 / L4 48 slots, 82 rows; L5 93 slots
+    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 48 slots, 82 rows, 1 + 2 named; L5: 93 slots, 77 rows, 5 + 3 named)",
+         len(nb) == 3 and all("48 slots of merged antipads" in t and "; 1 named); 82 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "93 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])

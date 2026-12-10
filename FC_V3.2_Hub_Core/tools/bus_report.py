@@ -45,6 +45,7 @@ import pcbnew
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from buses import BUSES, BUS_OF, FAN, LEFT_OPEN, VIA_WAIVER, PARALLEL_GAP, CLOCK_PARALLEL_MAX, PAIRS, PAIR_OPEN, PAIR_CHAINS, PAIR_WAIVER  # noqa: E402
 from buses import DOUBLE_ESCAPE, SW, SW_WHOLE, SW_OPEN, SW_VIAS, SW_VIAS_MOST, SW_VIA_WAIVER, SW_CHAIN, SW_LOAD, SW_LOAD_QUIET, SW_NOISY, SW_NOISY_GAP, SW_NOISY_MAX  # noqa: E402
+from buses import NARROW_NETS, NARROW_WIDTH, NARROW_RULE  # noqa: E402
 from buses import I2C, I2C_OPEN, I2C_VIAS, I2C_VIA_WAIVER, I2C_PAIR_GAP, I2C_FAST, I2C_FAST_GAP, I2C_FAST_MAX, I2C_PF_MM, I2C_PF_PIN, I2C_PF_MAX, I2C_PULLUP, I2C_RESERVED, reserved_hits  # noqa: E402
 
 b = pcbnew.LoadBoard(sys.argv[1])
@@ -868,6 +869,27 @@ for n in DOUBLE_ESCAPE:
     print(f"double escape {n}: {len(barrels)} barrels at its {FAN} pad ({', '.join(barrels) or 'none'}), {len(vias.get(n, []))} vias on the net"
           + ("" if fails else f", the line hangs on the one at {', '.join(hangs)}: {DOUBLE_ESCAPE[n]}" if hangs else ", either barrel alone carries the line"))
     bad += fails
+def narrow_check():
+    """Run s10b: the .kicad_dru beside the board names exactly buses.NARROW_NETS in each rule whose name begins with NARROW_RULE (there are two:
+    width and clearance), and no track of those nets is narrower than NARROW_WIDTH. Returns (rules, nets named, FAIL lines)."""
+    import re as _re
+    dru = os.path.splitext(sys.argv[1])[0] + ".kicad_dru"; text = open(dru).read() if os.path.exists(dru) else ""; out = []
+    sn = lambda n: n.split("/")[-1]
+    blocks = [m for m in _re.finditer(r'\(rule "([^"]*)"(.*?)\n(?=\(rule |#|\Z)', text, _re.S) if m.group(1).startswith(NARROW_RULE)]
+    want = sorted(NARROW_NETS)
+    if len(blocks) != 2: out.append(f"narrow rule: {dru} holds {len(blocks)} rules named '{NARROW_RULE}...', not 2 (width, clearance)")
+    for m in blocks:
+        got = sorted({sn(x) for x in _re.findall(r"NetName == '([^']*)'", m.group(2))})
+        if got != want: out.append(f"narrow rule '{m.group(1)}': names {', '.join(sorted(set(got) - set(want))) or 'none'} beyond buses.NARROW_NETS and lacks {', '.join(sorted(set(want) - set(got))) or 'none'}")
+    for t in b.GetTracks():
+        if t.GetClass() != "PCB_VIA" and sn(t.GetNetname()) in NARROW_NETS and pcbnew.ToMM(t.GetWidth()) < NARROW_WIDTH - 1e-6:
+            out.append(f"narrow rule: a {pcbnew.ToMM(t.GetWidth()):.3f} mm track of {sn(t.GetNetname())} at ({pcbnew.ToMM(t.GetStart().x):.2f}, {pcbnew.ToMM(t.GetStart().y):.2f}), under {NARROW_WIDTH}")
+    return len(blocks), len(want), out
+
+
+nr_rules, nr_nets, nr_bad = narrow_check()
+print(f"narrow rule: {nr_rules} rules of the .kicad_dru name the {nr_nets} nets of buses.NARROW_NETS" + ("" if not nr_bad else ", with differences"))
+bad += nr_bad
 reach_bad, reach_nets, reach_twins = reach_check()
 print(f"connectivity: {reach_nets} nets walked for their vias, {reach_nets - len(reach_bad)} join the same pads as KiCad's connectivity, piece for piece"
       f" (twin pads taken as one land: {', '.join(reach_twins) or 'none'})")
