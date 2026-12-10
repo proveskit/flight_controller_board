@@ -62,7 +62,8 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   FAIL lines    every gate failure prints a line that starts with FAIL (run s7j, build b3: the angle gate failed route.sh without one):
                 the angle gate on a board with one corner sharper than 45 degrees prints one, naming the place and the net; with 25
                 it prints 20 and the number left out; route.sh with a gate that exits 1 without a word prints
-                "FAIL <gate>: exited 1 without a FAIL line", counts it and fails; a gate that prints its own gets no second line
+                "FAIL <gate>: exited 1 without a FAIL line", counts it and fails; a gate that prints its own gets no second line; the PACK- join of run s10c
+                (two round ends overlapping, no end on the other's centre line) fails both ends (review X, X3)
   courtyard     a 20000 nm and a 40000 nm step in J24's courtyard (KiCad chains end points within 20000 nm, starting from a line it
                 picks by memory address: two polygons from the same lines); a 40001 nm step passes
   planner       the planner's own cases (planner/planner_test.py, the planner's python): the angle gate and the own-copper measure of the virtual board,
@@ -654,6 +655,25 @@ def acute_corners(board, out, n):
             t.SetLayer(pcbnew.F_Cu)
             t.SetNet(net)
             b.Add(t)
+    b.Save(out)
+    return out
+
+
+def pack_overlap(board, out):
+    """The routed board with PACK-'s join at R136's first place as run s10c laid it: the late line from Q3.1 north to (146.16, 173.55), and the pack
+    stage's line from (146.26, 173.50) to (147.16, 172.60), in place of run s10d's line through (146.16, 173.60). Two round ends 0.112 mm apart."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board); MM = pcbnew.FromMM
+    gone = {((146.16, 173.8), (146.16, 173.6)), ((146.16, 173.6), (147.16, 172.6))}
+    ts = [t for t in b.GetTracks() if t.Type() == pcbnew.PCB_TRACE_T and t.GetNetname().split("/")[-1] == "PACK-"
+          and ((round(pcbnew.ToMM(t.GetStart().x), 3), round(pcbnew.ToMM(t.GetStart().y), 3)), (round(pcbnew.ToMM(t.GetEnd().x), 3), round(pcbnew.ToMM(t.GetEnd().y), 3))) in gone]
+    assert len(ts) == 2, "pack_overlap: run s10d's two segments are not on the board"
+    net = ts[0].GetNet()
+    for t in ts:
+        b.Remove(t)
+    for a, e in (((146.16, 173.8), (146.16, 173.55)), ((146.26, 173.5), (147.16, 172.6))):
+        t = pcbnew.PCB_TRACK(b); t.SetLayer(pcbnew.F_Cu); t.SetStart(pcbnew.VECTOR2I(MM(a[0]), MM(a[1]))); t.SetEnd(pcbnew.VECTOR2I(MM(e[0]), MM(e[1])))
+        t.SetWidth(MM(0.25)); t.SetNet(net); b.Add(t)
     b.Save(out)
     return out
 
@@ -1545,6 +1565,11 @@ def main():
     got = fail_lines(out)
     case("FAIL lines: the angle gate on 25 acute joints prints 20 and the number left out", rc == 1 and len(got) == 21
          and got[-1] == "FAIL angle gate: 0 segments off 45-degree multiples and 25 acute or right-angle joints: 5 more not listed here (25 in all)", out + err)
+    # review X, X3: the PACK- join at R136's first place as run s10c laid it (a stub whose round end lay in the pack line's, 0.112 mm off its centre)
+    rc, out, err = run([py, os.path.join(sound, "routing_debt.py"), pack_overlap(rb, os.path.join(work, "pack_overlap.kicad_pcb"))])
+    case("FAIL lines: the angle gate on the PACK- join of run s10c (two round ends overlapping) fails both ends by place and net", rc == 1 and sorted(fail_lines(out)) == [
+         "FAIL angle gate: 0 segments off 45-degree multiples and 2 acute or right-angle joints: end joined only by overlap at (146.160, 173.550) net PACK- on F.Cu",
+         "FAIL angle gate: 0 segments off 45-degree multiples and 2 acute or right-angle joints: end joined only by overlap at (146.260, 173.500) net PACK- on F.Cu"], out + err)
     d = tools(work, "silent_gate", files=[("rs_lib.py", "import sys\nsys.exit(1)\n"), ("build_maze_rs.sh", "exit 0\n")])
     rc, out, err = run(["sh", os.path.join(d, "route.sh")], HUBCORE_LOGDIR=os.path.join(work, "silent_logs"))
     case("FAIL lines: route.sh with a gate that exits 1 without a word prints a FAIL line for it, counts it and fails", rc == 1 and len(fail_lines(out)) == 1

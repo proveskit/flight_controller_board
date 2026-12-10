@@ -239,6 +239,29 @@ for (n_, ln), sg in segs_of.items():
                     if math.cos(math.radians(89.5)) < cosang < 0.999:      # collinear overlap is not a joint
                         acute.append(f"{n_.split('/')[-1]} {ln} mid-span join at ({p_[0]:.2f},{p_[1]:.2f})")
                         fail_lines.append(f"acute mid-span join at ({p_[0]:.2f}, {p_[1]:.2f}) net {n_.split('/')[-1]} on {ln}")
+# an end that meets no other end, pad or via of its net but lies inside another track of it is joined only by the overlap
+# of the copper: a T on the other's centre line is a joint (the mid-span rule above judges it); anything else (the round
+# ends of two lines overlapping, or an end off the other's centre line) has a neck no gate measures (review X, X3: PACK-
+# at R136's first place, two 0.25 mm ends 0.112 mm apart, neck 0.224 mm)
+for (n_, ln), sg in segs_of.items():
+    for a_, e_, _ in sg:
+        for p_ in (a_, e_):
+            if len(ends.get((n_, ln, round(p_[0], 3), round(p_[1], 3)), ())) != 1 or on_via(n_, *p_) \
+                    or any(pp.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(p_[0]), pcbnew.FromMM(p_[1]))) for pp in padobj.get(n_, [])):
+                continue
+            inside, on_line = False, False
+            for c_, d_, w_ in sg:
+                if (c_, d_) == (a_, e_):
+                    continue
+                L2 = (d_[0] - c_[0]) ** 2 + (d_[1] - c_[1]) ** 2
+                u = 0.0 if L2 < 1e-12 else ((p_[0] - c_[0]) * (d_[0] - c_[0]) + (p_[1] - c_[1]) * (d_[1] - c_[1])) / L2
+                k = min(1.0, max(0.0, u))
+                if math.dist(p_, (c_[0] + k * (d_[0] - c_[0]), c_[1] + k * (d_[1] - c_[1]))) < w_ / 2:
+                    inside = True
+                    on_line |= 0 < u < 1 and abs((p_[0] - c_[0]) * (d_[1] - c_[1]) - (p_[1] - c_[1]) * (d_[0] - c_[0])) / math.sqrt(L2) < 0.02
+            if inside and not on_line:
+                acute.append(f"{n_.split('/')[-1]} {ln} end joined only by overlap at ({p_[0]:.2f},{p_[1]:.2f})")
+                fail_lines.append(f"end joined only by overlap at ({p_[0]:.3f}, {p_[1]:.3f}) net {n_.split('/')[-1]} on {ln}")
 b.BuildConnectivity()
 unrouted = b.GetConnectivity().GetUnconnectedCount(True)     # true count: kicad-cli DRC lists at most 499
 tot_len = sum(r["len"] for r in rows.values())

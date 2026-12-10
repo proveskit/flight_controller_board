@@ -794,10 +794,14 @@ place 0.215 mm (placement gate), so the rule is `tiles.LATE_RULE`, read by `tile
 may lie under it); r1's R136.2 line north crossed a ground via of the I2C plan; with R3 east of D2 the drops stage's via of R3.2 stood 0.049 mm from
 F5_SCL's L3 line of the I2C plan (laid after the drops stage). Every 45-degree bridge between the two PACK- ends at R136's first place puts a bend
 within 0.15 mm of an end, which the angle gate reads as the router's near-ends artefact: the bridge is the pack stage's line drawn on straight.
+Run s10d (review X, X3) replaced that join: the late pass takes the pack stage's 45-degree line off (`copper_late_off` takes a net stage's tracks
+too, to the nm) and draws one line from Q3.1 north to (146.16, 173.60) and on at 45 degrees to (147.16, 172.60), on the old line's centre. The
+angle gate (`routing_debt.py`) now fails an end joined to another track only by overlap, unless it is a T on that track's centre line.
 
 Plan p1 (frozen, every open link alone, 4 then 6 vias, slot retry on, no start list, on Build A's copper; leg boxes measured on that copper equal the
 427 before) closed 9 of 30 links: INH_EN3 Q3.4 to Q41.4 and R136.1 to Q3.4, FDCAN1_RX, FDCAN1_TX, SPARE_PA4, Net-(D1-K), Net-(D2-K), RX0 J18.6 to D2.2,
-TX0 J18.5 to D1.2 (64 mm, 8 vias; group S10D). Plan p2 (enable, fault and inhibit lines at 6 then 8) closed the same 9; plan p3 (INH_EN1 at 9 in a
+TX0 J18.5 to D1.2 (64 mm and 8 vias over the nine links; group S10D. TX0 holds 4 vias between parts, U18.68 to D1.2, 1 of them on the new
+link; no via entry: review X, X4). Plan p2 (enable, fault and inhibit lines at 6 then 8) closed the same 9; plan p3 (INH_EN1 at 9 in a
 tools copy) found no way (the L2 slot gate at (152.15..154.65, 183.15..185.65)). RX0 U18.69 to J18.6 found no way.
 
 Build B: every gate 0 FAIL, DRC 0 not excluded (66 / 66), 30 unconnected (35 before), 899 vias (898), copper 2be89509647facfb, two more builds

@@ -170,7 +170,7 @@ TILES = [
          source=[("-", "no manufacturer layout; low-side inhibit FETs in line after the protector FETs")],
          steps=[("Q3", "Q41.1", dict(w=4, rule="series FETs abut source to source")),
                 ("R136", "Q41.4", {})], rest=[],
-         copper_late=R.r136_late("Q41")),
+         copper_late=R.r136_late("Q41")[1], copper_late_off=R.r136_late("Q41")[0]),
     dict(name="fuse_n", subsystem="Battery protector", anchor="F1",
          source=[("-", "no manufacturer layout; cell fuses between the + tabs and the series link")],
          steps=[("F2", "F1.2", dict(w=2))], rest=[]),

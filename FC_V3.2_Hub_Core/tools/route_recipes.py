@@ -27,8 +27,10 @@ name any copper of that net in OFF; whether the net's pads stay joined is the bu
 joins no two pads of the tables is then held by the fan-out gate (MCU pins) or by nothing.
 --late also moves the parts of tiles.LATE_MOVE to their place beside the part they belong to, and turns the ones the
 table gives an orientation (a courtyard that then overlaps another part's is a drawing error). A tile may name
-copper_late_off=: tracks and vias of its own copper= that were drawn for a moved part's first place; the late pass takes
-exactly those off (the one removal it makes) before it lays copper_late=, which draws them for the new place.
+copper_late_off=: tracks and vias of its own copper= that were drawn for a moved part's first place, or tracks of a net
+stage drawn through that place (not locked: run s10d, the pack stage's PACK- line from R136.2's first place); the late
+pass takes exactly those off, to the nm (the one removal it makes), before it lays copper_late=, which draws them for
+the new place.
 A listed segment that is not on the board is a drawing error (a stale list), unless the board holds the tile's late
 tracks already (the pass run a second time).
 Each item is in the frame of the part its pad names, so it lands wherever the tile placer put and turned that part.
@@ -176,7 +178,7 @@ for t_ in (T.TILES if LATE and not SKETCH and not I2C and not SW else ()):
         layer = LAYER[it[4]] if len(it) > 4 else pcbnew.F_Cu
         for a, e in zip(pts, pts[1:]):
             ends = {(V(a).x, V(a).y), (V(e).x, V(e).y)}
-            found = [x for x in b.GetTracks() if x.IsLocked() and x.GetClass() == "PCB_TRACK" and x.GetLayer() == layer and x.GetNetname() == pad.GetNet().GetNetname()
+            found = [x for x in b.GetTracks() if x.GetClass() == "PCB_TRACK" and x.GetLayer() == layer and x.GetNetname() == pad.GetNet().GetNetname()
                        and {(x.GetStart().x, x.GetStart().y), (x.GetEnd().x, x.GetEnd().y)} == ends]
             if not found and not late_laid(t_):      # a list the board does not follow takes nothing off and says so (review C2-5)
                 bad.append(f"{t_['name']} {it[1]}: copper_late_off segment {a}-{e} is not on the board (a stale list), and the tile's late copper is not laid yet")

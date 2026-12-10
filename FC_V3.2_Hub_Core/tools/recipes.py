@@ -716,8 +716,9 @@ def mcu_stm32u575(u, y_lse, c_lse_in, c_lse_out, y_hse, c_hse_in, c_hse_out, c_1
 # under its own pad on L3 or B.Cu, or inward to the middle of the package, which no escape uses.
 # Pin 24 stands 1.125 mm inside, not on the first row: at 1.225 its antipad left a web of 0.18 mm to pin 26's in the
 # ground planes and merged with the pin 27 ground via's in the L5 pour. Pin 45 leaves outward, straight south to a
-# 0.6 mm via past the PACK- run on L3 (under the package it is closed in by the lanes of pins 44 and 46), 1.3 mm from
-# the ground via of C93 so the two antipads stay apart in the L5 pour.
+# 0.6 mm via past the PACK- run on L3 (under the package it is closed in by the lanes of pins 44 and 46). It was placed
+# 1.3 mm from C93's ground via so that the two antipads stayed apart in the L5 pour; that via is gone since run s10c (C93
+# returns through C73's pad, mcu_vcap_shared), and the spacing no longer has a reason.
 # Each entry: pin -> (route, layer the net continues on, group, where it goes). route is a depth in mm (straight
 # inward on MCU_VIA) or (points, via size): a top-layer polyline in the pin's frame, (mm outward from the pad row
 # centre, mm along the row toward higher pin numbers), ending at the via.
@@ -893,13 +894,15 @@ def mcu_vcap_shared(u):
 
 def r136_late(q):
     """Run s10c (study r1 SE-A): R136 moved after placement (tiles.LATE_MOVE) from the strip between Q41 and Q3 to (150.00, 174.25). The PACK-
-    reference chain ran Q3.1 - R136.2 - (147.16, 172.6) through R136.2's first place, so the late pass draws the pack stage's line from Q3.1 on by
-    0.25 mm, straight north (Q41's frame, rotation 180), until its end lies in the round end of the line on to (147.16, 172.6), 0.112 mm off its
-    centre: the ends stand 0.316 mm apart, and every 45-degree bridge between them puts a bend within 0.15 mm of an end, which the angle gate reads
-    as the router's near-ends artefact. R136.2 at its new place takes a line (R136's frame) north-east between the I2C plan's two ground vias at
-    (150.40, 173.25) and (151.55, 173.90), 0.211 mm of gap to each, and north into the chain's F.Cu run at y 172.9 as a right-angle T (r1's line
-    straight north crossed the first via)."""
-    return [("trk", f"R136.2@{q}", [(-3.91, 1.2), (-3.91, 1.45)], 0.25), ("trk", "R136.2", [(0.4, -0.1), (1.4, -1.1), (1.4, -1.35)], 0.25)]
+    reference chain ran Q3.1 - R136.2 - (147.16, 172.6) through R136.2's first place (pack stage, 0.25 mm, Q41's frame at rotation 180). Run
+    s10d (review X, X3): the late pass takes off the pack stage's 45-degree line from R136.2's first place, (146.26, 173.50) to (147.16, 172.60),
+    and draws the line from Q3.1 on straight north to (146.16, 173.60) and at 45 degrees on the same centre line to (147.16, 172.60): every joint
+    is two ends on one point (run s10c's stub ended in that line's round end 0.112 mm off its centre, a 0.224 mm neck the angle gate now fails).
+    R136.2 at its new place takes a line (R136's frame) north-east between the I2C plan's two ground vias at (150.40, 173.25) and (151.55, 173.90),
+    0.211 mm of gap to each, and north into the chain's F.Cu run at y 172.9 as a right-angle T (r1's line straight north crossed the first via).
+    (copper_late_off, copper_late)."""
+    return ([("trk", f"R136.2@{q}", [(-4.01, 1.5), (-4.91, 2.4)], 0.25)],
+            [("trk", f"R136.2@{q}", [(-3.91, 1.2), (-3.91, 1.4), (-4.91, 2.4)], 0.25), ("trk", "R136.2", [(0.4, -0.1), (1.4, -1.1), (1.4, -1.35)], 0.25)])
 
 
 def psram_landing(u):
