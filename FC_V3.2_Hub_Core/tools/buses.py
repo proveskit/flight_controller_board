@@ -383,7 +383,9 @@ SW_VIA_WAIVER = {
                       "Q8.1 to Q7.1. A static inhibit drive (DC); routing debt, 8 vias; the 46 mm F.Cu way walls four SOL_G pads (run s7r, build b3)"),
     # run s7w (plan pe on the board of plan pb): the MCU's pin U18.84 joined to the fault pin of the face 5 e-fuse U43.6, the first link of the chain's MCU end
     "~{EFUSE_FLT}": (7, 8, "slow open-drain logic with a 10 k pull-up, coordinator 00:42Z. U18.84 to U43.6: 7 vias on the chain's worst link (measured, run s7u build b1 and "
-                           "run s7w), the MCU's escape via and six more; every other laid link of the chain holds 6 or fewer; routing debt, 7 vias"),
+                           "run s7w), the MCU's escape via and six more; every other laid link of the chain holds 6 or fewer; routing debt, 7 vias. Run s10b: the link U49.4 to "
+                           "U18.84 (plan e1, 2 vias) joins the pull-up's piece to the MCU's; the chain's worst link is still U18.84 to U43.6 at 7, under Michael's "
+                           "allowance of 11-30 (8 vias on enable and fault lines)"),
     "FACE4_ENABLE": (8, 8, "U18.60 to R178.1 / U42.2, 155.7 mm: the MCU's escape via and seven more, round the north of the board (the only way "
                            "within 8 the planner's maps hold). A static enable of the face 4 e-fuse; routing debt, 8 vias"),
 }
@@ -509,9 +511,6 @@ SW = {
     # Run s10a (plan a4, joint: SDA1 and ~{MUX_RESET} of the I2C plan laid again, every other net's copper as it stood): RX1 from the MCU's pin U18.24 to the
     # payload connector's pin J18.10 (36.9 mm, 3 vias; 4 between U18 and J18) joins the group, whole.
     "UART": dict(nets=("RX0", "RX1")),
-    # run s10a (plan a4): the clock's event input, Net-(IC3-EVI), from its pull-up R14.1 (10 k to +3V3) to the test point TP6.1 (76.7 mm, 4 vias; 55.9 mm of it on L3).
-    # In a group so that the gate holds it whole and to SW_VIAS between two parts; it is a slow logic line and none of the beside-rules names it.
-    "RTC": dict(nets=("Net-(IC3-EVI)",)),
 }
 # Nets that a group of recipes_sw.py lays copper of and that stand in no group of SW: net -> (the vias on the net, why). The via walk of bus_report.py reads
 # track ends only, and such a net holds copper of an earlier stage that the walk cannot read (a pour over several pads), so the gate holds the net whole by
@@ -541,12 +540,14 @@ SW_OPEN = {
     "INH_EN1": (("J8.2@F.Cu",), "run s7r: the link from R134.1 to the inhibit connector J8.2 has no way within 8 vias on this copper (the crossing west of the MCU); "
                                 "run s7q: the link Q9.1 to Q8.1 is laid round the north-east (83.7 mm, SW_VIA_WAIVER)"),
     "INH_EN2": (("J29.2@F.Cu",), "run s7r: the link from R135.1 to the inhibit connector J29.2 has no way within 8 vias on this copper (the crossing west of the MCU)"),
-    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), "U38.6@F.Cu", "U48.6@F.Cu"),
+    "~{EFUSE_FLT}": (("U38.6@F.Cu", "U48.6@F.Cu"),
                      "runs s6z / s7r / s7q: the links U39.6 / U42.6 / U45.6 / U46.6 / U47.6 are laid (one piece); run s7u: the pull-up R186 with U40 / U41 / U44 / U49 is a second laid "
                      "piece; run s7w: the MCU's pin U18.84 with U43.6 is a third (its via stands at (177.50, 131.20): at (177.50, 131.35), build b1, it cut the VBUSP leg on L5 to 2.6 mm; the planner's "
                      "loop now reads the leg gate); run s7z: U39.6 to U43.6 is laid (56.3 mm, 3 vias, plan b1 with the via web at DRC's reading and plan pa's ten via boxes "
                      "off), so the MCU's piece and the first are one. The two pieces, U38.6 and U48.6 are not joined yet (3 links open: U49.4 to U18.84, U48.6 to U18.84, U38.6 to U48.6): "
-                     "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run)"),
+                     "the chain's west and east halves want the single-file way north of the board that FACE4_ENABLE holds (HANDOFF.md, STATE of the s6z run). "
+                     "Run s10b (plan e1, group S10B; review V, V1): U49.4 to U18.84 is laid (77.4 mm, 2 vias; L3 43.4, B.Cu 34.0) in the corridor the TP6 link of "
+                     "run s10a held, so the pull-up's piece and the MCU's are one; 2 links open: U48.6 to U18.84, U38.6 to U48.6"),
     # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most); run s9b laid HS4_G's and SOL_G3's
     "SW_COM": (("J15.1@F.Cu",), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; run s10a (plan a4): J30.2 to D21.1 is laid (71.0 mm, 3 vias; F.Cu 56.2, L3 14.9), so D21.1 is "
                                 "part of that piece; the link J15.1 to D21.1 (26.4 mm apart) has no way on this copper, also across other lines"),

@@ -712,6 +712,24 @@ Each piece undone in a copy of the tools (scratch/s10b/rev_u1.sh):
 | the web rule gives nothing | 1 failed |
 | `retry.place()` gives no box for the fan-out gate | 2 failed |
 
+## Run s10b, unit 2: the TP6 link off, the fault line's link to the MCU laid (review V, V1; 2026-12-10)
+
+Review V found that the link Net-(IC3-EVI) R14.1 to TP6.1 of plan a4 (a test point, 76.7 mm, 4 vias) held the one corridor in which
+`~{EFUSE_FLT}` U49.4 to U18.84 finds a way. Group `S10A` of `recipes_sw.py` loses that link and `buses.SW` its group `RTC`. Plan e1 lays the
+fault line's link: frozen, the link alone (`SWQ_ONLY`), on a base with the TP6 link's 22 lines and 4 vias taken off the dumps
+(review V's `off_evi.json`, `scratch/s9b/drop.py`), no start list, 4 vias then 6, `S7_SLOTRETRY` on (the default). It is review V's plan v2
+item for item: 77.4 mm (L3 43.4, B.Cu 34.0), 2 vias (126.50, 158.30) and (132.65, 122.95). `vcheck.sh` PASS with MCU fan-out 0. Group `S10B`.
+
+The chain's worst link is still U18.84 to U43.6 at 7 vias, under its entry of run s7w (7 of 8; Michael's allowance of 11-30: 8 vias on enable and
+fault lines). `viacount.py` asked a named entry for it: it held a copy of two entries (SDA0, FACE4_ENABLE). It now reads `buses.I2C_VIA_WAIVER`
+and `buses.SW_VIA_WAIVER`.
+
+Build b2 (cache off): 0 FAIL lines, DRC 0 not excluded (66 excluded, pairing 66 of 66), copper hash 56cf32bda5cab3a0 (the preflight's copy read the
+same), 37 unconnected items (37), 893 vias (895); two more builds give the same board. Against b508bf9 two nets differ: Net-(IC3-EVI) 78.3 to 1.6 mm
+(4 to 0 vias) and `~{EFUSE_FLT}` 319.1 to 396.5 mm (23 to 25 vias). The L5 slot at (122.95..125.10, 155.75..159.55) of review V's V2 is 2.86 mm2 and
+3.28 mm (3.67, 3.97); on L2 and L4 its slot is 1.89 mm2 (2.69). One more L5 slot (91 to 92): the fault line's via (126.50, 158.30) with a ground
+barrel, 1.90 mm2 and 2.11 mm. `~{EFUSE_FLT}` stands in 3 pieces: the chain with the pull-up, and the loose pads U38.6 and U48.6.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

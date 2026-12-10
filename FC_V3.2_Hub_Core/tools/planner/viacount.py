@@ -1,12 +1,14 @@
 """viacount.py <vb dir>: on the virtual board, for every net the plan touches: the most vias on the copper path between pads of two parts (the reading of
 bus_report.py path_vias: drawn and standing vias counted, the MCU's escape via too); for the chain ~{EFUSE_FLT} the worst link of the fewest-via tree over
-its joined parts. Limits: buses.I2C_VIAS 6 (SDA0 7), SW_VIAS 6, SW_VIAS_MOST 8 with a named entry (FACE4_ENABLE has one)."""
+its joined parts. Limits: buses.I2C_VIAS 6, SW_VIAS 6, SW_VIAS_MOST 8 with a named entry (buses.I2C_VIA_WAIVER, SW_VIA_WAIVER)."""
 import sys, json, collections, itertools
 from shapely.geometry import LineString, Point
 from shapely.strtree import STRtree
 from rv import poly
 d = json.load(open(sys.argv[1] + "/vb.json")); plan = json.load(open(sys.argv[1] + "/plan.json")); sh = lambda n: n.split("/")[-1]; RL = ["F.Cu", "L3_SIG", "B.Cu"]
-ENTRY = {"SDA0": 7, "FACE4_ENABLE": 8}; bad = 0
+import os; sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+import buses      # noqa: E402
+ENTRY = {n: w[0] for tab in (buses.I2C_VIA_WAIVER, buses.SW_VIA_WAIVER) for n, w in tab.items()}; bad = 0      # the named via entries, as the bus gate reads them
 for n in sorted(plan):
     items = []      # (kind, layers, geometry, part)
     for t in d["tracks"]:

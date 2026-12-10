@@ -1270,15 +1270,14 @@ def main():
     # a second break (its longest F.Cu line taken out) fails though the net is listed; an entry that names another pad than the loose one fails
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: INH_EN2 open at the one pad SW_OPEN names is listed, not failed", rc == 0 and "left open: J29.2@F.Cu (2 pieces; named open: J29.2@F.Cu)" in out, out + err)
-    # run s7j: SW_OPEN may name a laid piece (a tuple of pads) that is not joined to the rest yet. The fault chain's laid piece named so, with the
-    # pull-up's piece (run s7u: R186.2 with U40.6, U41.6, U44.6 and U49.4) as the rest: listed; the piece named with one pad short fails
-    piece = '"U18.84@F.Cu", "U39.6@F.Cu", "U42.6@F.Cu", "U43.6@F.Cu", "U45.6@F.Cu", "U46.6@F.Cu", "U47.6@F.Cu"'      # run s7z: U39.6 to U43.6 joined the MCU's piece to it
-    d = tools(work, "sw_open_piece", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece)])
+    # run s7j: SW_OPEN may name a laid piece (a tuple of pads) that is not joined to the rest yet. Until run s10b the case named the fault chain's
+    # pieces; run s10b joined them (~{EFUSE_FLT} U49.4 to U18.84), so it reads FC_RESET's: the MCU's pin with its pull-up and capacitor (C94.1, R1.2,
+    # U18.14) is one laid piece, the button, test point and header the rest. Named as a tuple: listed; the piece named one pad short fails
+    rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
+    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (C94.1@F.Cu R1.2@F.Cu U18.14@F.Cu))" in out, out[-600:] + err)
+    d = tools(work, "sw_open_short", [("buses.py", '    "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),', '    "FC_RESET": ((("C94.1@F.Cu", "U18.14@F.Cu"),),')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("sw: a laid piece named as a tuple in SW_OPEN is listed, not failed", rc == 0 and "named open: (U18.84@F.Cu U39.6@F.Cu U42.6@F.Cu U43.6@F.Cu U45.6@F.Cu U46.6@F.Cu U47.6@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
-    d = tools(work, "sw_open_short", [("buses.py", '    "~{EFUSE_FLT}": ((("R186.2@F.Cu", "U40.6@F.Cu", "U41.6@F.Cu", "U44.6@F.Cu", "U49.4@F.Cu"), ', '    "~{EFUSE_FLT}": (((%s), ' % piece.replace(', "U47.6@F.Cu"', ""))])
-    rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("sw: a named piece one pad short fails", rc == 1 and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
+    case("sw: a named piece one pad short fails", rc == 1 and "FC_RESET is open at other pads than SW_OPEN names" in out, out[-600:] + err)
     d = tools(work, "sw_open_none", [("buses.py", '    "INH_EN2": (("J29.2@F.Cu",), ', '    "FIRE_DEPLOY2_B": (("U18.5@F.Cu",), ')])
     rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
     case("sw: a net of a group that is open and not named fails", rc == 1 and "FAIL INH_EN2 is not whole" in out, out + err)
@@ -1391,12 +1390,13 @@ def main():
         case("sw: " + name, rc == 1 and want in out, out + err)
     # review F, F5: the fault chain ~{EFUSE_FLT} is a net of group FAULT, so its via rule is gated per link of the chain. Since run s7w the chain
     # holds 7 vias from U18.84 to U43.6 by a named entry of 7. The fault boards join the loose pad U48.6 to the MCU's pin U18.84 by a link of 9
-    # and of 8 vias (U43.6 to U48.6, the pair used before, now crosses the laid link)
+    # and of 8 vias (U43.6 to U48.6, the pair used before, now crosses the laid link). Since run s10b (U49.4 to U18.84 laid) the pull-up's piece is
+    # part of the MCU's, and three pieces stand: the chain and the two loose pads
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: listed in group FAULT with 7 vias at most on a link under its named entry of 7, its other laid piece and its two pads named open, not failed",
+    case("fault chain: listed in group FAULT with 7 vias at most on a link under its named entry of 7, its two loose pads named open, not failed",
          rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "7 vias at most on a link of the chain (U18.84 to U43.6;" in out
          and "via waiver ~{EFUSE_FLT}: 7 vias (bound 7, 8 when laid; limit 6 without it)" in out
-         and "(4 pieces; named open: (R186.2@F.Cu U40.6@F.Cu U41.6@F.Cu U44.6@F.Cu U49.4@F.Cu), U38.6@F.Cu, U48.6@F.Cu)" in out, out + err)
+         and "(3 pieces; named open: U38.6@F.Cu, U48.6@F.Cu)" in out, out[-600:] + err)
     flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U18.84 to U48.6), over the " % n
     w7 = '"~{EFUSE_FLT}": (7, 8,'
     w8 = [("buses.py", w7, '"~{EFUSE_FLT}": (8, 8,')]
@@ -1637,8 +1637,11 @@ def main():
     # rows 82 -> 83 (~{MUX_RESET}'s via (167.85, 172.85) with two +3V3 barrels, 3.09 mm). Slots that grew on L5: (122.95..125.10, 155.75..159.55) holds the vias of
     # Net-(IC3-EVI) and SDA1 as its third and fourth barrels, 3.67 mm2 and 3.97 mm long (1.93 mm2, 2.39 mm before; bounds 4 and 4); (160.35..162.65, 149.85..152.20)
     # SDA1's new via (160.90, 151.30), 2.93 mm2 (1.95); (166.44..168.40, 170.65..173.40) ~{MUX_RESET}'s via, 2.77 mm2 (1.94). Figures: scratch/s10a/logs/slotlist_*.tsv
-    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 47 slots, 83 rows, 1 + 2 named; L5: 91 slots, 77 rows, 5 + 3 named)",
-         len(nb) == 3 and all("47 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "91 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
+    # run s10b (the TP6 link off, ~{EFUSE_FLT} U49.4 to U18.84 laid): the L2 / L4 slot at (123.25..125.10, 156.55..158.30) holds SDA1 and F4_SDA again, 1.89 mm2
+    # (2.69); the L5 slot (122.95..125.10, 156.55..159.55) 2.86 mm2 and 3.28 mm (3.67, 3.97); one more L5 slot (91 -> 92), the fault line's via (126.50, 158.30)
+    # with a ground barrel, 1.90 mm2. Figures: scratch/s10b/logs/slotlist_*.tsv
+    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 47 slots, 83 rows, 1 + 2 named; L5: 92 slots, 77 rows, 5 + 3 named)",
+         len(nb) == 3 and all("47 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "92 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
