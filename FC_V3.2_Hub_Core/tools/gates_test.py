@@ -20,7 +20,11 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 board passes; the three vias found on 1a843a2 put back (a BM via in BT13.2's slot, two GND vias at J12.S1's) fail by the
                 measured -0.025, 0.024 and 0.145 mm (and the drop that moved 0.3 mm fails against its old place, two round holes); a via on the diagonal off a slot's round end fails at 0.24 mm and passes at 0.26;
                 the 0.26 mm board fails once its project file says 0.30 (the bound is the project's, not a constant); no project file
-                fails; two round holes 0.20 mm apart fail; with slots left out, as KiCad reads them, the three vias pass
+                fails; two round holes 0.20 mm apart fail; with slots left out, as KiCad reads them, the three vias pass; the test's own
+                holes are chosen by net and place, not by the board file's item order (review AA, AA6)
+  slot rule     the router's rule for a via beside a slot (slot_rule.py, review AA, AA1 / AA2): slot_rule_test.py passes on the routed
+                board's slots; a slot entered as its two ends, the own-net exception on a pad that is not wide or given to any
+                net, and wide without its plated clause or its every-copper-layer clause each fail it
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
   i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper; a via land 0.05 mm inside the inhibit lane
                 with its centre outside; a second break of a net listed open; USB as a fast line
@@ -235,15 +239,18 @@ def with_vias(board, out, vias):
     return out
 
 
-def free_hole_spots(board):
-    """Two places for a 0.3 mm test hole that the board's other holes leave alone (0.5 mm at least to every other edge at the first gap asked):
+def free_hole_spots(board, order=None):
+    """Two places for a 0.3 mm GND test hole that the board's other holes leave alone (0.5 mm at least to every other edge at the first gap asked):
     (slot, at), at(gap) the centre gap mm off a slot's round end on the 45 degree diagonal away from the slot, where the gap is read
-    against the end's radius and not against the slot's side; (via, at), at(gap) the centre gap mm east of a via's hole."""
+    against the end's radius and not against the slot's side; (via, at), at(gap) the centre gap mm east of a via's hole.
+    order: the board's holes are read in the order this gives them (a test of the choice itself)."""
     import math
     import pcbnew
     sys.path.insert(0, HERE)
     import hole_gap_check as H
     holes = H.holes_of(pcbnew.LoadBoard(board))
+    if order:
+        holes = order(holes)
 
     def alone(i, x, y):
         return all(H.seg_dist((x, y, x, y), h) - h[4] - 0.15 >= 0.5 for j, h in enumerate(holes) if j != i)
@@ -256,8 +263,12 @@ def free_hole_spots(board):
     def east(h):
         return lambda gap: (h[0] + h[4] + 0.15 + gap, h[1])
 
-    slot = next((h[5], off_end(h)) for i, h in enumerate(holes) if h[6] and alone(i, *off_end(h)(0.24)))
-    via = next((h[5], east(h)) for i, h in enumerate(holes) if not h[6] and h[5].startswith("via ") and alone(i, *east(h)(0.2)))
+    # the hole is chosen by a rule, never by its place in the board file (review AA, AA6: the order of items differs from
+    # build to build of the same copper): of the GND holes with a free place, the one lowest by (x, y). GND, because the
+    # test via is put on GND and pcbnew writes a via that touches a land with that land's net
+    by_place = sorted(enumerate(holes), key=lambda ih: ih[1][:4])
+    slot = next((h[5], off_end(h)) for i, h in by_place if h[6] and " GND (" in h[5] and alone(i, *off_end(h)(0.24)))
+    via = next((h[5], east(h)) for i, h in by_place if not h[6] and h[5].startswith("via GND (") and alone(i, *east(h)(0.2)))
     return slot, via
 
 
@@ -1143,6 +1154,22 @@ def main():
     rc, out, err = run([py, gap_gate, two])
     case("hole gaps: two round holes 0.20 mm apart fail",
          rc == 1 and on_one_line(out, "FAIL hole gap: via ", via, "via GND (%.3f, %.3f) drill 0.300" % at_east(0.2), ": 0.200 mm, under the bound") and ", 1 pairs under it" in out, out + err)
+    case("hole gaps: the test's two holes are chosen by net and place, the same ones with the board's holes read backwards and from a third of the way in (review AA, AA6)",
+         all((s_, v_) == (slot, via) for (s_, _), (v_, _) in (free_hole_spots(routed_b, order) for order in (lambda h: h[::-1], lambda h: h[len(h) // 3:] + h[:len(h) // 3])))
+         and via.startswith("via GND (") and " GND (" in slot, slot + "; " + via)
+
+    # the router's rule for a via beside a slot (slot_rule.py; review AA, AA1 / AA2): held against the hole gate's own measure on
+    # the routed board's slots, as they lie and turned; each clause of the rule taken out fails slot_rule_test.py
+    rc, out, err = run([py, os.path.join(sound, "slot_rule_test.py"), routed_b])
+    case("slot rule: the router's rule passes its cases on the routed board's slots (slot_rule_test.py)", rc == 0 and ", 0 failed" in out and "FAIL" not in out, out + err)
+    for name, old, new, want in (
+            ("a slot entered as its two ends only", "for k in range(n + 1)]", "for k in (0, n)]", "FAIL  any slot: another net's via is refused at every site"),
+            ("the own-net exception on a pad that is not wide", "all(hc == c and wide for", "all(hc == c for", "FAIL  own net: stands on a wide pad"),
+            ("the exception given to any net", "all(hc == c and wide for", "all(wide for", "FAIL  land: another net there is given nothing and refused"),
+            ("wide without the plated clause", "pad.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and ", "", "FAIL  wide: the tab unplated"),
+            ("wide without the every-copper-layer clause (AA1)", " and all(pad.FlashLayer(L) for L in layers)", "", "FAIL  wide: the tab on the outer copper layers only")):
+        rc, out, err = run([py, os.path.join(tools(work, "slot_%d" % len(RESULTS), [("slot_rule.py", old, new)]), "slot_rule_test.py"), routed_b])
+        case("slot rule: %s fails" % name, rc == 1 and want in out, out + err)
 
     # the pair gate (buses.PAIRS): the routed board passes with its named stub waiver; a stub on free copper fails, and so
     # do the J16 branch once its waiver is gone and a bound under the branch's length

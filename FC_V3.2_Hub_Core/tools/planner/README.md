@@ -895,6 +895,19 @@ slot; the drop of J12.A1 / B12 has its via at (180.850, 108.540), 0.364 mm. No o
 Not closed: the planner's virtual check (`vcheck.sh`) does not hold this rule (a planned via beside a slot is found by `preflight.sh` and the
 build); the round hole at a slot's centre is still in the router's table, since today's copper is laid against it.
 
+## Run s10g: review AA's conditions (2026-12-11, tools only)
+
+Copper unchanged (b68de6ea3be8d864, 29 unconnected, 902 vias).
+
+| Finding | Change |
+|---|---|
+| AA6: the `gates_test.py` case "two round holes 0.20 mm apart fail" took the first via in the board file with a free place and expected GND; the order of items differs from build to build | `free_hole_spots` picks among GND holes, the lowest by (x, y); a case reads the holes backwards and from a third of the way in and holds the same two |
+| AA1: `wide` read the pad's outline with no layer | `wide` also needs the pad flashed on every enabled copper layer (`FlashLayer`). All 8 cell tab pads are flashed on 6 of 6, so nothing moved |
+| AA2: no test held the router's slot rule | the rule of run s10f (`add_slot`, `slot_land`) now lives in `slot_rule.py` (`Slots.add`, `near`, `land`, `via_ok`, `walls`), which `maze_route.py` and `maze_net.py` call. `slot_rule_test.py` holds it against the hole gate's own measure at every site round each of the 12 slots, as they lie and turned 37, 53 and 90 degrees. `gates_test.py` runs it and five faults of the rule, each of which fails it |
+
+Not closed (AA3): the round hole at a slot's centre stays in the router's table. A build without it (b3 of this run) gave hash
+03885d3af9382394 and 191 DRC errors, so taking it out is a copper change for a pack-stage run.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

@@ -849,10 +849,10 @@ def n_search_rs(c, st, gc, gz, rects, ok, box, max_nodes, ex_rects, mv, plane=No
         o.li, o.d, o.x0, o.x1, o.y0, o.y1 = ld["li"], ld["d"], ld["x0"], ld["x1"], ld["y0"], ld["y1"]
     q.tees, q.n_tees, q.lands, q.n_lands = ctypes.addressof(tt), len(tees), ctypes.addressof(ll), len(lands)
     # a slot's round holes hold a via off by the hole spacing alone (net 0: VIA_SEP is not theirs); a wide slot of the net itself is
-    # left out, as in via_ok (maze_route.slot_land: the net changes layers on that land with no via)
+    # left out, as in via_ok (slot_rule.Slots.land: the net changes layers on that land with no via)
     q.holes, q.n_holes = doubles(itertools.chain(
         ((hx, hy, hr, hc, hc == c and (c, round(hx, 3), round(hy, 3)) in HELD, gx, gy) for (gx, gy), lst in holes.items() for hx, hy, hr, hc in lst),
-        ((hx, hy, hr, 0, False, gx, gy) for (gx, gy), lst in slot_holes.items() for hx, hy, hr, hc, _, wide in lst if not (hc == c and wide))), 7)
+        ((hx, hy, hr, 0, False, gx, gy) for hx, hy, hr, gx, gy in MILLED.walls(c))), 7)
     q.bars, q.n_bars = doubles(((o[0], o[1], VIA_D / 2 + o[2] + 2 * SLOT_CLR + SLOT_WEB, o[3], 0, gx, gy)
                                 for (gx, gy), lst in BARG.items() for o in lst), 7)
     held = []
