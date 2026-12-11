@@ -867,6 +867,31 @@ The F.Cu piece from the via at (171.25, 166.45) goes 0.85 mm north before it tur
 RX0's B.Cu line into its own through-hole pin J18.6 lies 0.58 mm in the cut of J18.5's and J18.6's antipads on L4 and L5: the slot gate's two
 own-net crossings (a warning; 0 before). Leg boxes measured again on this copper: 427, the same boxes (`viabar.txt`).
 
+## Run s10f: holes beside slots (2026-12-11)
+
+**The finding.** Three vias stood under the project's `min_hole_to_hole` (0.25 mm) from a plated slot of their own net, measured on 1a843a2: the
+BM via at (158.025, 111.925), its drill 0.025 mm inside BT13.2's 8.6 x 0.6 mm slot; the GND vias at (173.150, 107.940) and (180.850, 108.240),
+0.024 and 0.145 mm from J12.S1's 0.6 x 1.7 mm slots. KiCad 10.0.6's hole-to-hole test reads round drilled holes only, so DRC was silent.
+
+**The gate.** `hole_gap_check.py` (in `route.sh` and `preflight.sh`) reads every via and every drilled pad, a slot as the line and width KiCad
+gives it, and fails each pair of holes whose edges lie under `min_hole_to_hole` of the `.kicad_pro` beside the board: any net, the same net too.
+On 81abc7c's board it fails those three pairs and nothing else (1018 holes, 12 slots).
+
+**The cause and the fix.** The router (`maze_route.py`) entered a slot as one round hole at the pad's centre, of the drill's x size, in one 2 mm
+square of a table that `via_ok` reads one square round a via: BT13.2's slot was not seen 2.5 mm east of its centre, and J12.S1's was read 0.6 mm
+round. A slot is now entered as round holes 0.1 mm apart along its line (`add_slot`), and holds every net's via off by the hole spacing. One
+exception (`slot_land`): where a plated pad's land covers every such place (the cell tabs: a 10.6 x 2.6 mm land round the slot), the pad's own
+net may change layers there and no via is drilled, the slot's wall being the barrel. Without it the pack stage laid BM anew, 0.1 mm off, and the
+drawn copper of seven nets collided with it (build b1: 17 FAIL lines, 186 DRC errors).
+
+What changed on the board (build b3, 902 vias, 29 unconnected): BM's three-via row across BT13.2 keeps its vias at (158.025, 110.625) and
+(158.025, 113.225), 0.425 and 1.275 mm from the slot, and the middle one is not drilled (its place lies on the tab's land, the 1.5 mm tracks on
+F.Cu and B.Cu both cross the tab). The GND drop of J12.A12 / B1 goes west over the shield pad to a via at (171.150, 109.240), 1.60 mm from the
+slot; the drop of J12.A1 / B12 has its via at (180.850, 108.540), 0.364 mm. No other net differs.
+
+Not closed: the planner's virtual check (`vcheck.sh`) does not hold this rule (a planned via beside a slot is found by `preflight.sh` and the
+build); the round hole at a slot's centre is still in the router's table, since today's copper is laid against it.
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

@@ -582,6 +582,51 @@ def add_hole(x, y, r, c=0):
     holes.setdefault((int(x // 2), int(y // 2)), []).append((x, y, r, c))
 
 
+SLOT_STEP = 0.1      # mm between the round holes a slot is entered as
+slot_holes = {}      # 2 mm square -> [(x, y, r, net code, pad, wide)]
+
+
+def add_slot(p, c):
+    """An oval drill (a milled slot) as via_ok can read it: round holes SLOT_STEP apart along the slot's own line (KiCad's
+    reading of it, GetEffectiveHoleShape), each of the radius that makes the row cover the slot (0.004 mm more than the
+    slot's at 0.6 mm wide). The one round hole at the pad's centre that add_hole enters for a slot stands for neither
+    end of it, and via_ok looks one 2 mm square round a via: a BM via was drilled into BT13.2's 8.6 mm slot and two GND
+    drops stood 0.024 and 0.145 mm from J12.S1's (found 2026-12-10; hole_gap_check.py is the gate). That centre hole
+    stays as well: today's copper is laid against it. These are kept apart from holes: they hold a via off by the hole
+    spacing alone (VIA_SEP is the barrels' rule, BAR), and their own net's by slot_land's rule.
+    wide: the pad is plated and its land covers every place a via would stand under the hole spacing from the slot
+    (a cell tab's 10.6 x 2.6 mm land round its 8.6 x 0.6 mm slot; not J12's shield pads, 0.2 mm of land round the slot)."""
+    hole = p.GetEffectiveHoleShape()
+    g = hole.GetSeg()
+    a, e = (mm(g.A.x), mm(g.A.y)), (mm(g.B.x), mm(g.B.y))
+    n = max(1, math.ceil(math.dist(a, e) / SLOT_STEP))
+    r = math.hypot(mm(hole.GetWidth()) / 2, math.dist(a, e) / n / 2)
+    pts = [(a[0] + (e[0] - a[0]) * k / n, a[1] + (e[1] - a[1]) * k / n) for k in range(n + 1)]
+    reach = r + VIA_DR / 2 + HOLE_CLR
+    wide = p.GetAttribute() == pcbnew.PAD_ATTRIB_PTH and all(
+        p.HitTest(pcbnew.VECTOR2I(MM(x + reach * math.cos(t * math.pi / 8)), MM(y + reach * math.sin(t * math.pi / 8)))) for x, y in pts for t in range(16))
+    for x, y in pts:
+        slot_holes.setdefault((int(x // 2), int(y // 2)), []).append((x, y, r, c, p, wide))
+
+
+def slot_near_hole(x, y):
+    """The slots a via at (x, y) would stand under the hole spacing from: [(net code, pad, wide)]."""
+    gx, gy = int(x // 2), int(y // 2)
+    return [(hc, p, wide) for ax in (gx - 1, gx, gx + 1) for ay in (gy - 1, gy, gy + 1) for hx, hy, hr, hc, p, wide in slot_holes.get((ax, ay), ())
+            if math.hypot(hx - x, hy - y) < hr + VIA_DR / 2 + HOLE_CLR]
+
+
+def slot_land(x, y, c):
+    """Net c changes layers at (x, y) through a slot of its own, with no via: the spot is under the hole spacing from
+    wide slots of net c alone, so it lies on their land (a through pad, copper on every layer: the tracks that end
+    here are joined by the slot's plated wall). A via there would be drilled beside or into the slot. The pad when
+    so, else None. Any other spot under the hole spacing from a slot takes no via of any net (via_ok)."""
+    near = slot_near_hole(x, y)
+    if near and all(hc == c and wide for hc, p, wide in near):
+        return near[0][1]
+    return None
+
+
 # --- outside the outline and within 0.5 mm of Edge.Cuts: blocked ---
 outl = pcbnew.SHAPE_POLY_SET()
 b.GetBoardPolygonOutlines(outl, True)
@@ -621,6 +666,8 @@ for f in FPS:
         allpads.append((f.GetReference(), p, c, cx, cy, hw, hh))
         if p.GetDrillSize().x > 0:
             add_hole(mm(p.GetPosition().x), mm(p.GetPosition().y), mm(p.GetDrillSize().x) / 2, c)
+            if p.GetDrillSize().x != p.GetDrillSize().y:
+                add_slot(p, c)
             BAR.append((mm(p.GetPosition().x), mm(p.GetPosition().y), min(hw, hh), c))
             BARG.setdefault((int(BAR[-1][0] // 2), int(BAR[-1][1] // 2)), []).append(BAR[-1])
         # a pad with a clearance of its own (the fiducials: 0.6 mm, the bare ring the camera needs inside the 2 mm mask
@@ -893,7 +940,7 @@ def via_ok(x, y, c):
                     return False
                 if hc != c and hc > 0 and c != GNDC and hc != GNDC and dd < VIA_SEP:
                     return False
-    return True
+    return not slot_near_hole(x, y) or slot_land(x, y, c) is not None
 
 
 def search(c, ox, oy, starts, goal, h, w, box, layers=(0, 1, 2), max_nodes=1500000, want_via=False, d0=8):
@@ -960,6 +1007,11 @@ new_items = []
 
 
 def add_via(c, x, y):
+    pad = slot_land(x, y, c)
+    if pad is not None:      # the spot stays a via to the net's own tree (a three-via group counts it, a branch may leave from it): the slot is the barrel
+        print(f"no via drilled at ({x:.3f}, {y:.3f}) for {name_of[c]}: on the land of {pad.GetParentFootprint().GetReference()}.{pad.GetNumber()}, whose plated slot joins the layers")
+        items[c].append(("via", x, y))
+        return
     v = pcbnew.PCB_VIA(b)
     v.SetPosition(pcbnew.VECTOR2I(MM(x), MM(y)))
     v.SetWidth(MM(VIA_D))

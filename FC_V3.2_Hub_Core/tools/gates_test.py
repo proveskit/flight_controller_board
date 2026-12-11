@@ -16,6 +16,11 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
   late moves    a part that is not where tiles.LATE_MOVE says, or not turned as it says; a target that overlaps a courtyard; R169 on a keep
                 box of another unit of its own tile (review C2-4); a copper_late_off list the board does not follow (C2-5)
   crystals      a via inside a crystal's keep-out without a waiver; a second via of a waived net; an L3 track of any net under a crystal
+  hole gaps     every drilled hole against every other, slots too (run s10f: KiCad's hole-to-hole test reads round holes only): the routed
+                board passes; the three vias found on 1a843a2 put back (a BM via in BT13.2's slot, two GND vias at J12.S1's) fail by the
+                measured -0.025, 0.024 and 0.145 mm (and the drop that moved 0.3 mm fails against its old place, two round holes); a via on the diagonal off a slot's round end fails at 0.24 mm and passes at 0.26;
+                the 0.26 mm board fails once its project file says 0.30 (the bound is the project's, not a constant); no project file
+                fails; two round holes 0.20 mm apart fail; with slots left out, as KiCad reads them, the three vias pass
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
   i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper; a via land 0.05 mm inside the inhibit lane
                 with its centre outside; a second break of a net listed open; USB as a fast line
@@ -210,6 +215,48 @@ def crystal_copper(board, out, kind):
         b.Add(t)
     b.Save(out)
     return out
+
+
+def with_vias(board, out, vias):
+    """The board with one more 0.6 / 0.3 mm via per (net's last name, x mm, y mm). Nothing is filled: only the hole gate reads these boards."""
+    import pcbnew
+    b = pcbnew.LoadBoard(board)
+    nets = {p.GetNetname().split("/")[-1]: p.GetNet() for f in b.GetFootprints() for p in f.Pads()}
+    for net, x, y in vias:
+        v = pcbnew.PCB_VIA(b)
+        v.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y)))
+        v.SetWidth(pcbnew.FromMM(0.6))
+        v.SetDrill(pcbnew.FromMM(0.3))
+        v.SetNet(nets[net])
+        b.Add(v)
+    b.Save(out)
+    return out
+
+
+def free_hole_spots(board):
+    """Two places for a 0.3 mm test hole that the board's other holes leave alone (0.5 mm at least to every other edge at the first gap asked):
+    (slot, at), at(gap) the centre gap mm off a slot's round end on the 45 degree diagonal away from the slot, where the gap is read
+    against the end's radius and not against the slot's side; (via, at), at(gap) the centre gap mm east of a via's hole."""
+    import math
+    import pcbnew
+    sys.path.insert(0, HERE)
+    import hole_gap_check as H
+    holes = H.holes_of(pcbnew.LoadBoard(board))
+
+    def alone(i, x, y):
+        return all(H.seg_dist((x, y, x, y), h) - h[4] - 0.15 >= 0.5 for j, h in enumerate(holes) if j != i)
+
+    def off_end(h):
+        ux, uy = (h[2] - h[0]) / math.dist(h[:2], h[2:4]), (h[3] - h[1]) / math.dist(h[:2], h[2:4])
+        dx, dy = (ux - uy) / math.sqrt(2), (uy + ux) / math.sqrt(2)
+        return lambda gap: (h[2] + dx * (h[4] + 0.15 + gap), h[3] + dy * (h[4] + 0.15 + gap))
+
+    def east(h):
+        return lambda gap: (h[0] + h[4] + 0.15 + gap, h[1])
+
+    slot = next((h[5], off_end(h)) for i, h in enumerate(holes) if h[6] and alone(i, *off_end(h)(0.24)))
+    via = next((h[5], east(h)) for i, h in enumerate(holes) if not h[6] and h[5].startswith("via ") and alone(i, *east(h)(0.2)))
+    return slot, via
 
 
 def walled_pad(board, out):
@@ -1055,6 +1102,46 @@ def main():
     case("crystal keep-out: an L3 track of a net with no late copper under Y3 fails",
          rc == 1 and "FAIL crystal keep-out SPI0_SCK at Y3:" in out and "on L3 under its courtyard" in out, out + err)
 
+    # hole gaps: every hole against every other, a slot as the line and width KiCad gives it; the bound is the project file's
+    routed_b = os.path.join(work, "routed.kicad_pcb")
+    gap_gate = os.path.join(sound, "hole_gap_check.py")
+    rc, out, err = run([py, gap_gate, routed_b])
+    case("hole gaps: the routed board passes", rc == 0 and "bound 0.250 mm from the project file, 0 pairs under it" in out and "FAIL" not in out, out + err)
+    found = with_vias(routed_b, copy_board(routed_b, os.path.join(work, "holes_found.kicad_pcb")),
+                      [("BM", 158.025, 111.925), ("GND", 173.150, 107.940), ("GND", 180.850, 108.240)])
+    rc, out, err = run([py, gap_gate, found])
+    case("hole gaps: the three vias found on 1a843a2, put back, fail by their measured gaps (a drill inside BT13.2's slot, two beside J12.S1's)",
+         rc == 1 and on_one_line(out, "FAIL hole gap: via /Battery Pack and Inhibits/BM (158.025, 111.925)", "pad BT13.2", "slot 8.600 x 0.600: -0.025 mm, the drills overlap")
+         and on_one_line(out, "FAIL hole gap: via GND (173.150, 107.940)", "pad J12.S1 GND (172.680, 107.325) slot 0.600 x 1.700: 0.024 mm, under the bound (min_hole_to_hole 0.250)")
+         and on_one_line(out, "FAIL hole gap: via GND (180.850, 108.240)", "pad J12.S1 GND (181.320, 107.325) slot 0.600 x 1.700: 0.145 mm")
+         and on_one_line(out, "FAIL hole gap: via GND (180.850, 108.", "via GND (180.850, 108.540) drill 0.300", "via GND (180.850, 108.240) drill 0.300", ": 0.000 mm, under the bound") and ", 4 pairs under it" in out, out + err)
+    d = tools(work, "holes_round_only", [("hole_gap_check.py", "            if d.x <= 0 or d.y <= 0:\n", "            if d.x <= 0 or d.x != d.y:\n")])
+    rc, out, err = run([py, os.path.join(d, "hole_gap_check.py"), found])
+    case("hole gaps: with slots left out, as KiCad's own test reads the board, the same three vias pass (the one pair left is two round holes: the drop that moved, 0.3 mm from its old place)",
+         rc == 1 and "(0 slots)" in out and ", 1 pairs under it" in out and not any("slot" in t for t in out.splitlines() if t.startswith("FAIL")), out + err)
+    (slot, at_end), (via, at_east) = free_hole_spots(routed_b)
+    near, far = (with_vias(routed_b, copy_board(routed_b, os.path.join(work, "holes_end_%s.kicad_pcb" % n)), [("GND",) + at_end(g)]) for n, g in (("024", 0.24), ("026", 0.26)))
+    rc, out, err = run([py, gap_gate, near])
+    case("hole gaps: a via 0.24 mm off a slot's round end, on the diagonal, fails against that slot alone",
+         rc == 1 and on_one_line(out, "FAIL hole gap: via GND (%.3f, %.3f)" % at_end(0.24), slot, ": 0.240 mm, under the bound") and ", 1 pairs under it" in out, out + err)
+    rc, out, err = run([py, gap_gate, far])
+    case("hole gaps: the same via at 0.26 mm passes", rc == 0 and ", 0 pairs under it" in out, out + err)
+    with open(far[:-len("kicad_pcb")] + "kicad_pro") as fh:
+        pro = json.load(fh)
+    pro["board"]["design_settings"]["rules"]["min_hole_to_hole"] = 0.3
+    with open(far[:-len("kicad_pcb")] + "kicad_pro", "w") as fh:
+        json.dump(pro, fh)
+    rc, out, err = run([py, gap_gate, far])
+    case("hole gaps: the 0.26 mm board fails once its project file says min_hole_to_hole 0.30",
+         rc == 1 and on_one_line(out, "FAIL hole gap: via GND (%.3f, %.3f)" % at_end(0.26), slot, ": 0.260 mm, under the bound (min_hole_to_hole 0.300)"), out + err)
+    os.remove(far[:-len("kicad_pcb")] + "kicad_pro")
+    rc, out, err = run([py, gap_gate, far])
+    case("hole gaps: a board with no project file beside it fails, the bound unread", rc == 1 and "FAIL hole gap: no project file" in out and "hole gap check:" not in out, out + err)
+    two = with_vias(routed_b, copy_board(routed_b, os.path.join(work, "holes_round.kicad_pcb")), [("GND",) + at_east(0.2)])
+    rc, out, err = run([py, gap_gate, two])
+    case("hole gaps: two round holes 0.20 mm apart fail",
+         rc == 1 and on_one_line(out, "FAIL hole gap: via ", via, "via GND (%.3f, %.3f) drill 0.300" % at_east(0.2), ": 0.200 mm, under the bound") and ", 1 pairs under it" in out, out + err)
+
     # the pair gate (buses.PAIRS): the routed board passes with its named stub waiver; a stub on free copper fails, and so
     # do the J16 branch once its waiver is gone and a bound under the branch's length
     br, waiver = "bus_report.py", 'stubs={"J16 USB": dict(pads=("J16.4", "J16.3"), bound=25.5, match=1.0, why=_J16_USB)}'
@@ -1762,12 +1849,13 @@ def main():
     # with a ground barrel, 1.90 mm2. Run s10b unit 3 (plan n2, the 0.15 mm class): ~{CHG_INT}'s via (156.05, 143.15) with SDA0's and a +3V3 barrel, a slot
     # on L2 / L4 of 2.73 mm2 that was a row, and with SDA0's on L5, 1.80 mm2; TX0's via (168.65, 172.80) joins ~{MUX_RESET}'s slot on all three planes
     # (L2 / L4 3.56 mm2 and 3.09 mm, was a row and a slot; L5 3.59 mm2 and 3.41 mm, 2.77 before). L2 / L4 48 slots, 82 rows; L5 93 slots
+    # run s10f: L2 / L4 49 slots (50): BM's row across BT13.2 holds two vias 2.6 mm apart, the middle one not drilled
     # run s10c (placement: TP44-46 by the MCU, the UART LEDs under J18, R136 out of the FET strip, C93's ground via off; plan p1, group S10D): L2 / L4 50 slots,
     # 83 rows; L5 94 slots, 77 rows (scratch/s10c/logs/slotlist_*; all under the bounds, no line of another net across them)
     # run s10e (plan r1, group S10E: RX0 U18.69 to J18.6): RX0's via (174.85, 163.70) joins four ground vias' cut on L5, 4.60 mm2 and 3.76 mm, the one slot named
     # for a plan (the owner's exception of 2026-12-10); L5 94 slots, 76 rows, 6 + 3 named; L2 / L4 as before
-    case("plane bounds: the routed board holds its twelve named items and none over a bound without a name (L2 and L4: 50 slots, 83 rows, 1 + 2 named; L5: 94 slots, 76 rows, 6 + 3 named)",
-         len(nb) == 3 and all("50 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "94 slots of merged antipads" in nb[2] and "; 6 named); 76 rows" in nb[2]
+    case("plane bounds: the routed board holds its twelve named items and none over a bound without a name (L2 and L4: 49 slots, 83 rows, 1 + 2 named; L5: 94 slots, 76 rows, 6 + 3 named)",
+         len(nb) == 3 and all("49 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "94 slots of merged antipads" in nb[2] and "; 6 named); 76 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])

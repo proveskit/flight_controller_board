@@ -169,6 +169,8 @@ gate "access (access_check.py)" $L/hubcore_access_routed.log "^access check" $PY
 # no copper of another net inside the crystals' and their load capacitors' keep-out, whoever laid it (buses.CRYSTAL_WAIVER)
 GATE_W=200
 gate "crystal keep-out (crystal_keepout_check.py)" $L/hubcore_crystal.log "^crystal keep-out" $PY $T/crystal_keepout_check.py $B || rc=1
+# every drilled hole against every other, slots too: KiCad's hole-to-hole test reads round holes only (hole_gap_check.py)
+gate "hole gaps (hole_gap_check.py)" $L/hubcore_holegap.log "^hole gap check" $PY $T/hole_gap_check.py $B || rc=1
 GATE_W=
 # no pad of a net that still has an open connection is walled in by the copper laid so far (the escape flood of the
 # stage 5 review as a gate: escape_gate.sh; the first I2C lay closed five pads in and nothing saw it)

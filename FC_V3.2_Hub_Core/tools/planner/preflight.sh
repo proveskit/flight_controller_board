@@ -25,6 +25,7 @@ g bus $KP $T/bus_report.py $B --check
 g fanout $KP $T/fanout_report.py $B --check
 g access $KP $T/access_check.py $B
 g crystal $KP $T/crystal_keepout_check.py $B
+g holegap $KP $T/hole_gap_check.py $B
 g escape sh $T/escape_gate.sh $B $L "?"
 mkdir -p $L/drc; for e in kicad_pcb kicad_pro kicad_dru; do cp $D/FC_V3.2_Hub_Core.$e $L/drc/board.$e; done
 /Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all --all-track-errors --format json -o $L/drc/drc_first.json $L/drc/board.kicad_pcb > $L/drc/drc_first.log 2>&1
