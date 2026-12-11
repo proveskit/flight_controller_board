@@ -858,14 +858,17 @@ is that slot (`vcheck.sh` of 1a843a2's tools: "L5 slot (172.85..176.05, 162.20..
 On the built board (b2, copper 9820ebf96a59645d): RX0 is whole, 99.7 mm on the net with its LED tap (F.Cu 14.2, L3 32.7, B.Cu 52.8), 5 vias on the
 net, 4 at most between two parts; 29 unconnected (30), 903 vias (899). The slot reads 4.60 mm2 and 3.76 mm on KiCad's fill (4.61 by the planner's
 planes); L5 holds 94 slots and 76 rows (77), six slots and three rows named; L2 and L4 as before. The plan's least gap is 0.1553 mm, RX0's B.Cu line
-to J18.5's pad (TX0) at (163.05, 190.00). Preflight gave the build's hash before the build.
+to TX0's via at (162.95, 189.15) (review Z, Z2: not to J18.5's pad, which is 1.57 mm away; the same 0.1553 mm stands at five more vias, of
+F0_SCL, GND, F0_PWR, PACK- and F5_SCL). The least gap to a pad is 0.163 mm, to Heater Output's D24.1 on F.Cu. Preflight gave the build's hash before the build.
 
 What the route costs (measured on b2): on L3 RX0 runs 7.1 mm beside F0_PWR at 0.170 mm, 6.4 mm beside F5_SCL at 0.175 mm and 5.0 mm beside
 Heater Output at 0.175 mm (the bus gate passes: no beside-rule names a UART line); B.Cu's ground fill loses 34.6 mm2 (4318.8 to 4284.2) and
 stands in 68 pieces (66), none an island; L5's +3V3 pour loses 2.2 mm2 and VBUSP 1.0 mm2, both in one piece; L2 and L4 lose 3.8 mm2 each.
 The F.Cu piece from the via at (171.25, 166.45) goes 0.85 mm north before it turns east (the planner's line, not straightened by hand).
-RX0's B.Cu line into its own through-hole pin J18.6 lies 0.58 mm in the cut of J18.5's and J18.6's antipads on L4 and L5: the slot gate's two
-own-net crossings (a warning; 0 before). Leg boxes measured again on this copper: 427, the same boxes (`viabar.txt`).
+RX0 passes 0.163 mm from Heater Output's pad D24.1 on F.Cu (debt, review Z, Z2).
+RX0's B.Cu line into its own through-hole pin J18.6 lies 0.58 mm in the cut of J18.5's and J18.6's antipads on L4 and L5. Run s10e's slot gate
+counted that as two own-net crossings; the line ends on J18.6's pad, 0.699 mm from its centre, and since run s10f the gate reads a through-hole
+pad's copper as its land, not the drill's radius: 0 own-net crossings (review Z, Z1). Leg boxes measured again on this copper: 427, the same boxes (`viabar.txt`).
 
 ## Run s10f: holes beside slots (2026-12-11)
 

@@ -86,6 +86,8 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 lines; the via of ~{EFUSE_FLT} moved from (177.50, 131.20) to (177.50, 131.35) fails the VBUSP leg from Q38 to five loads under
                 2.8 mm and nothing else; a FACE5_ENABLE line on L5 across the neck fails the leg and the whole-pour count; a FACE1_ENABLE stub
                 on L3 into a VBUSP via row's slot fails the slot gate on L2 and L4; with the leg gate's loader giving back no hole the via passes
+                a line that ends on a through-hole pad of its own net, anywhere on the pad, is no crossing of that pad's cut (review Z, Z1: RX0 into
+                J18.6, 0.699 mm from the pad's centre); with the pad's land read as its drill's radius it is two
   plane bounds  the size bounds of the slot gate (review O, O1): five SDA1 vias 0.9 mm apart and six VSOLAR vias 1.35 mm apart, crossed by no
                 line, fail as a slot and as a row on L2, L4 and L5, on the planner's virtual planes and on KiCad's fill by the same lines; with
                 the bounds left out of the report both pass; the routed board without its named entries; an entry that gives more than the
@@ -1770,11 +1772,15 @@ def main():
             res.append((rc, [t for t in out.splitlines() if t.startswith(("L5", "FAIL", "WARN", "plane slot", "graze"))]))
         return res
     leg0, slot0, whole0 = plane_gates(sound, rb)
-    # 2 own-net crossings since run s10e: RX0's B.Cu line (163.05, 190.00)-(159.80, 186.75) into its own through-hole pin J18.6 lies 0.58 mm in the cut of
-    # J18.5's and J18.6's antipads on L4 and on L5 (a warning: the line's own pin made the cut; 0 before, when no B.Cu line reached a pin of J18's west end)
+    # RX0's B.Cu line (163.05, 190.00)-(159.80, 186.75) ends on its own through-hole pin J18.6, on the oval pad 0.699 mm from its centre, and lies
+    # 0.58 mm in the cut of J18.5's and J18.6's antipads on L4 and on L5: a line that ends on a barrel, no crossing (review Z, Z1)
     case("plane gates: the routed board passes the leg gate (VBUSP from Q38 at 2.8 mm), the slot gate and the whole-pour count",
          (leg0[0], slot0[0], whole0[0]) == (0, 0, 0) and "L5 leg VBUSP: minimum cut Q38 to 6 loads 2.8 mm (limit 2.8)" in leg0[1]
-         and "plane slot check: 0 failures, 2 own-net crossings" in slot0[1] and any(t.startswith("L5 VBUSP: 1 pieces") for t in whole0[1]), str((leg0[1][-2:], slot0[1][-1:], whole0[1][-1:])))
+         and "plane slot check: 0 failures, 0 own-net crossings" in slot0[1] and any(t.startswith("L5 VBUSP: 1 pieces") for t in whole0[1]), str((leg0[1][-2:], slot0[1][-1:], whole0[1][-1:])))
+    d = tools(work, "slot_drill_land", [("plane_slot_check.py", " or (len(q) > 5 and (q[5](*a) or q[5](*e)))", "")])
+    rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb, "--list"])
+    case("plane gates: with a through-hole pad's land read as its drill's radius, RX0's line that ends on J18.6's oval pad off its centre counts as a crossing on L4 and on L5",
+         rc == 0 and "plane slot check: 0 failures, 2 own-net crossings" in out and sum(1 for t in out.splitlines() if t.startswith("WARN") and "RX0" in t and "B.Cu" in t) == 2, out[-600:] + err)
     fb = os.path.join(work, "plane_none.kicad_pcb")
     n = plane_fault(rb, fb, "none")
     case("plane gates: filled again by KiCad with nothing changed, the three gates print the board's own lines", n == 0 and plane_gates(sound, fb) == [leg0, slot0, whole0])
@@ -1803,7 +1809,7 @@ def main():
     sf = [t for t in slot[1] if t.startswith("FAIL")]
     case("plane gates: a FACE1_ENABLE stub on L3 into the slot of a VBUSP via row fails the slot gate on L2 and L4, and the other two gates pass",
          n == 1 and slot[0] == 1 and len(sf) == 2 and all("[VBUSP]: L3 FACE1_ENABLE 0.20 mm track (148.10,148.10)-(148.10,147.50)" in t for t in sf) and sf[0].startswith("FAIL L2 slot")
-         and sf[1].startswith("FAIL L4 slot") and "plane slot check: 2 failures, 2 own-net crossings" in slot[1] and (leg[0], whole[0]) == (0, 0), str(sf[:1] + slot[1][-1:]))
+         and sf[1].startswith("FAIL L4 slot") and "plane slot check: 2 failures, 0 own-net crossings" in slot[1] and (leg[0], whole[0]) == (0, 0), str(sf[:1] + slot[1][-1:]))
     # the size bounds of the slot gate (plane_slot_check.bounds(); review O, O1): one function reads the planner's virtual planes and KiCad's fill
     # an area is read to 0.01 mm2 and the virtual planes come within 0.01 mm2 of KiCad's (planner/README.md, "The virtual planes"): the lines are compared without it
     bfail = lambda lines: sorted(re.sub(r"[0-9.]+ mm2", "A mm2", t) for t in lines if t.startswith("FAIL") and ("vias whose antipads merge" in t or "a row of" in t or "plane slot bounds" in t))

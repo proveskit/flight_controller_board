@@ -108,6 +108,12 @@ class Planes:
             out.append((name, net, l, rs))
         return out
 
+    @staticmethod
+    def on_pad(p):
+        """on_pad(x, y) of a through-hole pad for plane_slot_check.judge(): the point lies on the pad's copper (the dump's outline; a pad with none has no such point, and its land is the drill's radius as before)."""
+        g = unary_union([Polygon(o, [h for h in hs if len(h) >= 3]).buffer(0) for o, hs in next(iter(p.get("poly", {}).values()), ()) if len(o) >= 3])
+        return lambda x, y: bool(shapely.intersects_xy(g, x, y))
+
     def slots(self, fills, layer, barrels):
         """(slots, cuts) of one plane as plane_slot_check.slots() makes them on a board: the holes of the layer's copper of 200 mm2 or less that
         hold two or more barrels, and for the size bounds the cuts (plane_slot_check.cuts(): what the merged antipads of vias take out of the plane)."""
@@ -168,7 +174,7 @@ class Planes:
             res["whole"] = [t for t in M["whole"] if t.startswith("FAIL")]
         if want("slots"):
             if "slots" not in M:
-                barrels = [(v["x"], v["y"], v["net"], "via", v["d"] / 2) for v in d["vias"]] + [(p["x"], p["y"], p["net"], "pth", p["drill"] / 2) for p in self.pads if p["drill"] > 0]
+                barrels = [(v["x"], v["y"], v["net"], "via", v["d"] / 2) for v in d["vias"]] + [(p["x"], p["y"], p["net"], "pth", p["drill"] / 2, self.on_pad(p)) for p in self.pads if p["drill"] > 0]
                 M["slots"] = {plane: self.slots(fills, PLANE[plane], barrels) for plane in SLOT.ADJ}
             tracks = {}
             for t in d["tracks"]:

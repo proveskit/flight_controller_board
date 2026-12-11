@@ -10,6 +10,9 @@ B.Cu against L5):
   WARN  a track of one of the slot's own nets has OWN_MIN mm or more of centre line inside it and its centre line
         meets the land of none of the slot's barrels: it runs across the slot. (A track that ends on a barrel, or
         straps the row from barrel to barrel, has to lie in the slot; a shorter stretch is a track passing the rim.)
+        A via's land is its disc. A through-hole pad's is the pad's copper: a track that ends anywhere on the pad
+        ends on the barrel (review Z, Z1: the land was read as the drill's radius, and RX0's line into J18.6, ended
+        on that oval pad 0.699 mm from its centre, counted as two crossings).
   graze the body of a foreign track overlaps the slot but its centre line does not (listed with --list, not failed)
 Printed per plane: slots, their area, and the same for the slots made by vias alone (no through-hole pad) that hold
 a net of the net stages (the three-via rows: the number the reviews track). Exits 1 on any FAIL.
@@ -37,7 +40,8 @@ two vias 1.25 mm apart failed in open copper and passed at the plane's edge. jud
 that stood over such a cut when the rule was made is named in NAMED_CROSS with its measure, as in NAMED.
 
 judge(), bounds() and report() read slots, cuts, barrels and tracks in mm and no KiCad object: the planner runs them
-on its virtual board (planner/planes.py). A slot is (inside, box, area, barrels): inside(x, y) says whether a point
+on its virtual board (planner/planes.py). A barrel is (x, y, net, "via" or "pth", radius) and, for a through-hole pad,
+a sixth item on_pad(x, y): whether the point lies on the pad's copper. A slot is (inside, box, area, barrels): inside(x, y) says whether a point
 lies in the void. A cut is (ring, vias): its outline and the vias in it.
 """
 import math
@@ -261,7 +265,7 @@ def judge(plane, ss, tracks, cuts=(), named=None):
                             got[1].append(text)
                     elif cl > 0 or inside_len(void, a, e, r) > 0 or inside_len(void, a, e, -r) > 0:
                         grazes.append(text)
-                elif cl >= OWN_MIN and not any(q[2] == net and seg_dist(a, e, q[:2]) <= q[4] + 0.01 for q in inb):
+                elif cl >= OWN_MIN and not any(q[2] == net and (seg_dist(a, e, q[:2]) <= q[4] + 0.01 or (len(q) > 5 and (q[5](*a) or q[5](*e)))) for q in inb):
                     warns.append(text)
     for ent in named:
         name = f"the NAMED_CROSS entry of plane_slot_check.py for {ent[2]} on {ent[1]} over the cut at ({ent[3][0]:.2f}, {ent[3][1]:.2f}) on {plane}"
@@ -371,7 +375,8 @@ def check(b):
     name = {i: n for n, i in ids.items()}
     barrels = [(mm(t.GetPosition().x), mm(t.GetPosition().y), t.GetNetname(), "via", mm(t.GetWidth(pcbnew.F_Cu)) / 2)
                for t in b.GetTracks() if t.GetClass() == "PCB_VIA"]
-    barrels += [(mm(p.GetPosition().x), mm(p.GetPosition().y), p.GetNetname(), "pth", mm(p.GetDrillSize().x) / 2)
+    barrels += [(mm(p.GetPosition().x), mm(p.GetPosition().y), p.GetNetname(), "pth", mm(p.GetDrillSize().x) / 2,
+                 lambda x, y, p=p: p.HitTest(pcbnew.VECTOR2I(pcbnew.FromMM(x), pcbnew.FromMM(y))))
                 for f in b.GetFootprints() for p in f.Pads() if p.GetDrillSize().x > 0]
     tracks = {}
     for t in b.GetTracks():
