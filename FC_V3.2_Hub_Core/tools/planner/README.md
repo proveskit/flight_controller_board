@@ -834,6 +834,39 @@ nor does re-laying the I2C and FIRE nets (j1, jx). The board stays as built (TX0
 area bound at 5.0 mm2 (or that one L5 slot named), RX0 lays beside TX0 as laid (x2: every other check of the virtual board passes). The bounds of
 `plane_slot_check.BOUND` are proposals waiting on the owner.
 
+## Run s10e: review Y's condition, and RX0 to J18 through the one named slot (2026-12-10)
+
+**Unit 1 (review Y, Y1).** The angle gate's overlap rule (`routing_debt.py`) and its copy for the planned nets (`joints.py`) read "joined by copper
+alone" at copper touch: an end within (other width + own width) / 2 of another track of its net, on no end, pad or via, fails unless it is a T on
+that track's centre line. Before, the rule asked that the end lie inside the other track (half its width), so an end 0.20 to 0.249 mm off a
+0.25 mm run passed while KiCad joined it by a chord of about 0.1 mm. Cases: `gates_test.py` (R136.2's PACK- line stopped 0.24 mm off the y 172.9
+run fails, 0.26 mm passes) and `planner_test.py`. The board held no such end.
+
+**Unit 2 (Michael's typed ruling of 2026-12-10 21:14Z).** The L5 slot at (172.85..176.05, 162.20..165.30) is named in `plane_slot_check.NAMED`
+as the owner's exception: the first entry made for a plan's via, every other entry being copper that stood when the rule was made. The bound
+stays 4.0 mm2. With that one entry RX0 reaches the payload connector:
+
+| Plan | Scope | RX0 U18.69-J18.6 | Vias | Between U18 and J18 | vcheck |
+| --- | --- | --- | --- | --- | --- |
+| r2 (review Y's yC again) | RX0 and TX0 in the plan's scope (`F9_EXTRA=RX0,TX0`), frozen | 97.1 mm (F 11.8, L3 31.2, B 54.1) | 4 new: (167.30, 163.60) (171.25, 166.45) (174.85, 163.70) (188.90, 158.20) | 5 | PASS |
+| **r1 (built, group S10E)** | RX0 alone, TX0 standing copper (`F9_EXTRA=RX0`), frozen | 93.3 mm (F 7.8, L3 32.7, B 52.8) | 4 new: (171.20, 160.00) (171.25, 166.45) (174.85, 163.70) (188.90, 158.20) | 4 | PASS |
+
+Both: `F9_ALONE=1`, no start list, 4 vias then 6 (`SW_VIAS`, no via entry), the 0.15 mm class (RX0 is in `buses.NARROW_NETS`), slot retry on, on
+copper 2d627176b1f4668d. r1 is 3.8 mm shorter and holds one via fewer between the parts, so r1 is laid. With the stock table r1's only failure
+is that slot (`vcheck.sh` of 1a843a2's tools: "L5 slot (172.85..176.05, 162.20..165.30) [GND,RX0]: 5 vias ... 4.61 mm2, 3.76 mm long").
+
+On the built board (b2, copper 9820ebf96a59645d): RX0 is whole, 99.7 mm on the net with its LED tap (F.Cu 14.2, L3 32.7, B.Cu 52.8), 5 vias on the
+net, 4 at most between two parts; 29 unconnected (30), 903 vias (899). The slot reads 4.60 mm2 and 3.76 mm on KiCad's fill (4.61 by the planner's
+planes); L5 holds 94 slots and 76 rows (77), six slots and three rows named; L2 and L4 as before. The plan's least gap is 0.1553 mm, RX0's B.Cu line
+to J18.5's pad (TX0) at (163.05, 190.00). Preflight gave the build's hash before the build.
+
+What the route costs (measured on b2): on L3 RX0 runs 7.1 mm beside F0_PWR at 0.170 mm, 6.4 mm beside F5_SCL at 0.175 mm and 5.0 mm beside
+Heater Output at 0.175 mm (the bus gate passes: no beside-rule names a UART line); B.Cu's ground fill loses 34.6 mm2 (4318.8 to 4284.2) and
+stands in 68 pieces (66), none an island; L5's +3V3 pour loses 2.2 mm2 and VBUSP 1.0 mm2, both in one piece; L2 and L4 lose 3.8 mm2 each.
+The F.Cu piece from the via at (171.25, 166.45) goes 0.85 mm north before it turns east (the planner's line, not straightened by hand).
+RX0's B.Cu line into its own through-hole pin J18.6 lies 0.58 mm in the cut of J18.5's and J18.6's antipads on L4 and L5: the slot gate's two
+own-net crossings (a warning; 0 before). Leg boxes measured again on this copper: 427, the same boxes (`viabar.txt`).
+
 ## Not modelled
 
 - KiCad DRC, tile rules and `bus_report.py` need the filled board. The plane gates run on derived planes (above), not on a fill.

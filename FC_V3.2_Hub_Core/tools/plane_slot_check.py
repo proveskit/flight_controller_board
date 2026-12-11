@@ -76,6 +76,8 @@ BOUND = dict(
 # the board of copper hash 8945b19243553f02). Every via of every entry stands on f80a39a (the board of review N) and on 010dd67 (review O); none is
 # a planner via's work at the 0.80 mm web. The first five were named when the rule was made (run s8a), their lengths then by the box. The other six
 # came under the rule in run s8b (review P): three slots that no hole of vias alone held (P1) and three rows whose box was under the bound (P2).
+# ONE entry is not standing copper: the L5 slot at (174.85, 163.70), named on the owner's typed ruling of 2026-12-10 21:14Z for RX0's via (run s10e).
+# It is his exception for that one via, not a precedent: a plan's slot over a bound fails, and the bound stays 4.0 mm2.
 NAMED = (
     (("L2", "L4"), "slot", (115.10, 123.45), 3.96, 4.71, "four +3V3 vias in a column at 1.20 mm pitch, x 115.10, y 121.05 to 124.65: under the area bound, 0.70 mm over "
                                                          "the length bound; no line of another net crosses it (the slot gate)"),
@@ -92,6 +94,13 @@ NAMED = (
                                                     "into the gap between the two pours (review P, P1)"),
     (("L5",), "slot", (102.40, 147.50), 4.56, 4.86, "two VSOLAR vias, two ground vias and F2_PWR's via, (102.10, 148.00) to (103.18, 145.48), at the west edge of the +3V3 "
                                                     "pour: it opens to the pour's outer edge, so no hole held it (review P, P1)"),
+    (("L5",), "slot", (174.85, 163.70), 4.61, 3.76, "THE OWNER'S EXCEPTION (Michael's typed ruling of 2026-12-10 21:14Z; review Y, Y4), the first slot named because of a plan: "
+                                                    "every entry above is copper that stood when the rule was made. Four ground vias of the ILM heater driver (D24, U48), "
+                                                    "(173.40, 163.14) to (175.50, 164.75), and RX0's via at (174.85, 163.70), which plan r1 of run s10e set so that RX0 reaches "
+                                                    "the payload connector (U18.69 to J18.6): box (172.85..176.05, 162.20..165.30), 4.61 mm2 and 3.76 mm by the planner's "
+                                                    "planes (KiCad's fill: 4.60 mm2), 0.61 mm2 over the area bound, under the length bound. It lies where the +3V3 pour meets "
+                                                    "the VBUSP pour and opens into the gap between them; no B.Cu line crosses it. The board-wide bound stays 4.0 mm2 and no "
+                                                    "other slot is named for a plan"),
     (("L2", "L4"), "row", (125.00, 172.45), 8.62, 10.33, "the SDA column of the I2C fan-out (the owner's sketch): nine vias, seven of them at 1.30 mm pitch on x 125.00, "
                                                         "y 167.15 to 176.30, each web 0.2 mm"),
     (("L5",), "row", (123.50, 171.80), 5.75, 7.66, "the SCL column of the I2C fan-out (the owner's sketch): five vias at 1.30 mm pitch on x 123.50 and a ground via, "

@@ -526,6 +526,10 @@ SW = {
     # Run s10c (plan p1, frozen, Michael's calls of 12-10 06:43Z: the UART LEDs D1 / R4 and D2 / R3 under J18): RX0's LED route U18.69 to D2.2 (67.5 mm,
     # 6 vias, review T's debt) is off; RX0 J18.6 to D2.2 and TX0 J18.5 to D1.2 are laid (0 and 4 vias between two parts; TX0 is whole). RX0's MCU pin
     # U18.69 is open (SW_OPEN).
+    # Run s10e (plan r1, group S10E, frozen, RX0 alone beside TX0 as laid; Michael's typed ruling of 2026-12-10 21:14Z): RX0 from the MCU's pin U18.69 to the
+    # payload connector's pin J18.6 (93.3 mm at 0.15 mm: F.Cu 7.8, L3 32.7, B.Cu 52.8; 4 vias, 4 between U18 and J18, no via entry), so RX0 is whole and
+    # UART0 reaches J18 in both directions. Its via at (174.85, 163.70) joins four ground vias' antipads into one L5 slot of 4.61 mm2, over the 4.0 mm2
+    # bound: the one slot named for a plan, the owner's exception (plane_slot_check.NAMED). Run s10d's ten plans without that entry found no way.
     "UART": dict(nets=("RX0", "RX1", "TX0")),
     # run s10c (plan p1): the spare test pads TP44, TP45, TP46, moved beside the MCU (tiles.LATE_MOVE), joined to U18.95, U18.96, U18.29 (0, 5 and 0 vias
     # between two parts). In a group so that the gate holds each whole and to SW_VIAS.
@@ -573,13 +577,6 @@ SW_OPEN = {
     # run s7x, plan a2: the links of group SENSE the planner found no way for (frozen copper, 6 vias at most); run s9b laid HS4_G's and SOL_G3's
     "SW_COM": (("J15.1@F.Cu",), "run s7x: J8.1, J29.1 and J30.2 are one laid piece; run s10a (plan a4): J30.2 to D21.1 is laid (71.0 mm, 3 vias; F.Cu 56.2, L3 14.9), so D21.1 is "
                                 "part of that piece; the link J15.1 to D21.1 (26.4 mm apart) has no way on this copper, also across other lines"),
-    "RX0": (("U18.69@F.Cu",), "run s10c (plan p1): the LED D2 stands under J18 (tiles.LATE_MOVE) and J18.6 to D2.2 is laid; the MCU's pin U18.69 to J18.6 "
-                              "has no way on this copper (also at 6 vias; study r1 laid it only with RX0's LED route off and C93's via gone, which run s10c has, "
-                              "and the plan's own TX0 / FDCAN copper since). Run s10d (Michael's ruling of 12-10 17:18Z: both directions to J18): with TX0's "
-                              "copper off, TX0 and RX0 planned together close one of the two in every order, rip-up depth and joint re-plan (planner README, "
-                              "'Run s10d, unit 2'); the second line's via is refused by the plane slot gate (L5 slot (172.85..176.05, 162.20..165.30) 4.61 mm2 "
-                              "over 4.0, or the L2 slot of the east via pair that F5_SCL crosses) or by the escape gate (R172.1 / U48.7); 8 vias do not help. "
-                              "TX0 stays laid. With the slot area bound at 5.0 RX0 lays beside it (97 mm, 5 vias U18 to J18): the owner's call"),
     "FC_RESET": ((("C94.1@F.Cu", "R1.2@F.Cu", "U18.14@F.Cu"),),
                  "run s7x: SW2.A, SW2.A', TP2.1 and J16.2 are one laid piece (2 vias between SW2 and TP2); the MCU's pin U18.14 with its pull-up R1 and capacitor C94 "
                  "is the other. The link between them (40.9 mm apart, across the MCU's west side) has no way within 6 vias on this copper, and none within 8 "

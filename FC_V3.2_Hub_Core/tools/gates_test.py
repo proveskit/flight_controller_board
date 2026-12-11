@@ -1683,9 +1683,11 @@ def main():
             res.append((rc, [t for t in out.splitlines() if t.startswith(("L5", "FAIL", "WARN", "plane slot", "graze"))]))
         return res
     leg0, slot0, whole0 = plane_gates(sound, rb)
+    # 2 own-net crossings since run s10e: RX0's B.Cu line (163.05, 190.00)-(159.80, 186.75) into its own through-hole pin J18.6 lies 0.58 mm in the cut of
+    # J18.5's and J18.6's antipads on L4 and on L5 (a warning: the line's own pin made the cut; 0 before, when no B.Cu line reached a pin of J18's west end)
     case("plane gates: the routed board passes the leg gate (VBUSP from Q38 at 2.8 mm), the slot gate and the whole-pour count",
          (leg0[0], slot0[0], whole0[0]) == (0, 0, 0) and "L5 leg VBUSP: minimum cut Q38 to 6 loads 2.8 mm (limit 2.8)" in leg0[1]
-         and "plane slot check: 0 failures, 0 own-net crossings" in slot0[1] and any(t.startswith("L5 VBUSP: 1 pieces") for t in whole0[1]), str((leg0[1][-2:], slot0[1][-1:], whole0[1][-1:])))
+         and "plane slot check: 0 failures, 2 own-net crossings" in slot0[1] and any(t.startswith("L5 VBUSP: 1 pieces") for t in whole0[1]), str((leg0[1][-2:], slot0[1][-1:], whole0[1][-1:])))
     fb = os.path.join(work, "plane_none.kicad_pcb")
     n = plane_fault(rb, fb, "none")
     case("plane gates: filled again by KiCad with nothing changed, the three gates print the board's own lines", n == 0 and plane_gates(sound, fb) == [leg0, slot0, whole0])
@@ -1714,7 +1716,7 @@ def main():
     sf = [t for t in slot[1] if t.startswith("FAIL")]
     case("plane gates: a FACE1_ENABLE stub on L3 into the slot of a VBUSP via row fails the slot gate on L2 and L4, and the other two gates pass",
          n == 1 and slot[0] == 1 and len(sf) == 2 and all("[VBUSP]: L3 FACE1_ENABLE 0.20 mm track (148.10,148.10)-(148.10,147.50)" in t for t in sf) and sf[0].startswith("FAIL L2 slot")
-         and sf[1].startswith("FAIL L4 slot") and "plane slot check: 2 failures, 0 own-net crossings" in slot[1] and (leg[0], whole[0]) == (0, 0), str(sf[:1] + slot[1][-1:]))
+         and sf[1].startswith("FAIL L4 slot") and "plane slot check: 2 failures, 2 own-net crossings" in slot[1] and (leg[0], whole[0]) == (0, 0), str(sf[:1] + slot[1][-1:]))
     # the size bounds of the slot gate (plane_slot_check.bounds(); review O, O1): one function reads the planner's virtual planes and KiCad's fill
     # an area is read to 0.01 mm2 and the virtual planes come within 0.01 mm2 of KiCad's (planner/README.md, "The virtual planes"): the lines are compared without it
     bfail = lambda lines: sorted(re.sub(r"[0-9.]+ mm2", "A mm2", t) for t in lines if t.startswith("FAIL") and ("vias whose antipads merge" in t or "a row of" in t or "plane slot bounds" in t))
@@ -1762,13 +1764,17 @@ def main():
     # (L2 / L4 3.56 mm2 and 3.09 mm, was a row and a slot; L5 3.59 mm2 and 3.41 mm, 2.77 before). L2 / L4 48 slots, 82 rows; L5 93 slots
     # run s10c (placement: TP44-46 by the MCU, the UART LEDs under J18, R136 out of the FET strip, C93's ground via off; plan p1, group S10D): L2 / L4 50 slots,
     # 83 rows; L5 94 slots, 77 rows (scratch/s10c/logs/slotlist_*; all under the bounds, no line of another net across them)
-    case("plane bounds: the routed board holds its eleven named items and none over a bound without a name (L2 and L4: 50 slots, 83 rows, 1 + 2 named; L5: 94 slots, 77 rows, 5 + 3 named)",
-         len(nb) == 3 and all("50 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "94 slots of merged antipads" in nb[2] and "; 5 named); 77 rows" in nb[2]
+    # run s10e (plan r1, group S10E: RX0 U18.69 to J18.6): RX0's via (174.85, 163.70) joins four ground vias' cut on L5, 4.60 mm2 and 3.76 mm, the one slot named
+    # for a plan (the owner's exception of 2026-12-10); L5 94 slots, 76 rows, 6 + 3 named; L2 / L4 as before
+    case("plane bounds: the routed board holds its twelve named items and none over a bound without a name (L2 and L4: 50 slots, 83 rows, 1 + 2 named; L5: 94 slots, 76 rows, 6 + 3 named)",
+         len(nb) == 3 and all("50 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "94 slots of merged antipads" in nb[2] and "; 6 named); 76 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
-    case("plane bounds: without its named entries the routed board fails fourteen times (the +3V3 column, the SDA column and the diagonal row on L2 and L4; five slots and three rows on L5)",
-         rc == 1 and len(bfail(out.splitlines())) == 14 and "plane slot check: 14 failures" in out, (out + err)[-300:])
+    case("plane bounds: without its named entries the routed board fails fifteen times (the +3V3 column, the SDA column and the diagonal row on L2 and L4; six slots, RX0's of run s10e "
+         "at 4.60 mm2 among them, and three rows on L5)",
+         rc == 1 and len(bfail(out.splitlines())) == 15 and "plane slot check: 15 failures" in out
+         and "FAIL L5 slot (172.85..176.05, 162.20..165.30) [GND,RX0]: 5 vias whose antipads merge into one cut of 4.60 mm2, 3.76 mm long (bounds 4 mm2, 4 mm)" in out, (out + err)[-300:])
     d = d_loose = tools(work, "bounds_loose", [("plane_slot_check.py", '(("L5",), "slot", (164.45, 140.55), 6.71, 6.56,', '(("L5",), "slot", (164.45, 140.55), 7.21, 6.56,')])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
     case("plane bounds: an entry that gives 0.5 mm2 more than its slot holds fails", rc == 1 and "gives 7.21 mm2 and 6.56 mm, more than the board holds (6.71 mm2, 6.55 mm)" in out and "plane slot check: 1 failures" in out, (out + err)[-300:])
