@@ -24,7 +24,9 @@ must be built (build_maze_rs.sh). One line per case; exit 1 when a fault passes 
                 holes are chosen by net and place, not by the board file's item order (review AA, AA6)
   slot rule     the router's rule for a via beside a slot (slot_rule.py, review AA, AA1 / AA2): slot_rule_test.py passes on the routed
                 board's slots; a slot entered as its two ends, the own-net exception on a pad that is not wide or given to any
-                net, and wide without its plated clause or its every-copper-layer clause each fail it
+                net, and wide without its plated clause or its every-copper-layer clause each fail it; the feeds and drops stages
+                laid from the pre-feeds board pass the hole gate, and laid by a router that does not ask the rule (its three askings
+                answered "allowed") they fail it at J12.S1's slots (review AB, AB1)
   pair          a stub off a line of the USB pair; the J16 branch without its named stub waiver; a bound under the branch's length
   i2c           a via limit under what the buses hold; a via waiver; a kept lane over laid I2C copper; a via land 0.05 mm inside the inhibit lane
                 with its centre outside; a second break of a net listed open; USB as a fast line
@@ -1170,6 +1172,16 @@ def main():
             ("wide without the every-copper-layer clause (AA1)", " and all(pad.FlashLayer(L) for L in layers)", "", "FAIL  wide: the tab on the outer copper layers only")):
         rc, out, err = run([py, os.path.join(tools(work, "slot_%d" % len(RESULTS), [("slot_rule.py", old, new)]), "slot_rule_test.py"), routed_b])
         case("slot rule: %s fails" % name, rc == 1 and want in out, out + err)
+    # review AB, AB1: the router asks the rule. The feeds and drops stages laid from the pre-feeds board pass the hole gate; laid by a router whose
+    # three askings (via_ok, add_via's land, the Rust search's walls) answer "allowed", the ground drops beside J12.S1's slots fail it
+    asks = [("maze_route.py", "    return MILLED.via_ok(x, y, c)\n", "    return True\n"), ("maze_route.py", "    pad = MILLED.land(x, y, c)\n", "    pad = None\n"),
+            ("maze_net.py", "for hx, hy, hr, gx, gy in MILLED.walls(c))), 7)", "for hx, hy, hr, gx, gy in ())), 7)")]
+    for name, d, want in (("asked", sound, lambda rc, out: rc == 0 and ", 0 pairs under it" in out and "FAIL" not in out),
+                          ("not asked", tools(work, "slot_unasked", asks), lambda rc, out: rc == 1 and sum("FAIL hole gap: via GND" in t and "pad J12.S1 GND" in t and " slot 0.600 x 1.700" in t for t in out.splitlines()) >= 2)):
+        laid = copy_board(board, os.path.join(work, "slot_%s.kicad_pcb" % name.replace(" ", "_")))
+        rcs = [run([py, os.path.join(d, "maze_route.py"), laid, stage])[0] for stage in ("feeds", "drops")]
+        rc, out, err = run([py, gap_gate, laid])
+        case("slot rule: feeds and drops laid with the rule %s by the router %s the hole gate" % (name, "pass" if d == sound else "fail (two ground drops under 0.25 mm from J12.S1's slots)"), rcs == [0, 0] and want(rc, out), "stage rc %s; " % rcs + out + err)
 
     # the pair gate (buses.PAIRS): the routed board passes with its named stub waiver; a stub on free copper fails, and so
     # do the J16 branch once its waiver is gone and a bound under the branch's length
