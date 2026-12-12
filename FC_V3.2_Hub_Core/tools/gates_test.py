@@ -645,11 +645,15 @@ def without_via_at(board, out, net, at):
 REMOVED = []      # items taken off a board stay referenced: once the wrappers of the fault line's 156 tracks were collected, every later LoadBoard of the process gave a bare SwigPyObject (run s7w)
 
 
-def without_tracks(board, out, net, vias=False):
-    """The board without the tracks of the named net (its vias stay unless vias is set)."""
+def without_tracks(board, out, net, vias=False, box=None, width=None):
+    """The board without the tracks of the named net (its vias stay unless vias is set). box (x0, y0, x1, y1) in mm: only the tracks with both
+    ends inside it; width in mm: only the tracks of that width."""
     import pcbnew
     b = pcbnew.LoadBoard(board)
-    ts = [t for t in b.GetTracks() if (vias or t.Type() != pcbnew.PCB_VIA_T) and t.GetNetname().split("/")[-1] == net]
+    mm = pcbnew.ToMM
+    inside = lambda q: box is None or (box[0] <= mm(q.x) <= box[2] and box[1] <= mm(q.y) <= box[3])
+    ts = [t for t in b.GetTracks() if (vias or t.Type() != pcbnew.PCB_VIA_T) and t.GetNetname().split("/")[-1] == net
+          and inside(t.GetStart()) and inside(t.GetEnd()) and (width is None or abs(mm(t.GetWidth()) - width) < 1e-6)]
     for t in ts:
         b.Remove(t)
     REMOVED.extend(ts)
@@ -1284,7 +1288,14 @@ def main():
     # Run s7x laid BIAS_SOL (D20.2 to R161.1) and RBF_IN (J30.1 to D20.3): those two pads need no via spot any more, so the case is read on the
     # board with the copper of the two nets taken off, tracks and vias (RBF_IN's own via stands in the pocket)
     d20 = without_tracks(os.path.join(work, "routed.kicad_pcb"), os.path.join(work, "d20_a.kicad_pcb"), "BIAS_SOL", vias=True)
-    d20 = without_tracks(d20, os.path.join(work, "d20_open.kicad_pcb"), "RBF_IN", vias=True)
+    # Run s11b laid BIAS_BAT (R133.2 to D20.1, F.Cu, no via) and ~{EFUSE_FLT} past D20 (0.15 mm, from the chain's end at (146.95, 185.95) under BIAS_BAT on L3
+    # between its vias (148.45, 184.20) and (152.65, 183.35), the second in D20's pocket, to the via at (158.30, 188.10)): the case is read with BIAS_BAT's
+    # copper and those pieces and two vias of the fault line taken off as well (the pocket as item B met it)
+    d20 = without_tracks(d20, os.path.join(work, "d20_b.kicad_pcb"), "RBF_IN", vias=True)
+    d20 = without_tracks(d20, os.path.join(work, "d20_c.kicad_pcb"), "BIAS_BAT", vias=True)
+    d20 = without_tracks(d20, os.path.join(work, "d20_d.kicad_pcb"), "~{EFUSE_FLT}", box=(146.9, 180.0, 158.4, 188.2), width=0.15)
+    d20 = without_via_at(d20, os.path.join(work, "d20_e.kicad_pcb"), "~{EFUSE_FLT}", (148.45, 184.20))
+    d20 = without_via_at(d20, os.path.join(work, "d20_open.kicad_pcb"), "~{EFUSE_FLT}", (152.65, 183.35))
     ib = with_item_b(d20, os.path.join(work, "item_b.kicad_pcb"))
     rc, out, err = run(gate + [ib, os.path.join(work, "esc")])
     case("escape: item B laid again fails for the pocket it leaves D20's three nets (one via site between them), though each pad passes alone",
@@ -1624,22 +1635,23 @@ def main():
         rc, out, err = run([py, os.path.join(d, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
         case("sw: " + name, rc == 1 and want in out, out + err)
     # review F, F5: the fault chain ~{EFUSE_FLT} is a net of group FAULT, so its via rule is gated per link of the chain. Since run s7w the chain
-    # holds 7 vias from U18.84 to U43.6 by a named entry of 7. The fault boards join the loose pad U48.6 to the MCU's pin U18.84 by a link of 9
+    # holds 7 vias from U18.84 to U43.6 by a named entry of 7. The fault boards joined the loose pad U48.6 to the MCU's pin U18.84 by a link of 9
     # and of 8 vias (U43.6 to U48.6, the pair used before, now crosses the laid link). Since run s10b (U49.4 to U18.84 laid) the pull-up's piece is
-    # part of the MCU's, and three pieces stand: the chain and the two loose pads
+    # part of the MCU's, and three pieces stood: the chain and the two loose pads. Since run s11b (U48.6 joined, group S11B) two stand, the chain and
+    # U38.6, and the fault boards join U38.6 to U44.6 (a straight line to the MCU's pin now crosses the net's own copper)
     rc, out, err = run([py, os.path.join(sound, br), os.path.join(work, "routed.kicad_pcb"), "--check"])
-    case("fault chain: listed in group FAULT with 7 vias at most on a link under its named entry of 7, its two loose pads named open, not failed",
+    case("fault chain: listed in group FAULT with 7 vias at most on a link under its named entry of 7, its one loose pad named open, not failed",
          rc == 0 and "sw FAULT: 1 nets" in out and "~{EFUSE_FLT}: OPEN" in out and "7 vias at most on a link of the chain (U18.84 to U43.6;" in out
          and "via waiver ~{EFUSE_FLT}: 7 vias (bound 7, 8 when laid; limit 6 without it)" in out
-         and "(3 pieces; named open: U38.6@F.Cu, U48.6@F.Cu)" in out, out[-600:] + err)
-    flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U18.84 to U48.6), over the " % n
+         and "(2 pieces; named open: U38.6@F.Cu)" in out, out[-600:] + err)
+    flt = lambda n: "~{EFUSE_FLT} holds %d vias on a link of its chain (U38.6 to U44.6), over the " % n
     w7 = '"~{EFUSE_FLT}": (7, 8,'
     w8 = [("buses.py", w7, '"~{EFUSE_FLT}": (8, 8,')]
     src = open(os.path.join(sound, "buses.py")).read(); a_ = src.index("    # run s7w (plan pe on the board of plan pb)"); e_ = src.index('    ' + w0)
     assert a_ < src.index(w7) < e_
     noentry = tools(work, "flt_noentry", [("buses.py", src[a_:e_], "")])
-    f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U48.6", "U18.84", 9)
-    f8 = chain_link(rb, copy_board(routed, os.path.join(work, "flt8.kicad_pcb")), "~{EFUSE_FLT}", "U48.6", "U18.84", 8)
+    f9 = chain_link(rb, copy_board(routed, os.path.join(work, "flt9.kicad_pcb")), "~{EFUSE_FLT}", "U38.6", "U44.6", 9)
+    f8 = chain_link(rb, copy_board(routed, os.path.join(work, "flt8.kicad_pcb")), "~{EFUSE_FLT}", "U38.6", "U44.6", 8)
     try:      # review G: U38.6 holds a 4.2 mm F.Cu stub that runs back along the line to U48.6, so a link drawn there joins it part way
         chain_link(rb, copy_board(routed, os.path.join(work, "flt_touch.kicad_pcb")), "~{EFUSE_FLT}", "U48.6", "U38.6", 9)
         touch = "built: bus_report.py reads 6 vias on this 9-via link, the copper's least is 4"
@@ -1669,8 +1681,8 @@ def main():
     rc, out, err = run([py, os.path.join(d, br), f9, "--check"])
     case("fault chain: a link of 9 vias fails with a named entry of 8 too", rc == 1 and "FAIL " + flt(9) + "8 it may by its SW_VIA_WAIVER entry" in out, out + err)
     rc, out, err = run([py, os.path.join(d, br), f8, "--check"])
-    case("fault chain: a link of 8 vias is held by a named entry of 8 (the board still fails: the two pads are no longer loose)",
-         rc == 1 and "via waiver ~{EFUSE_FLT}: 8 vias (bound 8" in out and "holds 8 vias" not in out and "~{EFUSE_FLT} is open at other pads than SW_OPEN names" in out, out + err)
+    case("fault chain: a link of 8 vias is held by a named entry of 8 (the board still fails: U38.6 is no longer loose, the net is whole)",
+         rc == 1 and "via waiver ~{EFUSE_FLT}: 8 vias (bound 8" in out and "holds 8 vias" not in out and "~{EFUSE_FLT} is whole: its SW_OPEN entry is not needed" in out, out + err)
     rc, out, err = run([py, os.path.join(sound, br), without_tracks(rb, copy_board(routed, os.path.join(work, "flt_notrk.kicad_pcb")), "~{EFUSE_FLT}"), "--check"])
     case("fault chain: with the chain's tracks taken off (no link, 0 vias) its named entry fails as not needed", rc == 1 and "~{EFUSE_FLT} holds 0 vias at most: its SW_VIA_WAIVER entry is not needed" in out, out + err)
     d = tools(work, "sw_load", [("buses.py", 'SW_LOAD_QUIET = ("ILM", "SCL")', 'SW_LOAD_QUIET = ("ILM", "SCL", "F4_SDA")')])
@@ -1899,8 +1911,10 @@ def main():
     # 83 rows; L5 94 slots, 77 rows (scratch/s10c/logs/slotlist_*; all under the bounds, no line of another net across them)
     # run s10e (plan r1, group S10E: RX0 U18.69 to J18.6): RX0's via (174.85, 163.70) joins four ground vias' cut on L5, 4.60 mm2 and 3.76 mm, the one slot named
     # for a plan (the owner's exception of 2026-12-10); L5 94 slots, 76 rows, 6 + 3 named; L2 / L4 as before
-    case("plane bounds: the routed board holds its twelve named items and none over a bound without a name (L2 and L4: 49 slots, 83 rows, 1 + 2 named; L5: 94 slots, 76 rows, 6 + 3 named)",
-         len(nb) == 3 and all("49 slots of merged antipads" in t and "; 1 named); 83 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "94 slots of merged antipads" in nb[2] and "; 6 named); 76 rows" in nb[2]
+    # run s11b (plan p2, group S11B: BIAS_BAT with no via, ~{EFUSE_FLT} to U48.6 with 5 vias): no new slot, one more row on each plane, all under the bounds;
+    # L2 / L4 49 slots, 84 rows; L5 94 slots, 77 rows
+    case("plane bounds: the routed board holds its twelve named items and none over a bound without a name (L2 and L4: 49 slots, 84 rows, 1 + 2 named; L5: 94 slots, 77 rows, 6 + 3 named)",
+         len(nb) == 3 and all("49 slots of merged antipads" in t and "; 1 named); 84 rows" in t and t.endswith("; 2 named)") for t in nb[:2]) and "94 slots of merged antipads" in nb[2] and "; 6 named); 77 rows" in nb[2]
          and nb[2].endswith("; 3 named)"), str(nb))
     d = tools(work, "bounds_unnamed", [("plane_slot_check.py", "NAMED = (\n", "NAMED = ()\n_WAS = (\n")])
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
@@ -1915,11 +1929,12 @@ def main():
     rc, out, err = run([py, os.path.join(d, "plane_slot_check.py"), rb])
     case("plane bounds: an entry for a slot within the bounds is not needed and fails", rc == 1 and "for the slot at (140.80, 121.00) on L2 is not needed (3 vias whose antipads merge into one cut of 2.83 mm2" in out and "plane slot check: 1 failures" in out, (out + err)[-300:])
     # review P, P1: the bounds read the vias' merged antipads, not the hole they end up in. His three rows passed every plane gate on both readings
+    # (since run s11b the third row holds ~{EFUSE_FLT}'s via at (180.60, 177.95) as well: 9 vias on L2 / L4, 11 on L5, 8.73 mm; 8 / 10 vias and 7.85 mm before)
     pwant = sorted(t % pl for pl in ("L2", "L4", "L5") for t in (
         "FAIL %s slot (100.64..107.35, 165.10..166.20) [ILM_F0]: 8 vias whose antipads merge into one cut of A mm2, 6.71 mm long (bounds A mm2, 4 mm)",
         "FAIL %s slot (106.79..138.31, 186.45..187.55) [ILM_F0]: 39 vias whose antipads merge into one cut of A mm2, 31.51 mm long (bounds A mm2, 4 mm)")) + sorted(
-        ["FAIL %s slot row (172.45..180.30, 175.60..177.96) [F0_SDA,FACE0_ENABLE,ILM_F0]: a row of 8 vias in 6 cuts joined through webs under 0.3 mm, 7.85 mm long (bound 6.5 mm), A mm2 of void" % pl
-         for pl in ("L2", "L4")] + ["FAIL L5 slot row (172.45..180.30, 174.90..177.96) [F0_SDA,FACE0_ENABLE,GND,ILM_F0]: a row of 10 vias in 7 cuts joined through webs under 0.3 mm, 7.85 mm long (bound 6.5 mm), A mm2 of void"])
+        ["FAIL %s slot row (172.45..181.15, 175.60..178.51) [F0_SDA,FACE0_ENABLE,ILM_F0,~{EFUSE_FLT}]: a row of 9 vias in 6 cuts joined through webs under 0.3 mm, 8.73 mm long (bound 6.5 mm), A mm2 of void" % pl
+         for pl in ("L2", "L4")] + ["FAIL L5 slot row (172.45..181.15, 174.90..178.51) [F0_SDA,FACE0_ENABLE,GND,ILM_F0,~{EFUSE_FLT}]: a row of 11 vias in 7 cuts joined through webs under 0.3 mm, 8.73 mm long (bound 6.5 mm), A mm2 of void"])
     prowj = os.path.join(work, "planes_prows.json")
     shutil.copy(now, prowj)
     for name, pts in PROWS:
@@ -1928,7 +1943,7 @@ def main():
     rc, out, err = planes(sound, now, prowj)
     vfail = [t for t in out.splitlines() if t.startswith("FAIL")]
     case("plane bounds: on the virtual planes review P's 8 vias from the planes' west edge and his 39 vias along y 187.00 fail as slots 6.71 and 31.51 mm long, and his 6 vias beside a "
-         "through-hole void as a row 7.85 mm long, on L2, L4 and L5, and nothing else fails", rc == 1 and len(vfail) == 9 and bfail(vfail) == sorted(pwant), str(vfail[:3]) + (out + err)[-200:])
+         "through-hole void as a row 8.73 mm long, on L2, L4 and L5, and nothing else fails", rc == 1 and len(vfail) == 9 and bfail(vfail) == sorted(pwant), str(vfail[:3]) + (out + err)[-200:])
     kfail = [t for t in slot_gate_filled(rb, PROWS) if t.startswith("FAIL")]
     case("plane bounds: on KiCad's fill of the same 53 vias the slot gate prints the same nine FAIL lines", len(kfail) == 9 and bfail(kfail) == sorted(pwant), str(kfail[:3]))
     # review Q, Q1: the crossing rule reads the cuts the bounds read. The pair and line of XE passed both readings (no hole holds their cut)
